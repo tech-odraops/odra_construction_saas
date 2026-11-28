@@ -702,6 +702,7 @@ exports.getTaskById = async (req, res) => {
         });
     }
 };
+
 // update task
 exports.updateTask = async (req, res) => {
     let session;
