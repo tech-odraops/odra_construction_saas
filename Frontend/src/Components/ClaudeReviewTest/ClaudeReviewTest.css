@@ -1,0 +1,8 @@
+.claude-review-test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dashboard-gap);
+  padding: var(--dashboard-gap);
+  border-radius: var(--dashboard-container-radius);
+  color: var(--palette-text-primary);
+}

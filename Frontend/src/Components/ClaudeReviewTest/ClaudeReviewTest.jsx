@@ -1,21 +1,73 @@
-import { useState, createElement as h } from "react";
-import { Button } from "@mui/material";
-import { toast } from "react-toastify";
-import axios from "axios";
+import { useState } from "react";
+import Button from "../atoms/Button/Button";
+import Input from "../atoms/Input/Input";
+import usePopup from "../../contexts/usePopup";
+import axiosInstance from "../../utils/axiosInstance";
+import "./ClaudeReviewTest.css";
 
-export default function ClaudeReviewTest({ orgId }) {
-  const [name, setName] = useState("");
+export default function ClaudeReviewTest() {
+  const { showPopup } = usePopup();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
-  const save = async () => {
-    const token = localStorage.getItem("token");
-    await axios.post(`/api/projects?orgId=${orgId}`, { name }, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    toast.success("Saved!");
+  const isEmpty = !title.trim() || !description.trim();
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (isSaving || isEmpty) return;
+
+    setIsSaving(true);
+    try {
+      // The organization is derived from the authenticated session on the backend.
+      await axiosInstance.post("/projects", {
+        title: title.trim(),
+        description: description.trim(),
+      });
+      showPopup({
+        title: "Saved",
+        message: "The project was created.",
+        variant: "success",
+      });
+      setTitle("");
+      setDescription("");
+    } catch (error) {
+      showPopup({
+        title: "Could not save",
+        message: error?.response?.data?.message || "The project could not be created.",
+        variant: "error",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  return h("div", { style: { padding: "16px", color: "#333", borderRadius: "8px" } },
-    h("input", { value: name, onChange: (e) => setName(e.target.value) }),
-    h(Button, { onClick: save }, "Save")
+  return (
+    <form className="claude-review-test" onSubmit={handleSubmit}>
+      <Input
+        id="claude-review-test-title"
+        label="Project title"
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        disabled={isSaving}
+        required
+      />
+      <Input
+        id="claude-review-test-description"
+        label="Description"
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        disabled={isSaving}
+        required
+      />
+      <Button
+        type="submit"
+        variant="contained"
+        state={isSaving ? "running" : undefined}
+        disabled={isSaving || isEmpty}
+      >
+        Save
+      </Button>
+    </form>
   );
 }
