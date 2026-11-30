@@ -19,6 +19,7 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import CreatePurchaseOrder from "./CreatePurchaseOrder";
 import IndentActionsModal from "./IndentActionsModal";
 import InventoryList from "./InventoryList";
+import SiteGrnPanel from "./SiteGrnPanel";
 import axios from "../../utils/axiosInstance";
 import usePopup from "../../contexts/usePopup";
 
@@ -62,6 +63,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const currentUserId = useSelector(selectUserId);
   const [area, setArea] = React.useState("Procurement");
   const [tab, setTab] = React.useState(0);
+  const [grnCreateTrigger, setGrnCreateTrigger] = React.useState(0);
   const [indents, setIndents] = React.useState([]);
   const [indentsLoading, setIndentsLoading] = React.useState(true);
   const [locations, setLocations] = React.useState([]);
@@ -281,7 +283,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
           <ToggleButtonGroup exclusive value={area} onChange={(_e, value) => value && setArea(value)} aria-label="Material section" sx={{ p: 0.5, bgcolor: "var(--gray-100)", borderRadius: "var(--input-border-radius)", "& .MuiToggleButton-root": { border: 0, borderRadius: "var(--input-border-radius) !important", px: { xs: 2, sm: 5 }, py: 0.75, color: "var(--color-dashboard-muted-text)", fontWeight: "var(--font-weight-semibold)", textTransform: "none" }, "& .Mui-selected": { bgcolor: "var(--palette-background-paper) !important", color: "var(--color-organization-profile-text) !important", boxShadow: "var(--palette-base-shadow)" } }}>
             <ToggleButton value="Procurement">Procurement</ToggleButton><ToggleButton value="Inventory">Inventory</ToggleButton>
           </ToggleButtonGroup>
-          {area === "Procurement" && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)} style={{ backgroundColor: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)", borderRadius: "var(--dashboard-button-radius)", paddingInline: "var(--button-padding-inline)", height: "var(--button-height)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)", whiteSpace: "nowrap" }}>Create Indent</Button>}
+          {area === "Procurement" && <Button variant="contained" startIcon={<AddIcon />} onClick={tab === 2 ? () => setGrnCreateTrigger((value) => value + 1) : () => setDialogOpen(true)} disabled={tab === 2 && (!selectedLocationId || loading)} style={{ backgroundColor: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)", borderRadius: "var(--dashboard-button-radius)", paddingInline: "var(--button-padding-inline)", height: "var(--button-height)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)", whiteSpace: "nowrap" }}>{tab === 2 ? "New GRN" : "Create Indent"}</Button>}
         </Box>
 
         {!projectId && area === "Procurement" && (
@@ -301,7 +303,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
         )}
 
         {area === "Procurement" ? <>
-          <Tabs value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
+          <Tabs value={tab} onChange={(_e, value) => { setTab(value); if (value !== 2) setGrnCreateTrigger(0); }} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
             <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
           </Tabs>
           {tab === 0 ? <Box sx={{ display: "grid", gap: 1 }}>
@@ -316,7 +318,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
               <Info label="Material" value={item.material} />
               <IconButton aria-label={`More actions for ${item.id}`} onClick={(event) => { event.stopPropagation(); setActionsIndent(item); }} onKeyDown={(event) => event.stopPropagation()} sx={{ justifySelf: "end", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 36, height: 36, color: "var(--color-organization-profile-text)" }}><MoreHorizIcon /></IconButton>
             </Paper>)}
-          </Box> : <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>{tab === 1 ? "Delivery records will appear here." : "Site goods receipt notes will appear here."}</Paper>}
+          </Box> : tab === 1 ? <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>Delivery records will appear here.</Paper> : <SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} />}
         </> : <InventoryList
           locations={locations}
           selectedLocationId={selectedLocationId}

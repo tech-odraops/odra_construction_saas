@@ -1034,7 +1034,7 @@ main,
 
 .project-overview-rail-wrap {
   position: sticky;
-  top: var(--dashboard-header-height);
+  top: 0;
   z-index: 20;
   margin-bottom: 0;
   background: #f8f9fb;
