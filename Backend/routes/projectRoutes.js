@@ -148,7 +148,16 @@ router.get('/',authen,validateRoles("Founder"),projectController.getProject);
  *     tags:
  *       - Projects
  *     summary: List projects assigned to the site engineer
- *     description: Site engineer only.
+ *     description: Site engineer only. Supports filtering assigned projects by title, description, or location with a search query (up to 100 characters).
+ *     parameters:
+ *       - in: query
+ *         name: search
+ *         required: false
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *           example: "bridge"
+ *         description: Case-insensitive project title, description, or location search.
  *     responses:
  *       "200":
  *         description: Assigned projects, or an empty list.

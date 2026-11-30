@@ -66,6 +66,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [indentIntro, setIndentIntro] = React.useState(false);
   const [addingMaterial, setAddingMaterial] = React.useState(false);
   const [materialForm, setMaterialForm] = React.useState({ name: "", category: "", unit: "" });
   const [form, setForm] = React.useState({ materialId: "", quantity: "", expected: "", notes: "" });
@@ -265,6 +266,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
         });
         setAddingMaterial(false);
         setSelectedIndent(null);
+        setIndentIntro(false);
         setDialogOpen(true);
       }}
     />;
@@ -277,7 +279,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
           <ToggleButtonGroup exclusive value={area} onChange={(_e, value) => value && setArea(value)} aria-label="Material section" sx={{ p: 0.5, bgcolor: "var(--gray-100)", borderRadius: "var(--input-border-radius)", "& .MuiToggleButton-root": { border: 0, borderRadius: "var(--input-border-radius) !important", px: { xs: 2, sm: 5 }, py: 0.75, color: "var(--color-dashboard-muted-text)", fontWeight: "var(--font-weight-semibold)", textTransform: "none" }, "& .Mui-selected": { bgcolor: "var(--palette-background-paper) !important", color: "var(--color-organization-profile-text) !important", boxShadow: "var(--palette-base-shadow)" } }}>
             <ToggleButton value="Procurement">Procurement</ToggleButton><ToggleButton value="Inventory">Inventory</ToggleButton>
           </ToggleButtonGroup>
-          {area === "Procurement" && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)} style={{ backgroundColor: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)", borderRadius: "var(--dashboard-button-radius)", paddingInline: "var(--button-padding-inline)", height: "var(--button-height)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)", whiteSpace: "nowrap" }}>Create Indent</Button>}
+          {area === "Procurement" && <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setForm({ materialId: "", quantity: "", expected: "", notes: "" }); setIndentIntro(true); setAddingMaterial(false); setDialogOpen(true); }} style={{ backgroundColor: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)", borderRadius: "var(--dashboard-button-radius)", paddingInline: "var(--button-padding-inline)", height: "var(--button-height)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)", whiteSpace: "nowrap" }}>Create Indent</Button>}
         </Box>
 
         {!projectId && (
@@ -321,15 +323,25 @@ export default function Material({ embedded = false, projectId, projectName, soc
         onClose={() => setActionsIndent(null)}
         onMarkClosed={() => { setIndents((items) => items.map((entry) => entry.id === actionsIndent?.id ? { ...entry, status: "Closed" } : entry)); setActionsIndent(null); }}
         onShare={() => setActionsIndent(null)}
-        onEdit={() => { if (!actionsIndent) return; setForm({ material: actionsIndent.material, expected: "" }); setActionsIndent(null); setDialogOpen(true); }}
+        onEdit={() => { if (!actionsIndent) return; setForm({ material: actionsIndent.material, expected: "" }); setActionsIndent(null); setIndentIntro(false); setDialogOpen(true); }}
         onDelete={() => { setIndents((items) => items.filter((entry) => entry.id !== actionsIndent?.id)); setActionsIndent(null); }}
       />
-      <Dialog open={dialogOpen} onClose={() => { setDialogOpen(false); setAddingMaterial(false); }} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: "var(--dashboard-container-radius)", p: "var(--dashboard-surface-margin)" } }}>
-        <DialogTitle sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", p: 0, mb: "var(--dashboard-gap)" }}>
-          <Box><Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>{addingMaterial ? "Add catalog material" : "Create Indent"}</Typography><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>Add material and delivery details</Typography></Box>
-          <IconButton aria-label="Close create indent dialog" size="small" onClick={() => { setDialogOpen(false); setAddingMaterial(false); }} sx={{ bgcolor: "var(--palette-grey-100)", borderRadius: "var(--input-border-radius)" }}><CloseIcon fontSize="small" /></IconButton>
+      <Dialog open={dialogOpen} onClose={() => { setDialogOpen(false); setAddingMaterial(false); setIndentIntro(false); }} fullWidth maxWidth="xs" PaperProps={{ sx: { boxSizing: "border-box", width: 360, maxWidth: "calc(100vw - 32px)", borderRadius: 3, p: 2 } }}>
+        <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", p: 0, mb: 1.5, fontSize: 16, fontWeight: "var(--font-weight-bold)" }}>
+          {addingMaterial ? "Add catalog material" : "Create a material indent"}
+          <IconButton aria-label="Close create indent dialog" size="small" onClick={() => { setDialogOpen(false); setAddingMaterial(false); setIndentIntro(false); }} sx={{ width: 28, height: 28, color: "var(--color-organization-profile-text)", borderRadius: "50%" }}><CloseIcon fontSize="small" /></IconButton>
         </DialogTitle>
         <DialogContent sx={{ display: "grid", gap: "var(--dashboard-gap)", p: 0, overflow: "visible" }}>
+          {indentIntro ? (
+            <Paper component="label" sx={{ display: "flex", alignItems: "center", gap: 1.25, p: 1.25, border: "1px solid var(--color-dashboard-border)", borderRadius: 2, cursor: "pointer", boxShadow: "none", "&:hover": { borderColor: "var(--palette-primary-main)" } }}>
+              <Avatar variant="rounded" sx={{ width: 52, height: 48, flexShrink: 0, borderRadius: 2, bgcolor: "var(--color-organization-profile-avatar-surface)", color: "var(--palette-primary-main)" }}><Inventory2OutlinedIcon /></Avatar>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography sx={{ fontSize: 12, fontWeight: "var(--font-weight-bold)" }}>Create a material indent</Typography>
+                <Typography sx={{ fontSize: 10, color: "var(--color-dashboard-muted-text)" }}>Add material from inventory, define qty, remarks, etc</Typography>
+              </Box>
+              <Radio checked value="create-indent" onChange={() => setIndentIntro(true)} inputProps={{ "aria-label": "Create a material indent" }} sx={{ p: 0.5, color: "var(--color-dashboard-border)", "&.Mui-checked": { color: "var(--palette-primary-main)" } }} />
+            </Paper>
+          ) : <>
           {addingMaterial ? (
             <>
               <TextField autoFocus required label="Material name" value={materialForm.name} onChange={(event) => setMaterialForm((current) => ({ ...current, name: event.target.value }))} />
@@ -363,11 +375,17 @@ export default function Material({ embedded = false, projectId, projectName, soc
               <TextField label="Notes" value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} multiline minRows={2} />
             </>
           )}
+          </>}
         </DialogContent>
         <DialogActions sx={{ p: 0, pt: "var(--dashboard-gap)", gap: "var(--dashboard-gap)" }}>
+          {indentIntro ? <>
+            <Button variant="outlined" onClick={() => { setDialogOpen(false); setIndentIntro(false); }}>Cancel</Button>
+            <Button variant="contained" onClick={() => setIndentIntro(false)} style={{ backgroundColor: "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)" }}>Continue</Button>
+          </> : <>
           {addingMaterial && <Button variant="outlined" onClick={() => setAddingMaterial(false)}>Back to indent</Button>}
           <Button variant="outlined" onClick={() => { setDialogOpen(false); setAddingMaterial(false); }}>Cancel</Button>
           <Button variant="contained" startIcon={<AddIcon />} onClick={addingMaterial ? createCatalogMaterial : createIndent} disabled={saving || loading || !selectedLocationId} style={{ backgroundColor: "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", whiteSpace: "nowrap" }}>{addingMaterial ? "Save material" : "Create Indent"}</Button>
+          </>}
         </DialogActions>
       </Dialog>
     </Box>

@@ -46,6 +46,7 @@ import {
   getTaskUnits,
   updateTask,
   uploadTaskAttachments,
+  uploadTaskGalleryAttachments,
 } from "../../services/taskService";
 
 function getAssignedSiteEngineers(project) {
@@ -1503,6 +1504,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         {activeTab === "Task" ? (
           showCreateTask ? (
             <CreateTaskForm
+              projectId={id}
               siteEngineers={assignedSiteEngineers}
               categories={taskCategories}
               units={taskUnits}
@@ -1511,13 +1513,20 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               loading={taskMetaLoading}
               allowAssignment={!isSiteEngineer}
               onBack={() => setShowCreateTask(false)}
-              onDone={async ({ attachments, ...taskData }) => {
+              onDone={async ({ attachments, galleryAssetIds, ...taskData }) => {
                 const createdTask = await createTask({ ...taskData, projectId: id });
                 if (attachments.length) {
                   try {
                     await uploadTaskAttachments(createdTask._id, attachments);
                   } catch (error) {
                     toast.error(error.response?.data?.message || "Task created, but photo upload failed.");
+                  }
+                }
+                if (galleryAssetIds.length) {
+                  try {
+                    await uploadTaskGalleryAttachments(createdTask._id, galleryAssetIds);
+                  } catch (error) {
+                    toast.error(error.response?.data?.message || "Task created, but gallery photo upload failed.");
                   }
                 }
                 setTasks(await getTasks(id));

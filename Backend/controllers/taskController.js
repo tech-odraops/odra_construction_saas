@@ -9,6 +9,9 @@ const TaskCategory = require("../models/TaskCategory");
 const TaskUnit = require("../models/TaskUnit");
 const TaskActivity = require("../models/TaskActivity");
 const TaskProgress = require("../models/TaskProgress");
+const Asset = require("../models/Asset");
+const { GetObjectCommand } = require("@aws-sdk/client-s3");
+const { s3Client, bucketName } = require("../utils/awsS3");
 
 const {
     uploadImage,
@@ -2709,6 +2712,40 @@ exports.uploadTaskAttachments = async (req, res) => {
 };
 
 // Remove an individual photo from a task
+exports.uploadTaskGalleryAttachments = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const assetIds = Array.isArray(req.body?.assetIds) ? req.body.assetIds : [];
+        if (!assetIds.length || assetIds.length > 10 || assetIds.some((assetId) => !mongoose.isValidObjectId(assetId))) {
+            return res.status(400).json({ success: false, message: "Choose between 1 and 10 valid gallery photos." });
+        }
+        const task = await Task.findOne({ _id: id, organizationId: req.user.organizationId }).select("projectId").lean();
+        if (!task) return res.status(404).json({ success: false, message: "Task not found." });
+        const assets = await Asset.find({
+            _id: { $in: assetIds }, projectId: task.projectId,
+            organizationId: req.user.organizationId, assetType: "image"
+        }).lean();
+        if (assets.length !== assetIds.length) {
+            return res.status(404).json({ success: false, message: "One or more project gallery photos could not be found." });
+        }
+        const mimeByExtension = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+        const files = await Promise.all(assets.map(async (asset) => {
+            const extension = require("path").extname(asset.originalName || "").toLowerCase();
+            const mimeType = mimeByExtension[extension];
+            if (!mimeType) throw new Error("A gallery photo has an unsupported image type.");
+            const storedObject = await s3Client.send(new GetObjectCommand({ Bucket: bucketName, Key: asset.imageKey }));
+            const buffer = Buffer.from(await storedObject.Body.transformToByteArray());
+            if (buffer.length > 5 * 1024 * 1024) throw new Error(`${asset.originalName || "A gallery photo"} exceeds the 5 MB task attachment limit.`);
+            return { buffer, size: buffer.length, mimetype: mimeType, originalname: asset.originalName || `gallery-photo${extension}` };
+        }));
+        req.files = files;
+        return exports.uploadTaskAttachments(req, res);
+    } catch (error) {
+        console.error("Upload Task Gallery Attachments Error:", error);
+        return res.status(400).json({ success: false, message: error.message || "Could not attach gallery photos to this task." });
+    }
+};
+
 exports.removeTaskAttachment = async (req, res) => {
     let session;
 
@@ -3087,3 +3124,4 @@ exports.getTaskActivity = async (req, res) => {
         });
     }
 };
+

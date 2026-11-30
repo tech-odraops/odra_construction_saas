@@ -16,8 +16,9 @@ import TaskUnitsManager from "./TaskUnitsManager";
 import Button from "../../Components/atoms/Button/Button";
 import CameraCapture from "../../Components/atoms/CameraCapture/CameraCapture";
 import ImageCropDialog from "../../Components/atoms/ImageCropDialog/ImageCropDialog";
+import { getAssets } from "../../services/assetService";
 
-export default function CreateTaskForm({ siteEngineers = [], categories = [], units = [], loading = false, allowAssignment = true, onUnitsChange, onManageCategories, onBack, onDone }) {
+export default function CreateTaskForm({ projectId, siteEngineers = [], categories = [], units = [], loading = false, allowAssignment = true, onUnitsChange, onManageCategories, onBack, onDone }) {
   const { showPopup } = usePopup();
   const attachmentInputRef = useRef(null);
   const attachmentPreviewUrlsRef = useRef(new Set());
@@ -30,7 +31,10 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
   const [unitSearchOpen, setUnitSearchOpen] = useState(false);
   const [unitSearch, setUnitSearch] = useState("");
   const [attachmentPickerOpen, setAttachmentPickerOpen] = useState(false);
-  const [galleryUnavailable, setGalleryUnavailable] = useState(false);
+  const [galleryAssets, setGalleryAssets] = useState([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryError, setGalleryError] = useState("");
+  const [selectedGalleryAssets, setSelectedGalleryAssets] = useState([]);
   const [cameraDialogOpen, setCameraDialogOpen] = useState(false);
   const [cropQueue, setCropQueue] = useState([]);
   const [quantity, setQuantity] = useState("");
@@ -71,7 +75,33 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
 
   function closeAttachmentPicker() {
     setAttachmentPickerOpen(false);
-    setGalleryUnavailable(false);
+  }
+
+  async function openOdraOpsGallery() {
+    setGalleryError("");
+    setGalleryAssets([]);
+    setGalleryLoading(true);
+    try {
+      const response = await getAssets({ projectId, assetType: "image", page: 1, limit: 100 });
+      setGalleryAssets(response.assets || []);
+    } catch (error) {
+      setGalleryError(error.response?.data?.message || "Could not load project gallery photos.");
+    } finally {
+      setGalleryLoading(false);
+    }
+  }
+
+  function toggleGalleryAsset(asset) {
+    const alreadySelected = selectedGalleryAssets.some((item) => item.assetId === asset.assetId);
+    if (alreadySelected) {
+      setSelectedGalleryAssets((current) => current.filter((item) => item.assetId !== asset.assetId));
+      return;
+    }
+    if (attachments.length + cropQueue.length + selectedGalleryAssets.length >= 10) {
+      showPopup({ variant: "error", title: "Attachment limit reached", message: "Choose no more than 10 task attachments." });
+      return;
+    }
+    setSelectedGalleryAssets((current) => [...current, asset]);
   }
 
   function appendAttachment(file) {
@@ -85,7 +115,7 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
     if (!files.length) return false;
 
     const validFiles = files.filter((file) => file.size <= 5 * 1024 * 1024);
-    const remainingSlots = Math.max(0, 10 - attachments.length - cropQueue.length);
+    const remainingSlots = Math.max(0, 10 - attachments.length - selectedGalleryAssets.length - cropQueue.length);
     const errors = [];
     if (validFiles.length > remainingSlots) errors.push("Choose no more than 10 task attachments.");
     if (validFiles.length !== files.length) errors.push("Each photo must be 5 MB or smaller.");
@@ -103,7 +133,7 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
       showPopup({ variant: "error", title: "Image too large", message: "The camera photo must be 5 MB or smaller." });
       return false;
     }
-    if (attachments.length + cropQueue.length >= 10) {
+    if (attachments.length + selectedGalleryAssets.length + cropQueue.length >= 10) {
       showPopup({ variant: "error", title: "Attachment limit reached", message: "Choose no more than 10 task attachments." });
       return false;
     }
@@ -178,6 +208,7 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
         startDate: startDate || undefined,
         endDate: endDate || undefined,
         attachments,
+        galleryAssetIds: selectedGalleryAssets.map((asset) => asset.assetId),
       });
     } catch (error) {
       showPopup({
@@ -313,8 +344,12 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
                 <Typography component="figcaption" title={file.name}>{file.name}</Typography>
               </Box>
             ))}
+            {selectedGalleryAssets.map((asset) => <Box component="figure" className="create-task-form__attachment-preview" key={`gallery-${asset.assetId}`}>
+              <img src={asset.thumbnailUrl || asset.imageUrl} alt="" />
+              <Typography component="figcaption" title={asset.originalName}>{asset.originalName || "ODRAOPS Gallery photo"}</Typography>
+            </Box>)}
           </Box>
-          {attachments.length > 0 && <span className="create-task-form__attachment-count">{attachments.length} attachment{attachments.length === 1 ? "" : "s"} selected</span>}
+          {attachments.length + selectedGalleryAssets.length > 0 && <span className="create-task-form__attachment-count">{attachments.length + selectedGalleryAssets.length} attachment{attachments.length + selectedGalleryAssets.length === 1 ? "" : "s"} selected</span>}
         </Box>
 
         <Box className={`create-task-form__details${allowAssignment ? "" : " create-task-form__details--without-assignment"}`}>
@@ -541,7 +576,7 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
           <button
             type="button"
             className="task-attachment-picker__option"
-            onClick={() => setGalleryUnavailable(true)}
+            onClick={openOdraOpsGallery}
           >
             <AddPhotoAlternateOutlinedIcon />
             <span>ODRAOPS Gallery</span>
@@ -557,11 +592,15 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
             <ImageOutlinedIcon />
             <span>Phone Gallery</span>
           </button>
-          {galleryUnavailable && (
-            <Typography className="task-attachment-picker__placeholder" role="status">
-              ODRAOPS Gallery is coming soon.
-            </Typography>
-          )}
+          {galleryLoading && <Typography className="task-attachment-picker__placeholder" role="status">Loading project gallery…</Typography>}
+          {galleryError && <Typography className="task-attachment-picker__placeholder" role="alert">{galleryError}</Typography>}
+          {!galleryLoading && !galleryError && galleryAssets.length === 0 && <Typography className="task-attachment-picker__placeholder" role="status">No project photos found in ODRAOPS Gallery.</Typography>}
+          {galleryAssets.length > 0 && <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 1, p: 1.5, maxHeight: 280, overflowY: "auto" }}>
+            {galleryAssets.map((asset) => { const isSelected = selectedGalleryAssets.some((item) => item.assetId === asset.assetId); return <button key={asset.assetId} type="button" aria-label={`${isSelected ? "Remove" : "Select"} ${asset.originalName || "gallery photo"}`} aria-pressed={isSelected} onClick={() => toggleGalleryAsset(asset)} style={{ padding: 0, border: isSelected ? "3px solid #168c72" : "1px solid #e3e7e5", borderRadius: 8, overflow: "hidden", background: "#f4f6f5", cursor: "pointer", aspectRatio: "1" }}>
+              <img src={asset.thumbnailUrl || asset.imageUrl} alt={asset.originalName || "Project photo"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            </button>; })}
+          </Box>}
+          {selectedGalleryAssets.length > 0 && <Box sx={{ display: "flex", justifyContent: "flex-end", p: 1.5, pt: 0 }}><Button onClick={closeAttachmentPicker}>Add {selectedGalleryAssets.length} selected</Button></Box>}
         </Box>
       </Dialog>
       <CameraCapture

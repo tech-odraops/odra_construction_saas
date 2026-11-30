@@ -261,11 +261,16 @@ exports.getProject = async (req, res) => {
             organizationId: req.user.organizationId
         };
 
+        if (search.length > 100) {
+            return res.status(400).json({ success: false, message: "Search must be 100 characters or fewer." });
+        }
+
         if (search) {
+            const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             filter.$or = [
-                { title: { $regex: search, $options: "i" } },
-                { description: { $regex: search, $options: "i" } },
-                { location: { $regex: search, $options: "i" } }
+                { title: { $regex: safeSearch, $options: "i" } },
+                { description: { $regex: safeSearch, $options: "i" } },
+                { location: { $regex: safeSearch, $options: "i" } }
             ];
         }
 
@@ -313,13 +318,27 @@ exports.getProject = async (req, res) => {
 exports.getProjectSE = async (req, res) => {
     try {
         const siteEngineerId = req.user.User_id;
+        const search = String(req.query.search || "").trim();
+        if (search.length > 100) {
+            return res.status(400).json({ success: false, message: "Search must be 100 characters or fewer." });
+        }
+
+        const filter = {
+            organizationId: req.user.organizationId,
+            siteEngineers: siteEngineerId
+        };
+        if (search) {
+            const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            filter.$or = [
+                { title: { $regex: safeSearch, $options: "i" } },
+                { description: { $regex: safeSearch, $options: "i" } },
+                { location: { $regex: safeSearch, $options: "i" } }
+            ];
+        }
 
         // The .lean() method in Mongoose tells the query to return plain JavaScript objects instead of full Mongoose documents.
         // This makes queries faster and uses less memory when you only need to read data (not use Mongoose document methods).
-        const allProject = await Project.find({
-            organizationId: req.user.organizationId,
-            siteEngineers: siteEngineerId
-        })
+        const allProject = await Project.find(filter)
             .select("title status contractor")
             .populate('contractor', 'name')
             .lean();
