@@ -55,10 +55,11 @@ import AppLayout from "./Components/AppLayout";
 // The same overdue alert arrives by Socket.IO and by FCM; show it once.
 const OVERDUE_DEDUPE_MS = 10 * 60 * 1000;
 
+// Must match taskUrlForRole in Backend/jobs/overdueTaskJob.js (used for FCM).
 const overdueTaskUrl = (role, projectId, taskId) =>
-  role === "Site Engineer"
-    ? `/site-engineer/projects/${projectId}?taskId=${taskId}`
-    : `/founder/project/${projectId}?taskId=${taskId}`;
+  role === "Founder"
+    ? `/founder/project/${projectId}?taskId=${taskId}`
+    : `/site-engineer/projects/${projectId}?taskId=${taskId}`;
 
 function NotificationHandler() {
   const navigate = useNavigate();
@@ -90,7 +91,7 @@ function NotificationHandler() {
       showPopup({
         variant: "error",
         title: "Task overdue",
-        message: `${payload.taskNumber || "Task"} · ${payload.title || ""} has passed its end date.`,
+        message: `${[payload.taskNumber || "Task", payload.title].filter(Boolean).join(" · ")} has passed its end date.`,
         duration: 0,
         // Ignore clicks on the dismiss button, which bubble up to the popup.
         onClick: (event) => {

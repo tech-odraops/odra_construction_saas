@@ -191,7 +191,15 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     setSelectedTask(null);
     setTaskDetailsLoading(true);
     getTask(linkedTaskId)
-      .then((task) => { if (active) setSelectedTask(task); })
+      .then((task) => {
+        if (!active) return;
+        // A link can name a task from another project; don't open it under this one.
+        if (String(task?.projectId?._id || task?.projectId) !== String(id)) {
+          toast.error("This task does not belong to this project.");
+          return;
+        }
+        setSelectedTask(task);
+      })
       .catch((error) => {
         if (active) toast.error(error.response?.data?.message || "Could not load task details.");
       })

@@ -929,7 +929,7 @@ exports.updateTask = async (req, res) => {
                     organizationId
                 },
                 {
-                    $set: shouldResetOverdueFlag(task.endDate, updates.endDate)
+                    $set: shouldResetOverdueFlag(task.endDate, updates.endDate, new Date())
                         ? { ...updates, overdueNotifiedAt: null }
                         : updates
                 },

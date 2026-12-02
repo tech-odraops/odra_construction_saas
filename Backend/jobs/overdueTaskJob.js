@@ -9,13 +9,15 @@ const { sendToUsers } = require("../services/notification.service");
 const DEFAULT_SCHEDULE = "*/15 * * * *";
 // Upper bound on tasks claimed per organization per run; the rest are picked up next run.
 const BATCH_LIMIT = 200;
+// Skip old overdue tasks so the first deploy doesn't alert all of history.
+const OVERDUE_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Candidate filter. organizationId first so the
 // { organizationId, endDate, status } index is used.
-// `$lt: now` never matches a null endDate.
+// The endDate range never matches a null endDate.
 const buildOverdueQuery = (organizationId, now) => ({
     organizationId,
-    endDate: { $lt: now },
+    endDate: { $lt: now, $gte: new Date(now.getTime() - OVERDUE_LOOKBACK_MS) },
     status: { $ne: "Completed" },
     overdueNotifiedAt: null
 });
@@ -29,15 +31,22 @@ const claimOverdueTask = (taskId, organizationId, now) =>
         { new: true }
     ).lean();
 
-// The flag is cleared only when the deadline moves later (or is removed).
-const shouldResetOverdueFlag = (previousEndDate, nextEndDate) => {
+// Reset only if the deadline is removed, or moves later and into the future.
+const shouldResetOverdueFlag = (previousEndDate, nextEndDate, now = new Date()) => {
     if (nextEndDate === undefined) return false;
     if (nextEndDate === null || nextEndDate === "") return true;
-    if (!previousEndDate) return true;
 
     const next = new Date(nextEndDate);
-    return !Number.isNaN(next.getTime()) && next > new Date(previousEndDate);
+    if (Number.isNaN(next.getTime()) || next <= now) return false;
+    return !previousEndDate || next > new Date(previousEndDate);
 };
+
+// Undo this run's claim so the next run retries the alert.
+const releaseOverdueClaim = (taskId, organizationId, claimedAt) =>
+    Task.updateOne(
+        { _id: taskId, organizationId, overdueNotifiedAt: claimedAt },
+        { $set: { overdueNotifiedAt: null } }
+    );
 
 // Founders and Site Engineers open projects under different route prefixes.
 const taskUrlForRole = (role, projectId, taskId) => {
@@ -136,14 +145,21 @@ const runOverdueTaskCheck = async (io, now = new Date()) => {
         }
 
         for (const candidate of candidates) {
+            let claimed = false;
             try {
                 const task = await claimOverdueTask(candidate._id, organization._id, now);
                 if (!task) continue; // claimed elsewhere, completed, or rescheduled
+                claimed = true;
 
                 await notifyOverdueTask(io, task, organization);
                 notified += 1;
             } catch (error) {
                 console.error(`Overdue notification failed for task ${candidate._id}:`, error);
+                if (claimed) {
+                    await releaseOverdueClaim(candidate._id, organization._id, now).catch((releaseError) =>
+                        console.error(`Could not release overdue claim for task ${candidate._id}:`, releaseError)
+                    );
+                }
             }
         }
     }
@@ -178,6 +194,8 @@ const startOverdueTaskJob = (io) => {
 module.exports = {
     buildOverdueQuery,
     claimOverdueTask,
+    releaseOverdueClaim,
+    OVERDUE_LOOKBACK_MS,
     shouldResetOverdueFlag,
     taskUrlForRole,
     runOverdueTaskCheck,

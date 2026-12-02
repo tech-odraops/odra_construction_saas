@@ -4,16 +4,17 @@ const Task = require("../models/Task");
 const {
     buildOverdueQuery,
     shouldResetOverdueFlag,
+    OVERDUE_LOOKBACK_MS,
     taskUrlForRole
 } = require("../jobs/overdueTaskJob");
 
 const organizationId = "64b000000000000000000004";
 const now = new Date("2026-12-02T10:00:00.000Z");
 
-test("overdue query targets unnotified, unfinished tasks past endDate in one organization", () => {
+test("overdue query targets recently overdue, unnotified, unfinished tasks in one organization", () => {
     assert.deepEqual(buildOverdueQuery(organizationId, now), {
         organizationId,
-        endDate: { $lt: now },
+        endDate: { $lt: now, $gte: new Date(now.getTime() - OVERDUE_LOOKBACK_MS) },
         status: { $ne: "Completed" },
         overdueNotifiedAt: null
     });
@@ -34,16 +35,19 @@ test("overdueNotifiedAt defaults to null", () => {
     assert.equal(task.overdueNotifiedAt, null);
 });
 
-test("flag resets only when endDate moves later or is removed", () => {
-    const previous = new Date("2026-12-01T00:00:00.000Z");
+test("flag resets only when endDate is removed, or moves later and into the future", () => {
+    const previous = new Date("2026-11-25T00:00:00.000Z");
 
-    assert.equal(shouldResetOverdueFlag(previous, undefined), false);
-    assert.equal(shouldResetOverdueFlag(previous, "2026-11-30"), false);
-    assert.equal(shouldResetOverdueFlag(previous, previous.toISOString()), false);
-    assert.equal(shouldResetOverdueFlag(previous, "2026-12-05"), true);
-    assert.equal(shouldResetOverdueFlag(previous, null), true);
-    assert.equal(shouldResetOverdueFlag(null, "2026-12-05"), true);
-    assert.equal(shouldResetOverdueFlag(previous, "not-a-date"), false);
+    assert.equal(shouldResetOverdueFlag(previous, undefined, now), false);
+    assert.equal(shouldResetOverdueFlag(previous, "2026-11-20", now), false);
+    assert.equal(shouldResetOverdueFlag(previous, previous.toISOString(), now), false);
+    // Later than before but still in the past: must not re-alert.
+    assert.equal(shouldResetOverdueFlag(previous, "2026-11-30", now), false);
+    assert.equal(shouldResetOverdueFlag(previous, "2026-12-05", now), true);
+    assert.equal(shouldResetOverdueFlag(previous, null, now), true);
+    assert.equal(shouldResetOverdueFlag(null, "2026-12-05", now), true);
+    assert.equal(shouldResetOverdueFlag(null, "2026-11-30", now), false);
+    assert.equal(shouldResetOverdueFlag(previous, "not-a-date", now), false);
 });
 
 test("notification URL follows the recipient's role", () => {
