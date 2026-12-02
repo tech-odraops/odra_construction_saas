@@ -395,7 +395,8 @@ const { googleAuth } = require('./routes/auth/googleAuth');
 const { messagePost } = require("./routes/message");
 const { logout } = require("./routes/auth/logout");
 
-
+// Credentialed CORS with an explicit origin list (no wildcard). cors() also
+// answers OPTIONS preflight requests.
 app.use(cors({
     origin: allowedOrigins,
     credentials: true
