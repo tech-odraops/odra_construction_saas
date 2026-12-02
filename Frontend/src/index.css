@@ -14,12 +14,6 @@ body.has-dashboard-background {
   background-attachment: fixed;
 }
 
-main.dashboard-content-scroll {
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  overscroll-behavior: contain;
-}
-
 body.has-dashboard-background::after {
   content: "";
   position: fixed;

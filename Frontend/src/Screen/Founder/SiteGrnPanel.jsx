@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
-  MenuItem, Paper, Skeleton, TextField, Typography
+  Paper, Skeleton, Tooltip, Typography
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -9,6 +9,7 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import Button from "../../Components/atoms/Button/Button";
+import Input from "../../Components/atoms/Input/Input";
 import axios from "../../utils/axiosInstance";
 import usePopup from "../../contexts/usePopup";
 import "./SiteGrnPanel.css";
@@ -66,6 +67,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
   const [purchaseOrderId, setPurchaseOrderId] = useState("");
   const [receivedDate, setReceivedDate] = useState(new Date().toISOString().slice(0, 10));
   const [quantities, setQuantities] = useState({});
+  const [quantityErrors, setQuantityErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [materialsExpanded, setMaterialsExpanded] = useState(true);
   const [ordersExpanded, setOrdersExpanded] = useState(true);
@@ -104,6 +106,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
   const openCreate = useCallback(() => {
     setPurchaseOrderId("");
     setQuantities({});
+    setQuantityErrors({});
     setReceivedDate(new Date().toISOString().slice(0, 10));
     setCreateOpen(true);
   }, []);
@@ -147,13 +150,20 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
       receivedQuantity: Number(quantities[String(idOf(line.materialId))] || 0),
       unitPrice: Number(line.unitPrice || 0)
     })).filter((line) => line.receivedQuantity > 0);
-    if (!items.length || items.some((line) => {
-      const orderLine = selectedOrder.items.find((item) => String(idOf(item.materialId)) === String(line.materialId));
-      return line.receivedQuantity > Number(orderLine.orderedQuantity || 0) - Number(orderLine.receivedQuantity || 0);
-    })) {
-      showPopup({ variant: "error", title: "Received quantities required", message: "Enter a positive quantity within the remaining purchase order quantity." });
-      return;
-    }
+    const errors = {};
+    selectedOrder.items.forEach((line) => {
+      const key = String(idOf(line.materialId));
+      const value = Number(quantities[key] || 0);
+      const remaining = Number(line.orderedQuantity || 0) - Number(line.receivedQuantity || 0);
+      if (value < 0) errors[key] = "Quantity cannot be negative.";
+      else if (value > remaining) errors[key] = `Cannot exceed the remaining ${remaining} ${line.unit}.`;
+    });
+    if (!items.length) selectedOrder.items.forEach((line) => {
+      const key = String(idOf(line.materialId));
+      if (!errors[key]) errors[key] = "Enter a received quantity for at least one material.";
+    });
+    setQuantityErrors(errors);
+    if (Object.values(errors).some(Boolean)) return;
     setSaving(true);
     try {
       await axios.post("/inventory/goods-receipts", { purchaseOrderId, receivedDate, items });
@@ -209,7 +219,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
           </div>;
         })}
         {!receiptItems.length && <Typography className="site-grn-muted">No received items were returned.</Typography>}
-        <button type="button" className="site-grn-return"><span aria-hidden="true">&#x21B6;</span> Return Material</button>
+        <Tooltip title="Under development" arrow><button type="button" className="site-grn-return" aria-disabled="true"><span aria-hidden="true">&#x21B6;</span> Return Material</button></Tooltip>
         </>}
       </Paper>
       <Paper className="site-grn-linked-order" elevation={0}>
@@ -242,17 +252,20 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
     <Dialog open={createOpen} onClose={() => !saving && setCreateOpen(false)} fullWidth maxWidth="sm">
       <DialogTitle>Record a new GRN</DialogTitle>
       <DialogContent className="site-grn-create-form">
-        <TextField select required label="Purchase order" value={purchaseOrderId} onChange={(event) => { setPurchaseOrderId(event.target.value); setQuantities({}); }}>
-          {openOrders.map((order) => <MenuItem key={order._id} value={order._id}>{`PO-${String(order._id).slice(-8).toUpperCase()} · ${order.vendorSnapshot?.name || order.vendorId?.name || "Vendor"}`}</MenuItem>)}
-        </TextField>
-        <TextField required type="date" label="Received date" value={receivedDate} onChange={(event) => setReceivedDate(event.target.value)} InputLabelProps={{ shrink: true }} />
+        <Input select required label="Purchase order" value={purchaseOrderId} onChange={(event) => { setPurchaseOrderId(event.target.value); setQuantities({}); setQuantityErrors({}); }}>
+          <option value="" disabled>Select a purchase order</option>
+          {openOrders.map((order) => <option key={order._id} value={order._id}>{`PO-${String(order._id).slice(-8).toUpperCase()} · ${order.vendorSnapshot?.name || order.vendorId?.name || "Vendor"}`}</option>)}
+        </Input>
+        <Input required type="date" label="Received date" value={receivedDate} onChange={(event) => setReceivedDate(event.target.value)} />
         {selectedOrder?.items.map((line) => {
           const remaining = Number(line.orderedQuantity || 0) - Number(line.receivedQuantity || 0);
-          return <TextField key={idOf(line.materialId)} type="number" label={`${line.materialName} (${line.unit})`} value={quantities[String(idOf(line.materialId))] || ""} onChange={(event) => setQuantities((current) => ({ ...current, [String(idOf(line.materialId))]: event.target.value }))} inputProps={{ min: 0, max: remaining, step: "any" }} helperText={`Remaining quantity: ${remaining} ${line.unit}`} />;
+          const key = String(idOf(line.materialId));
+          const error = quantityErrors[key];
+          return <Input key={key} type="number" label={`${line.materialName} (${line.unit})`} value={quantities[key] || ""} onChange={(event) => { setQuantities((current) => ({ ...current, [key]: event.target.value })); setQuantityErrors((current) => ({ ...current, [key]: undefined })); }} min={0} max={remaining} step="any" validationState={error ? "error" : undefined} validationMessage={error || `Remaining quantity: ${remaining} ${line.unit}`} />;
         })}
         {!openOrders.length && <Alert severity="info">There are no open purchase orders for this site.</Alert>}
       </DialogContent>
-      <DialogActions><Button variant="outlined" onClick={() => setCreateOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={submitReceipt} disabled={saving || !selectedOrder}>Record GRN</Button></DialogActions>
+      <DialogActions><Button variant="outlined" onClick={() => setCreateOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={submitReceipt} disabled={saving || !selectedOrder} state={saving ? "running" : undefined}>Record GRN</Button></DialogActions>
     </Dialog>
   </Box>;
 }

@@ -136,6 +136,7 @@
   --input-padding-block: 0.625rem;
   --input-padding-inline: 0.75rem;
   --input-width: 13.5625rem;
+  --pill-radius: 999px;
   --popup-border-radius: 0.75rem;
   --popup-close-height: 1.5rem;
   --popup-close-stroke-width: 2.5;
@@ -162,6 +163,15 @@
   --radio-dot-size-md: 0.625rem;
   --radio-gap: 0.875rem;
   --radio-padding: 0.25rem;
+  --site-grn-badge-padding-block: 0.1875rem;
+  --site-grn-badge-padding-inline: 0.625rem;
+  --site-grn-heading-min-height: 3rem;
+  --site-grn-info-min-height: 3.25rem;
+  --site-grn-order-badge-padding-inline: 0.75rem;
+  --site-grn-return-padding: 0.5rem;
+  --site-grn-row-gap: 0.5rem;
+  --site-grn-subline-gap: 0.25rem;
+  --site-grn-value-gap: 0.125rem;
   --status-chip-dot-size: 0.75rem;
   --status-chip-gap: 0.60rem;
   --status-chip-padding-block: 0.5rem;
@@ -253,6 +263,13 @@
   --color-profile-photo-surface: #f8e3da;
   --color-profile-photo-text: #f97316;
   --color-radio-border: #b3b3b3;
+  --color-site-grn-link-accent: #1557c0;
+  --color-site-grn-received-background: #e9f7eb;
+  --color-site-grn-received-border: #c8edcf;
+  --color-site-grn-received-text: #258a3e;
+  --color-site-grn-status-background: #fff5ef;
+  --color-site-grn-status-border: #ffdbc9;
+  --color-site-grn-status-text: #ff5a0a;
   --color-status-chip-cancelled-background: #FFCBC5;
   --color-status-chip-cancelled-text: #DF361F;
   --color-status-chip-completed-background: #C4FFC2;
