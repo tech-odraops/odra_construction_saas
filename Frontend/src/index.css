@@ -6,6 +6,7 @@ html,body{
 
 /* Keep the construction backdrop limited to contractor and site engineer routes. */
 body.has-dashboard-background {
+  overflow: hidden;
   background-image: url("./assets/background%20image.png");
   background-repeat: no-repeat;
   background-position: center top;

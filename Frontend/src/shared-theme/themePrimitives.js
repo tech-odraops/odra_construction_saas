@@ -271,6 +271,16 @@ export const sizing = {
   toggleThumbSize: "1.25rem",
   toggleThumbOffset: "1.25rem",
   toggleThumbBorderRadius: "50%",
+  pillRadius: "999px",
+  siteGrnBadgePaddingBlock: "0.1875rem",
+  siteGrnBadgePaddingInline: "0.625rem",
+  siteGrnOrderBadgePaddingInline: "0.75rem",
+  siteGrnReturnPadding: "0.5rem",
+  siteGrnInfoMinHeight: "3.25rem",
+  siteGrnHeadingMinHeight: "3rem",
+  siteGrnValueGap: "0.125rem",
+  siteGrnSublineGap: "0.25rem",
+  siteGrnRowGap: "0.5rem",
 };
 
 export const colors = {
@@ -362,6 +372,13 @@ export const colors = {
   statusChipDraftBackground: "#DDDDDD",
   statusChipCompletedText: "#1A8F15",
   statusChipCompletedBackground: "#C4FFC2",
+  siteGrnStatusText: "#ff5a0a",
+  siteGrnStatusBorder: "#ffdbc9",
+  siteGrnStatusBackground: "#fff5ef",
+  siteGrnReceivedText: "#258a3e",
+  siteGrnReceivedBorder: "#c8edcf",
+  siteGrnReceivedBackground: "#e9f7eb",
+  siteGrnLinkAccent: "#1557c0",
 };
 
 export const motion = {

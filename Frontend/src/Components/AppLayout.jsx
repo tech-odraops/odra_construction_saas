@@ -54,7 +54,7 @@ export default function AppLayout() {
         </Box>
         <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{isSiteEngineer ? "Site Engineer" : "Founder"}</Typography>
       </Box>
-      <Box component="nav" sx={{ flex: 1, p: 1.5 }}>
+      <Box component="nav" sx={{ flex: 1, minHeight: 0, overflowY: "auto", p: 1.5 }}>
         {menuItems.map(({ label, path, Icon }) => {
           const active = pathname === path || pathname.startsWith(`${path}/`);
           return (
@@ -85,7 +85,7 @@ export default function AppLayout() {
           );
         })}
       </Box>
-      <Box sx={{ p: 1.5, borderTop: "1px solid var(--color-dashboard-border)" }}>
+      <Box sx={{ flexShrink: 0, p: 1.5, borderTop: "1px solid var(--color-dashboard-border)" }}>
         <Button
           variant="contained"
           fullWidth
@@ -102,8 +102,8 @@ export default function AppLayout() {
   );
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "var(--color-dashboard-canvas)", color: "var(--color-organization-profile-text)" }}>
-      <Box sx={{ display: "flex", alignItems: "stretch", minHeight: "100vh" }}>
+    <Box sx={{ height: "100dvh", minHeight: 0, overflow: "hidden", bgcolor: "var(--color-dashboard-canvas)", color: "var(--color-organization-profile-text)" }}>
+      <Box sx={{ display: "flex", alignItems: "stretch", height: "100%", minHeight: 0 }}>
         <Box
           component="aside"
           sx={{
@@ -111,6 +111,8 @@ export default function AppLayout() {
             flexDirection: "column",
             width: "var(--dashboard-sidebar-width)",
             flexShrink: 0,
+            height: "100%",
+            minHeight: 0,
             bgcolor: "var(--color-dashboard-sidebar-surface)",
             border: "1px solid var(--color-dashboard-border)",
             borderRight: 0,
@@ -120,7 +122,7 @@ export default function AppLayout() {
           {sidebar}
         </Box>
 
-        <Box sx={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
+        <Box sx={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0, height: "100%", overflow: "hidden" }}>
           <AppNavbar
             dashboard
             siteEngineer={isSiteEngineer}
@@ -128,7 +130,7 @@ export default function AppLayout() {
             onMobileMenuClick={() => setMobileSidebarOpen(true)}
             showMobileDrawer={false}
           />
-          <Box component="main" sx={{ flex: 1, minWidth: 0, minHeight: 0, borderLeft: "1px solid var(--color-dashboard-border)", boxSizing: "border-box", p: isGalleryPage ? "22px" : 0 }}>
+          <Box component="main" className="dashboard-content-scroll" sx={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", borderLeft: "1px solid var(--color-dashboard-border)", boxSizing: "border-box", p: isGalleryPage ? "22px" : 0 }}>
             <Suspense fallback={<PageLoader />}>
               <Outlet />
             </Suspense>
@@ -141,7 +143,7 @@ export default function AppLayout() {
         onClose={() => setMobileSidebarOpen(false)}
         sx={{ display: { xs: "block", md: "none" } }}
       >
-        <Box sx={{ width: "var(--dashboard-sidebar-width)", height: "100%", bgcolor: "var(--color-dashboard-sidebar-surface)" }}>
+        <Box sx={{ width: "var(--dashboard-sidebar-width)", height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", bgcolor: "var(--color-dashboard-sidebar-surface)" }}>
           {sidebar}
         </Box>
       </Drawer>
