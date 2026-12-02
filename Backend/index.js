@@ -508,12 +508,10 @@ httpServer.listen(port, () => {
     console.log("Connection to backend established")
 })
 
-// connecting to database
-connectDb()
-
 // Overdue task alerts: start once the DB is connected (io already exists)
 const { startOverdueTaskJob } = require("./jobs/overdueTaskJob");
 
+// connecting to database
 connectDb()
     .then(() => startOverdueTaskJob(io))
     .catch((err) => console.error("DB connection failed, overdue job not started:", err));
