@@ -23,6 +23,7 @@ const {
     removeUserFromTaskRoom,
     clearRoom
 } = require("../utils/socketRooms");
+const { shouldResetOverdueFlag } = require("../jobs/overdueTaskJob");
 
 // Create a new task
 exports.createTask = async (req, res) => {
@@ -928,7 +929,9 @@ exports.updateTask = async (req, res) => {
                     organizationId
                 },
                 {
-                    $set: updates
+                    $set: shouldResetOverdueFlag(task.endDate, updates.endDate)
+                        ? { ...updates, overdueNotifiedAt: null }
+                        : updates
                 },
                 {
                     new: true,

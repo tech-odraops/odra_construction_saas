@@ -395,8 +395,7 @@ const { googleAuth } = require('./routes/auth/googleAuth');
 const { messagePost } = require("./routes/message");
 const { logout } = require("./routes/auth/logout");
 
-// Credentialed CORS with an explicit origin list (no wildcard). cors() also
-// answers OPTIONS preflight requests.
+
 app.use(cors({
     origin: allowedOrigins,
     credentials: true
@@ -511,3 +510,10 @@ httpServer.listen(port, () => {
 
 // connecting to database
 connectDb()
+
+// Overdue task alerts: start once the DB is connected (io already exists)
+const { startOverdueTaskJob } = require("./jobs/overdueTaskJob");
+
+connectDb()
+    .then(() => startOverdueTaskJob(io))
+    .catch((err) => console.error("DB connection failed, overdue job not started:", err));

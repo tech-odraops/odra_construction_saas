@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 
 
@@ -9,6 +9,7 @@ import { onForegroundMessage, resolveNotificationUrl } from "./services/notifica
 import PopupProvider from "./contexts/PopupProvider";
 import Popup from "./Components/atoms/Popup/Popup";
 import usePopup from "./contexts/usePopup";
+import { createAuthenticatedSocket } from "./utils/socket";
 
 const Home = lazy(() => import("./Screen/Home"));
 const Login = lazy(() => import("./Screen/Login"));
@@ -51,9 +52,60 @@ import FullScreenLoader from "./Components/FullScreenLoader";
 import ErrorBoundary from "./Components/ErrorBoundary";
 import AppLayout from "./Components/AppLayout";
 
+// The same overdue alert arrives by Socket.IO and by FCM; show it once.
+const OVERDUE_DEDUPE_MS = 10 * 60 * 1000;
+
+const overdueTaskUrl = (role, projectId, taskId) =>
+  role === "Site Engineer"
+    ? `/site-engineer/projects/${projectId}?taskId=${taskId}`
+    : `/founder/project/${projectId}?taskId=${taskId}`;
+
 function NotificationHandler() {
   const navigate = useNavigate();
   const { showPopup } = usePopup();
+  const isLogin = useSelector(selectIsLogin);
+  const role = useSelector(selectRole);
+  const shownOverdueRef = useRef(new Map());
+
+  // Returns false if this task's overdue alert was already shown recently.
+  const claimOverdueAlert = useCallback((taskId) => {
+    if (!taskId) return true;
+    const now = Date.now();
+    const shownAt = shownOverdueRef.current.get(String(taskId));
+    if (shownAt && now - shownAt < OVERDUE_DEDUPE_MS) return false;
+    shownOverdueRef.current.set(String(taskId), now);
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (!isLogin) return undefined;
+    const socket = createAuthenticatedSocket();
+    if (!socket) return undefined;
+
+    const handleTaskOverdue = (payload = {}) => {
+      if (!payload.taskId || !payload.projectId) return;
+      if (!claimOverdueAlert(payload.taskId)) return;
+      const targetUrl = overdueTaskUrl(role, payload.projectId, payload.taskId);
+
+      showPopup({
+        variant: "error",
+        title: "Task overdue",
+        message: `${payload.taskNumber || "Task"} · ${payload.title || ""} has passed its end date.`,
+        duration: 0,
+        // Ignore clicks on the dismiss button, which bubble up to the popup.
+        onClick: (event) => {
+          if (event.target.closest?.(".popup__close")) return;
+          navigate(targetUrl);
+        },
+      });
+    };
+
+    socket.on("task:overdue", handleTaskOverdue);
+    return () => {
+      socket.off("task:overdue", handleTaskOverdue);
+      socket.disconnect();
+    };
+  }, [isLogin, role, navigate, showPopup, claimOverdueAlert]);
 
   useEffect(() => {
     // 1. Listen for background notification clicks sent via postMessage from Service Worker
@@ -81,6 +133,9 @@ function NotificationHandler() {
 
     // 2. Listen for push notifications while the app is in the foreground
     const unsubscribe = onForegroundMessage((payload) => {
+      // Skip if the socket already showed this overdue alert.
+      if (payload.data?.type === "task_overdue" && !claimOverdueAlert(payload.data.taskId)) return;
+
       const title = payload.notification?.title || payload.data?.title || "ODRAOPS Notification";
       const body = payload.notification?.body || payload.data?.body || "";
       const targetUrl = resolveNotificationUrl(payload.data);
@@ -100,7 +155,7 @@ function NotificationHandler() {
       }
       if (unsubscribe) unsubscribe();
     };
-  }, [navigate, showPopup]);
+  }, [navigate, showPopup, claimOverdueAlert]);
 
   return null;
 }

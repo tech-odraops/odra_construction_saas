@@ -3,7 +3,7 @@ import { useSelector } from "react-redux";
 import { selectUserId } from "../../redux/slices/authSlice";
 import Footer from '../../Components/Footer';
 import WageModal from "../../Components/WageModal";
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import Button from '../../Components/atoms/Button/Button';
 import { popupToast as toast } from "../../utils/popupToast.js";
@@ -106,6 +106,8 @@ import {
 
 export default function ProjectDetails({ isSiteEngineer = false }) {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedTaskId = searchParams.get("taskId");
   const currentUserId = useSelector(selectUserId);
   const tabRole = isSiteEngineer ? "site-engineer" : "founder";
   const [openMiscModal, setOpenMiscModal] = useState(false);
@@ -179,6 +181,31 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   useEffect(() => {
     setActiveTab(getLastVisitedProjectTab(id, tabRole));
   }, [id, tabRole]);
+
+  // Deep link from a notification (e.g. task overdue): open that task.
+  useEffect(() => {
+    if (!linkedTaskId) return undefined;
+    let active = true;
+    setActiveTab("Task");
+    setShowCreateTask(false);
+    setSelectedTask(null);
+    setTaskDetailsLoading(true);
+    getTask(linkedTaskId)
+      .then((task) => { if (active) setSelectedTask(task); })
+      .catch((error) => {
+        if (active) toast.error(error.response?.data?.message || "Could not load task details.");
+      })
+      .finally(() => {
+        if (!active) return;
+        setTaskDetailsLoading(false);
+        setSearchParams((params) => {
+          const next = new URLSearchParams(params);
+          next.delete("taskId");
+          return next;
+        }, { replace: true });
+      });
+    return () => { active = false; };
+  }, [id, linkedTaskId, setSearchParams]);
 
   const allTasks = tasks.map((task) => ({
     ...task,
