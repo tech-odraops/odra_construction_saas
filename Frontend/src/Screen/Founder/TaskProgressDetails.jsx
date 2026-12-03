@@ -15,7 +15,6 @@ import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import ChatModal from "../../Components/ChatModal";
 import TaskIssuesPanel from "./TaskIssuesPanel";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import {
@@ -68,8 +67,6 @@ function getInitials(name) {
 
 export default function TaskProgressDetails({
   task,
-  projectId,
-  projectName,
   assignees = [],
   categories = [],
   units = [],
@@ -569,11 +566,6 @@ export default function TaskProgressDetails({
             )) : <Typography>No activity recorded yet.</Typography>}
           </DetailPanel>
         </Box>
-      </Box>
-
-      <Box className="task-progress-footer">
-        <ChatModal projectId={projectId} socket={socket} buttonLabel="Chats" buttonClassName="task-progress-chat" buttonStyle={{ width: "100%", minWidth: 0, height: 34 }} buttonSx={{ border: "1px solid #ff642d", borderRadius: "5px", background: "#fff", color: "#ff572d", fontSize: "10px", "&:hover": { background: "#fff", borderColor: "#ff642d" } }} />
-        <Typography sx={{ fontSize: 12, color: "#667085" }}>{projectName}</Typography>
       </Box>
 
       <Dialog open={editNameOpen} onClose={() => setEditNameOpen(false)} maxWidth="sm" fullWidth className="task-name-dialog">

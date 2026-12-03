@@ -151,7 +151,7 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
       showPopup({
         variant: "error",
         title: "Invalid task dates",
-        message: "Start date cannot be later than the end date.",
+        message: "Start date cannot be greater than the end date.",
       });
       return;
     }
