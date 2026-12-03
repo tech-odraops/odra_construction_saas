@@ -17,6 +17,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import ChatModal from "../../Components/ChatModal";
 import TaskIssuesPanel from "./TaskIssuesPanel";
+import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import {
   addTaskAssignees,
@@ -96,6 +97,7 @@ export default function TaskProgressDetails({
   const [uploadingTaskPhotos, setUploadingTaskPhotos] = useState(false);
   const [removingPhotoId, setRemovingPhotoId] = useState("");
   const [submittingProgress, setSubmittingProgress] = useState(false);
+  const [showProgressUpdate, setShowProgressUpdate] = useState(false);
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [savingAssignees, setSavingAssignees] = useState(false);
   const [editNameOpen, setEditNameOpen] = useState(false);
@@ -358,6 +360,15 @@ export default function TaskProgressDetails({
   ];
   const taskAttachmentIds = new Set((task?.attachments || []).map((attachment) => String(attachment._id)));
 
+  if (showProgressUpdate) {
+    return <TaskProgressUpdate
+      task={task}
+      canEdit={taskCanEdit}
+      onBack={() => setShowProgressUpdate(false)}
+      onSaved={() => onTaskUpdatedRef.current?.()}
+    />;
+  }
+
   return (
     <Box className="task-progress-page">
       <Box className="task-progress-layout">
@@ -371,7 +382,13 @@ export default function TaskProgressDetails({
             </Box>
           </Box>
 
-          <Box className="task-progress-summary">
+          <Box
+            component="button"
+            type="button"
+            className="task-progress-summary task-progress-summary--clickable"
+            onClick={() => setShowProgressUpdate(true)}
+            aria-label={`Update progress for ${task.title}`}
+          >
             <Box className="task-progress-summary__heading">
               <Box>
                 <Typography component="h2">{task.title}</Typography>
