@@ -147,6 +147,15 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (startDate && endDate && startDate > endDate) {
+      showPopup({
+        variant: "error",
+        title: "Invalid task dates",
+        message: "Start date cannot be later than the end date.",
+      });
+      return;
+    }
+
     const title = name.trim();
     if (!title) {
       setNameError(true);
