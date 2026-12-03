@@ -8,6 +8,18 @@ const buildDataPayload = (data = {}) => {
     }, {});
 };
 
+// FCM only accepts an absolute HTTPS webpush link. Without one, the click is
+// handled by the service worker using data.url.
+const buildWebpushLink = (url) => {
+    if (typeof url !== "string" || !url) return undefined;
+    if (url.startsWith("https://")) return { fcmOptions: { link: url } };
+
+    const base = (process.env.APP_BASE_URL || process.env.FRONTEND_URL || "").replace(/\/+$/, "");
+    if (!base.startsWith("https://") || !url.startsWith("/")) return undefined;
+
+    return { fcmOptions: { link: `${base}${url}` } };
+};
+
 /*Send notification to a single user*/
 const sendToUser = async ({
     token,
@@ -67,6 +79,7 @@ const sendToUsers = async ({
                 body
             },
             data: buildDataPayload(data),
+            webpush: buildWebpushLink(data.url),
             tokens: validTokens
         };
         const response = await admin.messaging().sendEachForMulticast(message);

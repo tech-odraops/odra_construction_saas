@@ -141,6 +141,13 @@ const taskSchema = new Schema(
         completedAt: {
             type: Date,
             default: null
+        },
+
+        // Set when the overdue alert is sent, so each deadline alerts once.
+        // Cleared when endDate is moved later.
+        overdueNotifiedAt: {
+            type: Date,
+            default: null
         }
     },
     {
