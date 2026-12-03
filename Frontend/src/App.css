@@ -2518,27 +2518,12 @@ main,
   gap: 3px;
 }
 
-.task-progress-footer {
-  display: grid;
-  grid-template-columns: 0.75fr 1fr;
-  gap: 14px;
-  margin-top: auto;
-  padding: 0 4px;
-}
-
-.task-progress-chat,
 .task-progress-submit {
   min-height: 34px;
   border-radius: 5px;
   font: inherit;
   font-size: 10px;
   cursor: pointer;
-}
-
-.task-progress-chat {
-  border: 1px solid #ff642d;
-  background: #fff;
-  color: #ff572d;
 }
 
 .task-progress-submit {

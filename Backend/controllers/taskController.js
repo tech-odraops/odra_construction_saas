@@ -41,6 +41,13 @@ exports.createTask = async (req, res) => {
             assignees = []
         } = req.body;
 
+        if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Start date cannot be greater than the end date."
+            });
+        }
+
         const creatorId = req.user?.User_id;
         const organizationId = req.user?.organizationId;
         const creatorRole = req.user?.role;
