@@ -443,6 +443,9 @@ router.delete(
  *               completedQuantity:
  *                 type: number
  *                 example: 25
+ *               noProgress:
+ *                 type: boolean
+ *                 description: Set to true with completedQuantity 0 to record a no-progress day.
  *               description:
  *                 type: string
  *                 example: Completed 25 units of foundation excavation.

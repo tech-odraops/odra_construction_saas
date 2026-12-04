@@ -2074,7 +2074,6 @@ main,
 .task-progress-summary {
   padding: 10px 12px 7px;
 }
-
 .task-progress-summary__heading {
   display: flex;
   align-items: flex-start;
@@ -2327,6 +2326,31 @@ main,
   color: #ff572d;
   font-size: 10px;
   cursor: pointer;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #ff572d;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root:hover {
+  background: #e94b24;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root:disabled {
+  background: #ff572d;
+  color: #fff;
+  opacity: 0.55;
 }
 
 .task-progress-attachments > button svg {
@@ -2710,6 +2734,20 @@ main,
   display: flex;
   gap: 20px !important;
   margin-bottom: 4px;
+}
+
+.project-details-title-row .project-locked-note.MuiTypography-root {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  color: #69727a;
+  font-size: .62rem;
+  white-space: nowrap;
+}
+
+.project-details-title-row .project-locked-note.MuiTypography-root::before {
+  content: "🔒";
 }
 
 .project-details-building {

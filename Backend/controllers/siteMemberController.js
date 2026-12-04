@@ -624,6 +624,14 @@ exports.assignSiteMember = async (req, res) => {
             });
         }
 
+
+        if (project.status === "Completed") {
+            return res.status(400).json({
+                success: false,
+                message: "Completed projects are read only."
+            });
+        }
+
         // A Site Engineer can assign members only to a project
         // to which that Site Engineer is already assigned.
         if (requesterRole === "Site Engineer") {
