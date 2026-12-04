@@ -36,6 +36,7 @@ const {
     getTaskProgress,
     uploadTaskProgressAttachments,
     uploadTaskAttachments,
+    uploadTaskGalleryAttachments,
     removeTaskAttachment,
     getTaskActivity
 } = require("../controllers/taskController");
@@ -625,6 +626,14 @@ router.post(
     ensureTaskEditable,
     upload.array("images", 10),
     uploadTaskAttachments
+);
+
+router.post(
+    "/:id/attachments/gallery",
+    authen,
+    validateRoles(["Founder", "Site Engineer"]),
+    ensureTaskEditable,
+    uploadTaskGalleryAttachments
 );
 
 /**

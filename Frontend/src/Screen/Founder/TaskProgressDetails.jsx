@@ -16,7 +16,6 @@ import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import TaskIssuesPanel from "./TaskIssuesPanel";
-import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import {
   addTaskAssignees,

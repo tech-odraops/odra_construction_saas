@@ -384,7 +384,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                   </label>
                 </div>
 
-                <div className="report-part-card">
+                <div className="report-part-card report-part-card--issues">
                   <input
                     className="report-part-checkbox"
                     id="report-part-issues"
@@ -499,6 +499,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
               <Button
                 variant="outlined"
                 iconOnly
+                className="report-entry-dialog__close-button"
                 startIcon={<CloseOutlinedIcon />}
                 aria-label="Close"
                 onClick={closeEntryDialog}
@@ -521,6 +522,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
               <Button
                 variant="outlined"
                 fullWidth
+                className="report-entry-dialog__record-button"
                 startIcon={isRecording ? <StopOutlinedIcon /> : <MicNoneOutlinedIcon />}
                 type="button"
                 onClick={isRecording ? stopRecording : startRecording}
@@ -532,6 +534,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
               <Button
                 variant="outlined"
                 size="compact"
+                className="report-entry-dialog__cancel-button"
                 type="button"
                 onClick={closeEntryDialog}
                 disabled={isRecording}
@@ -541,6 +544,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
               <Button
                 variant="contained"
                 size="compact"
+                className="report-entry-dialog__submit-button"
                 type="button"
                 onClick={saveEntry}
                 disabled={isRecording}

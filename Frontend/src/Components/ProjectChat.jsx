@@ -93,6 +93,22 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
         }
     };
 
+    const markActiveMessagesRead = async () => {
+        if (!projectId || !currentUserId) return;
+        try {
+            const response = await axiosInstance.post(`/chat/${projectId}/read`, {
+                conversationId: activeConversation || null
+            });
+            const readIds = new Set((response.data.messageIds || []).map(String));
+            if (!readIds.size) return;
+            setMessages(current => current.map(message => readIds.has(String(message._id))
+                ? { ...message, readBy: [...new Set([...(message.readBy || []).map(String), currentUserId])] }
+                : message));
+        } catch (error) {
+            console.error("Could not mark chat messages as read:", error);
+        }
+    };
+
     /* -------------------------
        1️⃣ Load old chat messages
     -------------------------- */
