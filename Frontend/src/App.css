@@ -2370,6 +2370,31 @@ main,
   cursor: pointer;
 }
 
+.task-progress-attachments > .task-progress-record-button.MuiButton-root {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #ff572d;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root:hover {
+  background: #e94b24;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root:disabled {
+  background: #ff572d;
+  color: #fff;
+  opacity: 0.55;
+}
+
 .task-progress-attachments > button svg {
   padding: 3px;
   border-radius: 50%;

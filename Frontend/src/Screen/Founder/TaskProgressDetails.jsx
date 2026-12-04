@@ -8,7 +8,6 @@ import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-import AttachFileOutlinedIcon from "@mui/icons-material/AttachFileOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import CategoryOutlinedIcon from "@mui/icons-material/CategoryOutlined";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
@@ -23,10 +22,8 @@ import {
   addTaskAssignees,
   getTaskActivity,
   getTaskProgress,
-  recordTaskProgress,
   removeTaskAttachment,
   removeTaskAssignee,
-  uploadProgressAttachments,
   uploadTaskAttachments,
 } from "../../services/taskService";
 
@@ -82,7 +79,6 @@ export default function TaskProgressDetails({
   onTaskUpdated,
   onDeleteTask,
 }) {
-  const photoInputRef = useRef(null);
   const taskPhotoInputRef = useRef(null);
   const taskId = task?._id || task?.id;
   const [progressRecords, setProgressRecords] = useState([]);
@@ -90,13 +86,9 @@ export default function TaskProgressDetails({
   const [activities, setActivities] = useState([]);
   const [activityLoading, setActivityLoading] = useState(true);
   const [activityError, setActivityError] = useState("");
-  const [completedQuantity, setCompletedQuantity] = useState("");
-  const [progressDescription, setProgressDescription] = useState("");
-  const [photos, setPhotos] = useState([]);
   const [taskPhotos, setTaskPhotos] = useState([]);
   const [uploadingTaskPhotos, setUploadingTaskPhotos] = useState(false);
   const [removingPhotoId, setRemovingPhotoId] = useState("");
-  const [submittingProgress, setSubmittingProgress] = useState(false);
   const [showProgressUpdate, setShowProgressUpdate] = useState(false);
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [savingAssignees, setSavingAssignees] = useState(false);
@@ -188,7 +180,6 @@ export default function TaskProgressDetails({
 
   const totalQuantity = Number(task?.totalQuantity) || 0;
   const currentQuantity = Number(task?.progressQuantity) || 0;
-  const progressPercent = totalQuantity > 0 ? Math.min(100, Math.round((currentQuantity / totalQuantity) * 100)) : 0;
   const taskIsComplete = task?.status === "Completed" || (totalQuantity > 0 && currentQuantity >= totalQuantity);
   const taskCanEdit = canEdit && !taskIsComplete;
   const taskCanRemoveAssignees = canRemoveAssignees && !taskIsComplete;
@@ -206,43 +197,6 @@ export default function TaskProgressDetails({
       _id: id,
     };
   });
-
-  async function handleRecordProgress(event) {
-    event.preventDefault();
-    if (!taskCanEdit) return;
-    const quantity = Number(completedQuantity);
-    if (!Number.isFinite(quantity) || quantity <= 0) {
-      toast.error("Enter a completed quantity greater than zero.");
-      return;
-    }
-    setSubmittingProgress(true);
-    try {
-      const result = await recordTaskProgress(taskId, {
-        completedQuantity: quantity,
-        description: progressDescription.trim(),
-      });
-      let photoUploadFailed = false;
-      if (photos.length) {
-        try {
-          await uploadProgressAttachments(taskId, result.progress._id, photos);
-        } catch {
-          photoUploadFailed = true;
-        }
-      }
-      onTaskUpdated?.(result.task);
-      setCompletedQuantity("");
-      setProgressDescription("");
-      setPhotos([]);
-      getTaskProgress(taskId).then(setProgressRecords).catch(() => {});
-      getTaskActivity(taskId).then(setActivities).catch(() => {});
-      if (photoUploadFailed) toast.error("Progress was recorded, but photo upload failed.");
-      else toast.success("Task progress recorded.");
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Could not record task progress.");
-    } finally {
-      setSubmittingProgress(false);
-    }
-  }
 
   function handleChooseTaskPhotos(event) {
     const files = Array.from(event.target.files || []);
@@ -382,33 +336,6 @@ export default function TaskProgressDetails({
             </Box>
           </Box>
 
-          <Box
-            component="button"
-            type="button"
-            className="task-progress-summary task-progress-summary--clickable"
-            onClick={() => setShowProgressUpdate(true)}
-            aria-label={`Update progress for ${task.title}`}
-          >
-            <Box className="task-progress-summary__heading">
-              <Box>
-                <Typography component="h2">{task.title}</Typography>
-                <Typography component="p">{task.description || "No description added yet."}</Typography>
-              </Box>
-              <Box className="task-progress-summary__status"><span>{task.status || "Pending"}</span><strong>{progressPercent}%</strong></Box>
-            </Box>
-            <Box sx={{ height: 8, mt: 2, borderRadius: 8, bgcolor: "#f1f3f5", overflow: "hidden" }}>
-              <Box sx={{ width: `${progressPercent}%`, height: "100%", bgcolor: "#f97316", transition: "width .2s ease" }} />
-            </Box>
-            <Typography sx={{ mt: 1, fontSize: 13, color: "#667085" }}>
-              {currentQuantity} / {totalQuantity} {unitName}
-            </Typography>
-            {taskIsComplete && (
-              <Typography role="status" sx={{ mt: 1, fontSize: 13, color: "#667085" }}>
-                This task is 100% complete and locked for editing.
-              </Typography>
-            )}
-          </Box>
-
           <Box className="task-progress-info-grid">
             <InfoCell icon={CategoryOutlinedIcon} label="Work Category">{taskCategory}</InfoCell>
             <InfoCell icon={PersonOutlineRoundedIcon} label="Assigned To">
@@ -480,41 +407,10 @@ export default function TaskProgressDetails({
 
           <TaskIssuesPanel taskId={taskId} assignees={assignees} canEdit={taskCanEdit} socket={socket} />
 
-          <Box component="form" onSubmit={handleRecordProgress} className="task-progress-attachments">
-            <Box className="task-progress-attachments__label"><AttachFileOutlinedIcon /><span>Record Work Progress</span></Box>
-            <Box sx={{ display: "grid", gap: 1.5, mt: 1 }}>
-              <TextField
-                required
-                label={`Completed quantity (${unitName})`}
-                type="number"
-                value={completedQuantity}
-                onChange={(event) => setCompletedQuantity(event.target.value)}
-                inputProps={{ min: 0.01, step: "any" }}
-                disabled={!taskCanEdit}
-              />
-              <TextField label="Progress notes" multiline minRows={2} value={progressDescription} onChange={(event) => setProgressDescription(event.target.value)} disabled={!taskCanEdit} />
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                hidden
-                disabled={!taskCanEdit}
-                onChange={(event) => {
-                  const files = Array.from(event.target.files || []);
-                  const validFiles = files.filter((file) => file.size <= 5 * 1024 * 1024);
-                  if (files.length > 10) toast.error("Choose no more than 10 photos.");
-                  if (validFiles.length !== files.length) toast.error("Each photo must be 5 MB or smaller.");
-                  setPhotos(validFiles.slice(0, 10));
-                }}
-              />
-              <Button type="button" variant="outlined" onClick={() => photoInputRef.current?.click()} startIcon={<AddRoundedIcon />} disabled={!taskCanEdit}>
-                {photos.length ? `${photos.length} photo(s) selected` : "Add progress photos"}
-              </Button>
-              <Button type="submit" variant="contained" disabled={!taskCanEdit || submittingProgress}>
-                {submittingProgress ? "Saving progress…" : "Record progress"}
-              </Button>
-            </Box>
+          <Box className="task-progress-attachments">
+            <Button className="task-progress-record-button" type="button" variant="contained" onClick={() => setShowProgressUpdate(true)} disabled={!taskCanEdit}>
+              Update Progress
+            </Button>
           </Box>
         </Box>
 
