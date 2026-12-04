@@ -810,7 +810,7 @@ main,
   isolation: isolate;
   min-height: calc(100vh - 52px);
   overflow: visible;
-  padding: 0 0 30px;
+  padding: 28px 32px 38px;
 }
 
 .projects-main::before,
