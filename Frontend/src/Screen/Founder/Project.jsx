@@ -67,7 +67,7 @@ export default function Project() {
   };
 
   return (
-    <div className="projects-page">
+    <div className="projects-page founder-project-page">
       <main className="projects-main">
         <header className="projects-header">
           <div>

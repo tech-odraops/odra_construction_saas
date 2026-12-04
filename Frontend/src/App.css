@@ -813,6 +813,10 @@ main,
   padding: 0 0 30px;
 }
 
+.founder-project-page .projects-main {
+  padding: var(--project-page-padding-block) var(--project-page-padding-inline);
+}
+
 .projects-main::before,
 .projects-main::after {
   display: none;
@@ -1034,7 +1038,7 @@ main,
 
 .project-overview-rail-wrap {
   position: sticky;
-  top: var(--dashboard-header-height);
+  top: 0;
   z-index: 20;
   margin-bottom: 0;
   background: #f8f9fb;
@@ -2074,7 +2078,6 @@ main,
 .task-progress-summary {
   padding: 10px 12px 7px;
 }
-
 .task-progress-summary__heading {
   display: flex;
   align-items: flex-start;
@@ -2329,6 +2332,31 @@ main,
   cursor: pointer;
 }
 
+.task-progress-attachments > .task-progress-record-button.MuiButton-root {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #ff572d;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root:hover {
+  background: #e94b24;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root:disabled {
+  background: #ff572d;
+  color: #fff;
+  opacity: 0.55;
+}
+
 .task-progress-attachments > button svg {
   padding: 3px;
   border-radius: 50%;
@@ -2518,27 +2546,12 @@ main,
   gap: 3px;
 }
 
-.task-progress-footer {
-  display: grid;
-  grid-template-columns: 0.75fr 1fr;
-  gap: 14px;
-  margin-top: auto;
-  padding: 0 4px;
-}
-
-.task-progress-chat,
 .task-progress-submit {
   min-height: 34px;
   border-radius: 5px;
   font: inherit;
   font-size: 10px;
   cursor: pointer;
-}
-
-.task-progress-chat {
-  border: 1px solid #ff642d;
-  background: #fff;
-  color: #ff572d;
 }
 
 .task-progress-submit {
@@ -2710,6 +2723,20 @@ main,
   display: flex;
   gap: 20px !important;
   margin-bottom: 4px;
+}
+
+.project-details-title-row .project-locked-note.MuiTypography-root {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  color: #69727a;
+  font-size: .62rem;
+  white-space: nowrap;
+}
+
+.project-details-title-row .project-locked-note.MuiTypography-root::before {
+  content: "🔒";
 }
 
 .project-details-building {
@@ -3865,6 +3892,10 @@ main,
 @media (max-width: 600px) {
   .projects-main {
     padding: 28px 16px 38px;
+  }
+
+  .founder-project-page .projects-main {
+    padding: var(--dashboard-gap);
   }
 
   .projects-header {

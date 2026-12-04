@@ -1,0 +1,39 @@
+name: Claude PR Review
+# Runs once when a PR into dev is opened. After that, it runs only when
+# someone with write access comments "/claude-review" on the PR.
+on:
+  pull_request:
+    types: [opened]
+    branches: [dev]
+  issue_comment:
+    types: [created]
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  review:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.issue.pull_request &&
+       startsWith(github.event.comment.body, '/claude-review') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: write, issues: write, id-token: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "claude"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+
+            Review this pull request into dev using the rules in CLAUDE.md
+            and .github/agents/atoms.md. Use `gh pr diff` to see the changes.
+            Report bugs, security/tenant-isolation issues, and rule violations
+            with file and line. Post inline comments for specific lines, and
+            post one summary comment with `gh pr comment`. Be concise.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

@@ -6,15 +6,11 @@ dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
 
  const connectionString = process.env.MONGODB_URI;
 
-const connectDb = () => {
-    mongoose.connect(connectionString);
+const connectDb = async () => {
     const db = mongoose.connection;
-    db.on("error", (err) => {
-        console.error("Database connection error:", err);
-    });
-    db.once("open", () => {
-        console.log("Connected succefully with db");
-    });
-}
+    db.on("error", (err) => console.error("Database connection error:", err));
+    await mongoose.connect(connectionString);
+    console.log("Connected succefully with db");
+};
 
 module.exports = connectDb;

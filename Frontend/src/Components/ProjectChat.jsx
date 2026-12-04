@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import axiosInstance from "../utils/axiosInstance"
-import { jwtDecode } from "jwt-decode";
+import { useSelector } from "react-redux";
+import { selectUserId } from "../redux/slices/authSlice";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
@@ -26,6 +27,7 @@ import { getAssets } from "../services/assetService";
 
 const getPinKey = (conversation) => String(conversation?._id || "project-chat");
 const CHAT_PAGE_SIZE = 10;
+
 const dedupeConversations = (items = []) => {
     const seen = new Set();
     return items.filter((conversation) => {
@@ -71,9 +73,25 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
     const messagesEndRef = useRef(null);
     const navigate = useNavigate();
 
-    // 🔐 get current user id from JWT
-    const token = localStorage.getItem("token");
-    const currentUserId = token ? String(jwtDecode(token).User_id || "") : "";
+    // 🔐 current user id from Redux (the JWT is in an HTTP-only cookie)
+    const authUserId = useSelector(selectUserId);
+    const currentUserId = authUserId ? String(authUserId) : "";
+
+    const markActiveMessagesRead = async () => {
+        if (!projectId || !currentUserId) return;
+        try {
+            const response = await axiosInstance.post(`/chat/${projectId}/read`, {
+                conversationId: activeConversation || null
+            });
+            const readIds = new Set((response.data.messageIds || []).map(String));
+            if (!readIds.size) return;
+            setMessages(current => current.map(message => readIds.has(String(message._id))
+                ? { ...message, readBy: [...new Set([...(message.readBy || []).map(String), currentUserId])] }
+                : message));
+        } catch (error) {
+            console.error("Could not mark chat messages as read:", error);
+        }
+    };
 
     const markActiveMessagesRead = async () => {
         if (!projectId || !currentUserId) return;

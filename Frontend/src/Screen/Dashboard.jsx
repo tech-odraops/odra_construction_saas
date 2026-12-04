@@ -13,9 +13,11 @@ import StatusChips from "../Components/atoms/StatusChips/StatusChips";
 import Button from "../Components/atoms/Button/Button";
 import { DashboardStatsSkeleton, RecentProjectsSkeleton } from "../Components/DashboardSkeleton";
 import { createAuthenticatedSocket } from "../utils/socket";
+import { useSelector } from "react-redux";
+import { selectIsLogin, selectRole } from "../redux/slices/authSlice";
 
 export default function Dashboard() {
-  const [role, setRole] = useState(() => localStorage.getItem("role"));
+  const role = useSelector(selectRole);
   const isSiteEngineer = role === "Site Engineer";
   const [dashboard, setDashboard] = useState({});
   const [projects, setProjects] = useState([]);
@@ -27,31 +29,22 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { t } = useTranslation();
-  const token = localStorage.getItem("token");
+  const isLogin = useSelector(selectIsLogin);
 
   useEffect(() => {
-    const storedRole = localStorage.getItem("role");
     const expectedRole = pathname.startsWith("/site-engineer") ? "Site Engineer" : "Founder";
-    if (!token || !["Founder", "Site Engineer"].includes(storedRole) || storedRole !== expectedRole) {
+    if (!isLogin || !["Founder", "Site Engineer"].includes(role) || role !== expectedRole) {
       const requestedPath = `${pathname}${window.location.search}${window.location.hash}`;
       navigate(`/Login?redirect=${encodeURIComponent(requestedPath)}`, { replace: true });
-      return;
     }
-    setRole(storedRole);
-  }, [navigate, pathname, token]);
+  }, [isLogin, navigate, pathname, role]);
 
   const paths = isSiteEngineer
     ? { endpoint: "/projects/site-engineer/dashboard", projects: "/site-engineer/projects" }
     : { endpoint: "/projects/dashboard", projects: "/founder/project" };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(projectSearch.trim()), 300);
-    return () => window.clearTimeout(timer);
-  }, [projectSearch]);
-
-  useEffect(() => {
-    if (!token || !["Founder", "Site Engineer"].includes(role)) return undefined;
-    let active = true;
+    if (!isLogin || !["Founder", "Site Engineer"].includes(role)) return undefined;
     axiosInstance.get(paths.endpoint)
       .then(({ data }) => { if (active) setDashboard(data); })
       .catch((error) => console.error("Unable to load dashboard:", error))
@@ -90,7 +83,7 @@ export default function Dashboard() {
         socketRef.current = null;
       };
     }
-  }, [isSiteEngineer, navigate, paths.endpoint, role, token]);
+  }, [isLogin, isSiteEngineer, navigate, paths.endpoint, role]);
 
   useEffect(() => {
     if (!token || !["Founder", "Site Engineer"].includes(role)) return undefined;
