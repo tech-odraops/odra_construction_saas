@@ -7,13 +7,29 @@ exports.validateCreateTaskProgress = [
         .isMongoId()
         .withMessage("Invalid task ID"),
 
+    body("noProgress")
+        .optional()
+        .isBoolean()
+        .withMessage("No progress must be a boolean")
+        .toBoolean(),
+
     body("completedQuantity")
         .notEmpty()
         .withMessage("Completed quantity is required")
         .bail()
-        .isFloat({ gt: 0 })
-        .withMessage("Completed quantity must be greater than zero")
-        .toFloat(),
+        .isFloat({ min: 0 })
+        .withMessage("Completed quantity cannot be negative")
+        .toFloat()
+        .bail()
+        .custom((value, { req }) => {
+            if (req.body.noProgress === true && value !== 0) {
+                throw new Error("Completed quantity must be zero when no progress is reported");
+            }
+            if (req.body.noProgress !== true && value <= 0) {
+                throw new Error("Completed quantity must be greater than zero");
+            }
+            return true;
+        }),
 
     body("description")
         .optional()

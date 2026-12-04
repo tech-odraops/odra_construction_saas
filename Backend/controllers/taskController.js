@@ -1716,7 +1716,7 @@ exports.createTaskProgress = async (req, res) => {
 
     try {
         const { id } = req.params;
-        const { completedQuantity, description } = req.body;
+        const { completedQuantity, description, noProgress = false } = req.body;
 
         const creatorId = req.user?.User_id;
         const organizationId = req.user?.organizationId;
@@ -1845,9 +1845,16 @@ exports.createTaskProgress = async (req, res) => {
             const currentProgress = task.progressQuantity || 0;
             const totalQuantity = task.totalQuantity;
 
+            if (!Number.isFinite(totalQuantity) || totalQuantity <= 0) {
+                throw Object.assign(
+                    new Error("Task total quantity must be greater than zero before recording progress."),
+                    { statusCode: 400 }
+                );
+            }
+
             const newProgress = currentProgress + completedQuantity;
 
-            if (newProgress > totalQuantity) {
+            if (!noProgress && newProgress > totalQuantity) {
                 throw Object.assign(
                     new Error(
                         `Progress cannot exceed the total task quantity of ${totalQuantity}.`
@@ -1866,7 +1873,8 @@ exports.createTaskProgress = async (req, res) => {
                         updatedBy: creatorId,
                         updatedByRole: creatorRole,
                         completedQuantity,
-                        description: description?.trim() || "",
+                        noProgress,
+                        description: description?.trim() || (noProgress ? "No progress today." : ""),
                         attachments: []
                     }
                 ],
@@ -1876,9 +1884,12 @@ exports.createTaskProgress = async (req, res) => {
             createdProgress = progressRecords[0];
 
             // 10. Determine updated task status
-            const isCompleted = newProgress >= totalQuantity;
+            const isCompleted = !noProgress && newProgress >= totalQuantity;
 
-            const updateFields = {
+            const updateFields = noProgress ? {
+                progressQuantity: currentProgress,
+                status: task.status
+            } : {
                 progressQuantity: newProgress,
                 status: isCompleted ? "Completed" : "In Progress"
             };
@@ -1922,9 +1933,12 @@ exports.createTaskProgress = async (req, res) => {
                         performedBy: creatorId,
                         performedByRole: creatorRole,
                         action: "PROGRESS_UPDATED",
-                        description: `Progress updated by ${completedQuantity} units for task ${task.taskNumber}.`,
+                        description: noProgress
+                            ? `No progress reported for task ${task.taskNumber}.`
+                            : `Progress updated by ${completedQuantity} units for task ${task.taskNumber}.`,
                         metadata: {
                             completedQuantity,
+                            noProgress,
                             previousProgress: currentProgress,
                             currentProgress: newProgress,
                             totalQuantity,

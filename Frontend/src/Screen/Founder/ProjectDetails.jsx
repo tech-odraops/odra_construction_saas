@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useSelector } from "react-redux";
 import { selectUserId } from "../../redux/slices/authSlice";
 import Footer from '../../Components/Footer';
@@ -949,7 +949,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     }
   };
 
-  const fetchProject = async () => {
+  const fetchProject = useCallback(async () => {
     try {
       const res = await axiosInstance.get(`/projects/${id}`);
       console.log(res);
@@ -963,7 +963,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       toast.error("Error fetching project");
       setLoading(false);
     }
-  };
+  }, [id]);
 
   // handle open edit modal function
   const handleOpenEdit = () => {
@@ -974,7 +974,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   // update title function
   const updateProjectTitle = async () => {
     try {
-      const response = await axiosInstance.patch(
+      await axiosInstance.patch(
         `/projects/${id}/title`,
         {
           title: newTitle
@@ -1088,7 +1088,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       authenticatedSocket.disconnect();
       socketRef.current = null;
     };
-  }, [id, isSiteEngineer, navigate, projectListPath]);
+  }, [id, isSiteEngineer, navigate, projectListPath, fetchProject]);
 
   console.log(project)
 
@@ -1493,8 +1493,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               socket={socket}
               onBack={() => setSelectedTask(null)}
               onTaskUpdated={async (changes) => {
-                if (changes && Object.keys(changes).length) await updateTask(selectedTask._id, changes);
-                const refreshedTask = await getTask(selectedTask._id);
+                const hasTaskIdentity = String(changes?._id || changes?.id || "") === String(selectedTask._id);
+                const isFullTaskSnapshot = hasTaskIdentity && Boolean(changes.title) && Boolean(changes.projectId);
+                const isProgressSnapshot = hasTaskIdentity && changes.progressQuantity !== undefined && changes.totalQuantity !== undefined && !changes.title;
+                if (changes && Object.keys(changes).length && !isFullTaskSnapshot && !isProgressSnapshot) await updateTask(selectedTask._id, changes);
+                const refreshedTask = isFullTaskSnapshot ? changes : await getTask(selectedTask._id);
                 setSelectedTask(refreshedTask);
                 setTasks((current) => current.map((task) => task._id === refreshedTask._id ? refreshedTask : task));
               }}

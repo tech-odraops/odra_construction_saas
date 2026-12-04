@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Tooltip, Typography } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -79,6 +80,7 @@ export default function TaskProgressDetails({
   onTaskUpdated,
   onDeleteTask,
 }) {
+  const { t } = useTranslation();
   const taskPhotoInputRef = useRef(null);
   const taskId = task?._id || task?.id;
   const [progressRecords, setProgressRecords] = useState([]);
@@ -320,7 +322,21 @@ export default function TaskProgressDetails({
       task={task}
       canEdit={taskCanEdit}
       onBack={() => setShowProgressUpdate(false)}
-      onSaved={() => onTaskUpdatedRef.current?.()}
+      onSaved={async (updatedTask) => {
+        let taskRefreshError;
+        try {
+          await onTaskUpdatedRef.current?.(updatedTask);
+        } catch (error) {
+          taskRefreshError = error;
+        }
+        const [records, nextActivities] = await Promise.all([
+          getTaskProgress(taskId),
+          getTaskActivity(taskId),
+        ]);
+        setProgressRecords(records);
+        setActivities(nextActivities);
+        if (taskRefreshError) throw taskRefreshError;
+      }}
     />;
   }
 
@@ -435,7 +451,7 @@ export default function TaskProgressDetails({
           <DetailPanel title="Progress Updates" icon={TrendingUpRoundedIcon} className="task-progress-updates">
             {historyLoading ? <Typography>Loading progress history…</Typography> : progressRecords.length ? progressRecords.map((record) => (
               <Box className="task-progress-update" key={record._id}>
-                <span className="task-progress-update__percent">+{record.completedQuantity} {unitName}</span>
+                <span className="task-progress-update__percent">{record.noProgress ? t("taskProgress.noProgressShort") : `+${record.completedQuantity} ${unitName}`}</span>
                 <Box className="task-progress-update__content">
                   <strong>{record.description || "Progress recorded"}</strong>
                   <span>{record.updatedBy?.name ? `${record.updatedBy.name} · ` : ""}{formatDate(record.createdAt)}</span>
