@@ -2074,9 +2074,6 @@ main,
 .task-progress-summary {
   padding: 10px 12px 7px;
 }
-.task-progress-summary--clickable { width:100%; text-align:left; font:inherit; cursor:pointer; }
-.task-progress-summary--clickable:hover { border-color:#ff9b75; box-shadow:0 2px 8px rgba(249,115,22,.08); }
-.task-progress-summary--clickable:disabled { cursor:default; }
 .task-update-heading { display:flex; align-items:center; gap:14px; min-height:48px; padding:0 14px; margin-bottom:10px; border-radius:12px; background:#f1f3f7; }
 .task-update-heading h1 { margin:0; font-size:20px; font-weight:700; color:#101828; }
 .task-update-summary { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; margin-bottom:10px; border:1px solid #dfe3eb; border-radius:10px; color:#344054; font-size:14px; }

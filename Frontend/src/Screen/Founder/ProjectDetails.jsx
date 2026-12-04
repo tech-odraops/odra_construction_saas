@@ -1355,6 +1355,65 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                   </div>
                 </Box>
               </Box>
+
+              <Box className="project-actions-card" sx={{
+                backgroundColor: "#fff",
+                borderRadius: "16px",
+                p: 4,
+                boxShadow: "0 12px 30px rgba(0,0,0,0.08)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 2,
+                height: "fit-content",
+              }}>
+                <Typography variant="h4" className="project-actions-title">{t("project.actions")}</Typography>
+
+                {!isSiteEngineer && <>
+                  <Button className="overview-action primary-action" startIcon={<VisibilityOutlinedIcon />} variant="contained" onClick={() => navigate(`/founder/projects/${id}/attendance`)}>
+                    {t("project.view_attendance")}
+                  </Button>
+                  <Button className="overview-action" startIcon={<Groups2OutlinedIcon />} variant="outlined" onClick={() => setOpenWageModal(true)}>
+                    View Worker Wages
+                  </Button>
+                </>}
+
+                {isSiteEngineer ? (
+                  project.status !== "Completed" ? <>
+                    <Button className="overview-action primary-action" component={Link} to={`/site-engineer/projects/${id}/report`} variant="contained">
+                      {t("project.submit_report_btn")}
+                    </Button>
+                    <Button className="overview-action" component={Link} to={`/site-engineer/projects/${id}/attendance`} variant="outlined">
+                      {t("project.mark_attendance")}
+                    </Button>
+                    <Button className="overview-action" component={Link} to={`/site-engineer/projects/${id}/inventory`} variant="outlined">
+                      {t("project.log_inventory")}
+                    </Button>
+                    <Button className="overview-action" variant="outlined" onClick={() => setOpenInventoryModal(true)}>
+                      ADD INVENTORY
+                    </Button>
+                    <Button className="overview-action" variant="outlined" onClick={() => setOpenMiscModal(true)}>
+                      Add Misc Expense
+                    </Button>
+                  </> : <Typography color="error">{t("project.project_completed_locked")}</Typography>
+                ) : <>
+                  {project.status === "Ongoing" && <>
+                    <Button className="overview-action" startIcon={<Groups2OutlinedIcon />} variant="contained" color="secondary" onClick={() => navigate(`/founder/projects/${id}/assign-workers`)}>
+                      {t("project.assign_workers")}
+                    </Button>
+                    <Button className="overview-action" variant="contained" color="error" onClick={handleCompleteProject}>
+                      {t("project.mark_completed")}
+                    </Button>
+                  </>}
+                  <Button className="overview-action" startIcon={<InventoryCubeIcon />} variant="outlined" onClick={() => navigate(`/founder/projects/${id}/inventory`)}>
+                    {t("project.view_inventory")}
+                  </Button>
+                  <Button className="overview-action misc-action" startIcon={<MonetizationOnOutlinedIcon />} variant="contained" color="warning" onClick={() => setOpenMiscModal(true)}>
+                    View Misc Expenses
+                  </Button>
+                </>}
+
+                {project.status === "Completed" && !isSiteEngineer && <Typography className="project-locked-note" color="error" variant="body2">{t("project.project_locked")}</Typography>}
+              </Box>
             </Box>
 
             <Box className="project-reports-section">

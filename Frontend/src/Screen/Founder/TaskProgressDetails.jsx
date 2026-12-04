@@ -180,6 +180,7 @@ export default function TaskProgressDetails({
 
   const totalQuantity = Number(task?.totalQuantity) || 0;
   const currentQuantity = Number(task?.progressQuantity) || 0;
+  const progressPercent = totalQuantity > 0 ? Math.min(100, Math.round((currentQuantity / totalQuantity) * 100)) : 0;
   const taskIsComplete = task?.status === "Completed" || (totalQuantity > 0 && currentQuantity >= totalQuantity);
   const taskCanEdit = canEdit && !taskIsComplete;
   const taskCanRemoveAssignees = canRemoveAssignees && !taskIsComplete;
@@ -333,6 +334,22 @@ export default function TaskProgressDetails({
             <Box className="task-progress-page__tools">
               {taskCanEdit && <IconButton aria-label="Edit task details" onClick={() => setEditNameOpen(true)}><EditOutlinedIcon /></IconButton>}
               {canDelete && <IconButton aria-label="Delete task" onClick={() => setDeleteOpen(true)}><DeleteOutlineOutlinedIcon /></IconButton>}
+            </Box>
+          </Box>
+
+          <Box className="task-progress-summary" aria-label={`${task.title} progress summary`}>
+            <Box className="task-progress-summary__heading">
+              <Box>
+                <Typography component="h2">{task.title}</Typography>
+                <Typography component="p">{task.description || "No description added yet."}</Typography>
+              </Box>
+              <Box className="task-progress-summary__status">
+                <span>{task.status || "Pending"}</span>
+                <strong>{progressPercent}%</strong>
+              </Box>
+            </Box>
+            <Box sx={{ height: 7, mt: 1, borderRadius: 8, bgcolor: "#e6e8ec", overflow: "hidden" }}>
+              <Box sx={{ width: `${progressPercent}%`, height: "100%", borderRadius: 8, bgcolor: "#ff572d", transition: "width .2s ease" }} />
             </Box>
           </Box>
 
