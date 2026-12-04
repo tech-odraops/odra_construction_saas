@@ -155,6 +155,8 @@
   --popup-min-height: 4.375rem;
   --popup-padding: 0.75rem;
   --popup-width: 16rem;
+  --project-page-padding-block: 2rem;
+  --project-page-padding-inline: 2rem;
   --radio-border-radius: 50%;
   --radio-border-width: 0.15625rem;
   --radio-control-size: 2.25rem;

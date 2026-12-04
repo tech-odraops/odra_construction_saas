@@ -813,6 +813,10 @@ main,
   padding: 0 0 30px;
 }
 
+.founder-project-page .projects-main {
+  padding: var(--project-page-padding-block) var(--project-page-padding-inline);
+}
+
 .projects-main::before,
 .projects-main::after {
   display: none;
@@ -3888,6 +3892,10 @@ main,
 @media (max-width: 600px) {
   .projects-main {
     padding: 28px 16px 38px;
+  }
+
+  .founder-project-page .projects-main {
+    padding: var(--dashboard-gap);
   }
 
   .projects-header {

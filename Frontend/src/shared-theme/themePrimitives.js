@@ -197,6 +197,8 @@ export const typography = {
 };
 
 export const sizing = {
+  projectPagePaddingBlock: "2rem",
+  projectPagePaddingInline: "2rem",
   dashboardContainerRadius: "0.75rem",
   dashboardGap: "1rem",
   dashboardSurfaceMargin: "0.75rem",
