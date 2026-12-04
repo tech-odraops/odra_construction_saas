@@ -15,7 +15,6 @@ import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import ChatModal from "../../Components/ChatModal";
 import TaskIssuesPanel from "./TaskIssuesPanel";
 import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
@@ -67,8 +66,6 @@ function getInitials(name) {
 
 export default function TaskProgressDetails({
   task,
-  projectId,
-  projectName,
   assignees = [],
   categories = [],
   units = [],
@@ -95,6 +92,7 @@ export default function TaskProgressDetails({
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [savingAssignees, setSavingAssignees] = useState(false);
   const [editNameOpen, setEditNameOpen] = useState(false);
+  const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [taskForm, setTaskForm] = useState({
     title: task?.title || "",
@@ -277,6 +275,12 @@ export default function TaskProgressDetails({
   async function handleSaveTaskName(event) {
     event.preventDefault();
     if (!taskCanEdit) return;
+    if (taskForm.startDate && taskForm.endDate && taskForm.startDate > taskForm.endDate) {
+      setTaskDateRangeError(true);
+      toast.error("Start date cannot be greater than the end date.");
+      return;
+    }
+    setTaskDateRangeError(false);
     const title = taskForm.title.trim();
     if (!title) return;
     setSavingName(true);
@@ -517,11 +521,6 @@ export default function TaskProgressDetails({
         </Box>
       </Box>
 
-      <Box className="task-progress-footer">
-        <ChatModal projectId={projectId} socket={socket} buttonLabel="Chats" buttonClassName="task-progress-chat" buttonStyle={{ width: "100%", minWidth: 0, height: 34 }} buttonSx={{ border: "1px solid #ff642d", borderRadius: "5px", background: "#fff", color: "#ff572d", fontSize: "10px", "&:hover": { background: "#fff", borderColor: "#ff642d" } }} />
-        <Typography sx={{ fontSize: 12, color: "#667085" }}>{projectName}</Typography>
-      </Box>
-
       <Dialog open={editNameOpen} onClose={() => setEditNameOpen(false)} maxWidth="sm" fullWidth className="task-name-dialog">
         <Box component="form" onSubmit={handleSaveTaskName}>
           <Box className="task-name-dialog__header">
@@ -538,8 +537,8 @@ export default function TaskProgressDetails({
               {units.map((unit) => <MenuItem key={unit._id} value={unit._id}>{unit.name} ({unit.abbreviation})</MenuItem>)}
             </TextField>
             <TextField label="Total quantity" type="number" value={taskForm.totalQuantity} onChange={(event) => setTaskForm((current) => ({ ...current, totalQuantity: event.target.value }))} inputProps={{ min: 0.01, step: "any" }} required fullWidth disabled={!taskCanEdit} />
-            <TextField label="Start date" type="date" value={taskForm.startDate} onChange={(event) => setTaskForm((current) => ({ ...current, startDate: event.target.value }))} InputLabelProps={{ shrink: true }} fullWidth disabled={!taskCanEdit} />
-            <TextField label="End date" type="date" value={taskForm.endDate} onChange={(event) => setTaskForm((current) => ({ ...current, endDate: event.target.value }))} InputLabelProps={{ shrink: true }} fullWidth disabled={!taskCanEdit} />
+            <TextField label="Start date" type="date" value={taskForm.startDate} onChange={(event) => { setTaskForm((current) => ({ ...current, startDate: event.target.value })); setTaskDateRangeError(false); }} InputLabelProps={{ shrink: true }} error={taskDateRangeError} helperText={taskDateRangeError ? "Start date cannot be greater than the end date." : null} fullWidth disabled={!taskCanEdit} />
+            <TextField label="End date" type="date" value={taskForm.endDate} onChange={(event) => { setTaskForm((current) => ({ ...current, endDate: event.target.value })); setTaskDateRangeError(false); }} InputLabelProps={{ shrink: true }} error={taskDateRangeError} helperText={taskDateRangeError ? "End date must be greater than or equal to the start date." : null} fullWidth disabled={!taskCanEdit} />
             <Button type="submit" variant="contained" disabled={!taskCanEdit || !taskForm.title.trim() || !taskForm.categoryId || !taskForm.progressUnitId || Number(taskForm.totalQuantity) <= 0 || savingName}>{savingName ? "Saving…" : "Save Changes"}</Button>
           </Box>
         </Box>

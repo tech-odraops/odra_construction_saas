@@ -1482,8 +1482,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           ) : selectedTask ? (
             <TaskProgressDetails
               task={selectedTask}
-              projectId={id}
-              projectName={project?.title}
               assignees={getAssignedSiteEngineers(project)}
               categories={taskCategories}
               units={taskUnits}

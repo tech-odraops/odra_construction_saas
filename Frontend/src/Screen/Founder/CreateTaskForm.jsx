@@ -41,6 +41,7 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
   const [attachments, setAttachments] = useState([]);
   const [attachmentPreviews, setAttachmentPreviews] = useState([]);
   const [nameError, setNameError] = useState(false);
+  const [dateRangeError, setDateRangeError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [unitsManagerOpen, setUnitsManagerOpen] = useState(false);
 
@@ -147,6 +148,17 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (startDate && endDate && startDate > endDate) {
+      setDateRangeError(true);
+      showPopup({
+        variant: "error",
+        title: "Invalid task dates",
+        message: "Start date cannot be greater than the end date.",
+      });
+      return;
+    }
+    setDateRangeError(false);
+
     const title = name.trim();
     if (!title) {
       setNameError(true);
@@ -336,22 +348,32 @@ export default function CreateTaskForm({ siteEngineers = [], categories = [], un
           <TextField
             type="date"
             value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
+            onChange={(event) => {
+              setStartDate(event.target.value);
+              setDateRangeError(false);
+            }}
             className="create-task-form__detail-field"
             label="Start Date"
             InputLabelProps={{ shrink: true }}
             inputProps={{ "aria-label": "Start date" }}
             InputProps={{ startAdornment: <InputAdornment position="start"><CalendarMonthOutlinedIcon /></InputAdornment> }}
+            error={dateRangeError}
+            helperText={dateRangeError ? "Start date cannot be greater than the end date." : null}
           />
           <TextField
             type="date"
             value={endDate}
-            onChange={(event) => setEndDate(event.target.value)}
+            onChange={(event) => {
+              setEndDate(event.target.value);
+              setDateRangeError(false);
+            }}
             className="create-task-form__detail-field"
             label="End Date"
             InputLabelProps={{ shrink: true }}
             inputProps={{ "aria-label": "End date" }}
             InputProps={{ startAdornment: <InputAdornment position="start"><CalendarMonthOutlinedIcon /></InputAdornment> }}
+            error={dateRangeError}
+            helperText={dateRangeError ? "End date must be greater than or equal to the start date." : null}
           />
         </Box>
 
