@@ -80,6 +80,15 @@ const organizationSchema = new mongoose.Schema(
             min: 0
         },
 
+        // Picked on purchase orders; the PO stores a copy of the text.
+        billingAddresses: [
+            {
+                label: { type: String, trim: true, required: true },
+                address: { type: String, trim: true, required: true },
+                gstin: { type: String, trim: true, uppercase: true, default: "" }
+            }
+        ],
+
     },
     {
         timestamps: true

@@ -1,28 +1,42 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const InventoryItem = require("../models/inventoryItem");
+const mongoose = require("mongoose");
+const Project = require("../models/project");
+const User = require("../models/user");
+const Organization = require("../models/Organization");
+const InventoryCounter = require("../models/InventoryCounter");
 const InventoryGoodsReceipt = require("../models/InventoryGoodsReceipt");
 const InventoryIndent = require("../models/InventoryIndent");
+const InventoryItem = require("../models/inventoryItem");
 const InventoryLocation = require("../models/InventoryLocation");
 const InventoryMaterial = require("../models/InventoryMaterial");
-const InventoryPurchase = require("../models/InventoryPurchase");
 const InventoryPurchaseOrder = require("../models/InventoryPurchaseOrder");
+const InventoryStockMovement = require("../models/InventoryStockMovement");
 const InventoryTransfer = require("../models/InventoryTransfer");
-const InventoryUsage = require("../models/InventoryUsage");
-const Project = require("../models/project");
+const InventoryVendor = require("../models/InventoryVendor");
 const controller = require("../controllers/inventoryWorkflowController");
-const inventoryController = require("../controllers/inventoryController");
 
-const ids = {
-  organization: "64b000000000000000000001",
-  user: "64b000000000000000000002",
-  source: "64b000000000000000000003",
-  transfer: "64b000000000000000000004",
-  material: "64b000000000000000000005",
-  stock: "64b000000000000000000006",
-  destination: "64b000000000000000000007",
-  purchaseOrder: "64b000000000000000000008",
-  receipt: "64b000000000000000000009"
+const id = () => new mongoose.Types.ObjectId().toString();
+
+const ORG = id();
+const OTHER_ORG = id();
+const founder = { User_id: id(), organizationId: ORG, role: "Founder" };
+const engineer = { User_id: id(), organizationId: ORG, role: "Site Engineer" };
+
+const MODELS = {
+  Project,
+  User,
+  Organization,
+  InventoryCounter,
+  InventoryGoodsReceipt,
+  InventoryIndent,
+  InventoryItem,
+  InventoryLocation,
+  InventoryMaterial,
+  InventoryPurchaseOrder,
+  InventoryStockMovement,
+  InventoryTransfer,
+  InventoryVendor
 };
 
 const response = () => ({
@@ -38,441 +52,341 @@ const response = () => ({
   }
 });
 
-const makeTransfer = () => ({
-  _id: ids.transfer,
-  organizationId: ids.organization,
-  sourceLocationId: ids.source,
-  destinationLocationId: "64b000000000000000000007",
-  status: "approved",
-  dispatches: [],
-  items: [{
-    materialId: ids.material,
-    requestedQuantity: 3,
-    dispatchedQuantity: 0,
-    receivedQuantity: 0,
-    unitCost: 0
-  }],
-  async save() {}
-});
-
-const makeRequest = (body) => ({
-  params: { transferId: ids.transfer },
+const request = (user, { params = {}, body = {}, query = {} } = {}) => ({
+  user,
+  params,
   body,
-  user: {
-    User_id: ids.user,
-    organizationId: ids.organization,
-    role: "Site Engineer"
-  },
+  query,
+  files: undefined,
+  is: () => false,
   app: { get: () => null }
 });
 
-test("dispatch endpoint atomically deducts source stock and stores its cost snapshot", async (t) => {
-  const transfer = makeTransfer();
-  const sourceLocation = {
-    _id: ids.source,
-    organizationId: ids.organization,
-    type: "warehouse",
-    isActive: true
-  };
-  const material = { _id: ids.material, name: "Cement", unit: "bag" };
-  const stock = {
-    _id: ids.stock,
-    availableQuantity: 8,
-    totalQuantity: 10,
-    pricePerUnit: 125,
-    organizationId: ids.organization,
-    locationId: ids.source,
-    materialId: ids.material
-  };
-  const dispatchedStock = { ...stock, availableQuantity: 5 };
+const same = (a, b) => String(a?._id || a) === String(b?._id || b);
 
-  t.mock.method(InventoryTransfer, "findOne", async () => transfer);
-  t.mock.method(InventoryLocation, "findOne", async () => sourceLocation);
-  t.mock.method(InventoryMaterial, "find", async () => [material]);
-  t.mock.method(InventoryItem, "findOne", async () => stock);
-  t.mock.method(InventoryItem, "findOneAndUpdate", async (_filter, update) => {
-    stock.availableQuantity += update.$inc.availableQuantity;
-    return dispatchedStock;
-  });
-
-  const res = response();
-  await controller.dispatchTransfer(makeRequest({
-    items: [{ materialId: ids.material, quantity: 3 }]
-  }), res);
-
-  assert.equal(res.statusCode, 200);
-  assert.equal(stock.availableQuantity, 5);
-  assert.equal(transfer.items[0].dispatchedQuantity, 3);
-  assert.equal(transfer.items[0].unitCost, 125);
-  assert.equal(transfer.dispatches[0].items[0].unitCost, 125);
+// Minimal Mongo-style matcher: equality, $in, $nin, $ne, $or and array membership.
+const matches = (doc, filter = {}) => Object.entries(filter).every(([key, expected]) => {
+  if (key === "$or") return expected.some((sub) => matches(doc, sub));
+  if (key.startsWith("$") || key.includes(".")) return true;
+  const actual = doc[key];
+  const equal = (value) => (Array.isArray(actual) ? actual.some((item) => same(item, value)) : same(actual, value));
+  if (expected && typeof expected === "object" && !(expected instanceof mongoose.Types.ObjectId) && !Array.isArray(expected)) {
+    if ("$in" in expected) return expected.$in.some(equal);
+    if ("$nin" in expected) return !expected.$nin.some(equal);
+    if ("$ne" in expected) return !equal(expected.$ne);
+    if ("$exists" in expected || "$type" in expected || "$gte" in expected || "$gt" in expected) return true;
+  }
+  if (typeof expected === "boolean") return actual === expected;
+  return equal(expected);
 });
 
-test("dispatch endpoint rejects quantities exceeding available stock", async (t) => {
-  const transfer = makeTransfer();
-  const sourceLocation = {
-    _id: ids.source,
-    organizationId: ids.organization,
-    type: "warehouse",
-    isActive: true
+const query = (result) => {
+  const chain = {
+    select: () => chain,
+    session: () => chain,
+    populate: () => chain,
+    sort: () => chain,
+    skip: () => chain,
+    limit: () => chain,
+    lean: () => chain,
+    then: (resolve, reject) => Promise.resolve(result).then(resolve, reject)
   };
-  const material = { _id: ids.material, name: "Cement", unit: "bag" };
-  const stock = { _id: ids.stock, availableQuantity: 2 };
+  return chain;
+};
 
-  t.mock.method(InventoryTransfer, "findOne", async () => transfer);
-  t.mock.method(InventoryLocation, "findOne", async () => sourceLocation);
-  t.mock.method(InventoryMaterial, "find", async () => [material]);
-  t.mock.method(InventoryItem, "findOne", async () => stock);
-  t.mock.method(InventoryItem, "findOneAndUpdate", async () => null);
+const withToObject = (source) => {
+  const doc = { ...source };
+  Object.defineProperty(doc, "toObject", { value: () => ({ ...doc }), enumerable: false });
+  Object.defineProperty(doc, "populate", { value: async () => doc, enumerable: false });
+  return doc;
+};
 
-  const res = response();
-  await controller.dispatchTransfer(makeRequest({
-    items: [{ materialId: ids.material, quantity: 3 }]
-  }), res);
-
-  assert.equal(res.statusCode, 409);
-  assert.equal(res.body.success, false);
-  assert.equal(transfer.items[0].dispatchedQuantity, 0);
-});
-
-test("transfer receipt rolls back stock and indent when transfer persistence fails", async (t) => {
-  const transfer = makeTransfer();
-  transfer.status = "in_transit";
-  transfer.items[0].dispatchedQuantity = 3;
-  transfer.dispatches = [{
-    items: [{
-      materialId: ids.material,
-      quantity: 3,
-      receivedQuantity: 0,
-      unitCost: 125
-    }]
-  }];
-  transfer.receipts = [];
-  transfer.save = async () => {
-    throw new Error("transfer persistence failed");
+/*
+ * Replaces every model read and write with an in-memory store and records any
+ * query that isn't scoped to an organization (Organization itself is looked up by _id).
+ */
+const installFakeDb = (t, seed) => {
+  const store = Object.fromEntries(Object.keys(MODELS).map((name) => [name, (seed[name] || []).map(withToObject)]));
+  const unscoped = [];
+  const writes = [];
+  const scoped = (name, filter) => {
+    const ok = name === "Organization"
+      ? filter && (filter._id || filter.organizationId)
+      : filter && "organizationId" in filter;
+    if (!ok) unscoped.push({ name, filter });
   };
-  const destination = {
-    _id: ids.destination,
-    organizationId: ids.organization,
-    type: "warehouse",
-    isActive: true
-  };
-  const indent = {
-    status: "sourcing",
-    items: [{
-      materialId: ids.material,
-      requestedQuantity: 3,
-      allocatedQuantity: 3,
-      fulfilledQuantity: 0
-    }],
-    async save() {}
-  };
-  const createdStock = { _id: ids.stock };
-  let deletedStockId;
 
-  t.mock.method(InventoryTransfer, "findOne", async () => transfer);
-  t.mock.method(InventoryLocation, "findOne", async () => destination);
-  t.mock.method(InventoryIndent, "findOne", async () => indent);
-  t.mock.method(InventoryMaterial, "find", async () => [
-    { _id: ids.material, name: "Cement", unit: "bag" }
-  ]);
-  t.mock.method(InventoryItem, "findOne", async () => null);
-  t.mock.method(InventoryItem, "create", async () => createdStock);
-  t.mock.method(InventoryItem, "deleteOne", async ({ _id }) => {
-    deletedStockId = _id;
-  });
-
-  const req = {
-    params: { transferId: ids.transfer },
-    body: { items: [{ materialId: ids.material, quantity: 3 }] },
-    user: {
-      User_id: ids.user,
-      organizationId: ids.organization,
-      role: "Site Engineer"
-    },
-    app: { get: () => null }
-  };
-  const res = response();
-  await controller.receiveTransfer(req, res);
-
-  assert.equal(res.statusCode, 500);
-  assert.equal(deletedStockId, ids.stock);
-  assert.equal(indent.status, "sourcing");
-  assert.equal(indent.items[0].fulfilledQuantity, 0);
-  assert.equal(indent.items[0].allocatedQuantity, 3);
-});
-
-test("existing usage API rejects zero quantity before accessing project data", async () => {
-  const req = {
-    body: {
-      projectId: ids.source,
-      inventoryItemId: ids.stock,
-      usedQty: 0,
-      date: "2025-01-01"
-    },
-    user: {
-      User_id: ids.user,
-      organizationId: ids.organization,
-      role: "Site Engineer"
+  for (const [name, Model] of Object.entries(MODELS)) {
+    const docs = () => store[name];
+    t.mock.method(Model, "findOne", (filter) => {
+      scoped(name, filter);
+      return query(docs().find((doc) => matches(doc, filter)) || null);
+    });
+    t.mock.method(Model, "find", (filter) => {
+      scoped(name, filter);
+      return query(docs().filter((doc) => matches(doc, filter)));
+    });
+    t.mock.method(Model, "exists", (filter) => {
+      scoped(name, filter);
+      const doc = docs().find((candidate) => matches(candidate, filter));
+      return query(doc ? { _id: doc._id } : null);
+    });
+    t.mock.method(Model, "countDocuments", (filter) => {
+      scoped(name, filter);
+      return query(docs().filter((doc) => matches(doc, filter)).length);
+    });
+    t.mock.method(Model, "distinct", (field, filter) => {
+      scoped(name, filter);
+      return query([]);
+    });
+    t.mock.method(Model, "aggregate", (pipeline) => {
+      scoped(name, pipeline?.[0]?.$match);
+      return query([]);
+    });
+    for (const method of ["findOneAndUpdate", "updateOne", "updateMany", "deleteOne", "deleteMany"]) {
+      t.mock.method(Model, method, (filter) => {
+        scoped(name, filter);
+        writes.push({ name, method, filter });
+        return query(method === "updateOne" ? { matchedCount: 0, modifiedCount: 0 } : null);
+      });
     }
-  };
-  const res = response();
-
-  await inventoryController.logInventoryUsage(req, res);
-
-  assert.equal(res.statusCode, 400);
-  assert.equal(res.body.success, false);
-});
-
-test("founders can record stock usage with a comment", async (t) => {
-  const project = {
-    _id: ids.source,
-    organizationId: ids.organization,
-    contractor: ids.user,
-    siteEngineers: [],
-    status: "Active"
-  };
-  const item = {
-    _id: ids.stock,
-    locationId: ids.destination,
-    materialId: ids.material,
-    availableQuantity: 4,
-    totalQuantity: 10,
-    pricePerUnit: 25
-  };
-  let usagePayload;
-
-  t.mock.method(Project, "findOne", async () => project);
-  t.mock.method(InventoryItem, "findOneAndUpdate", async () => item);
-  t.mock.method(InventoryUsage, "create", async (payload) => {
-    usagePayload = payload;
-    return payload;
-  });
-
-  const req = {
-    body: {
-      projectId: ids.source,
-      inventoryItemId: ids.stock,
-      usedQty: 2,
-      date: "2025-01-01",
-      comment: "Used for foundation"
-    },
-    user: {
-      User_id: ids.user,
-      organizationId: ids.organization,
-      role: "Founder"
-    },
-    app: { get: () => null }
-  };
-  const res = response();
-
-  await inventoryController.logInventoryUsage(req, res);
-
-  assert.equal(res.statusCode, 201);
-  assert.equal(usagePayload.comment, "Used for foundation");
-  assert.equal(usagePayload.usedQty, 2);
-});
-
-test("creating an indent broadcasts an update to its project room", async (t) => {
-  const projectId = ids.source;
-  const siteLocation = {
-    _id: ids.destination,
-    projectId,
-    organizationId: ids.organization,
-    type: "project_site",
-    isActive: true
-  };
-  const project = {
-    _id: projectId,
-    organizationId: ids.organization,
-    contractor: ids.user,
-    siteEngineers: [],
-    status: "Active"
-  };
-  let emittedEvent;
-
-  t.mock.method(InventoryLocation, "findOne", async () => siteLocation);
-  t.mock.method(Project, "findOne", async () => project);
-  t.mock.method(InventoryMaterial, "find", async () => [
-    { _id: ids.material, name: "Cement", unit: "bag" }
-  ]);
-  t.mock.method(InventoryIndent, "create", async (payload) => ({
-    _id: ids.receipt,
-    ...payload
+    t.mock.method(Model, "create", async (docsToCreate) => {
+      const list = Array.isArray(docsToCreate) ? docsToCreate : [docsToCreate];
+      writes.push({ name, method: "create", docs: list });
+      const created = list.map((doc) => withToObject({ _id: id(), ...doc }));
+      return Array.isArray(docsToCreate) ? created : created[0];
+    });
+  }
+  t.mock.method(mongoose, "startSession", async () => ({
+    withTransaction: async (fn) => fn(),
+    endSession: async () => {}
   }));
-  const io = {
-    to(room) {
-      return {
-        emit(eventName, payload) {
-          emittedEvent = { room, eventName, payload };
-        }
-      };
-    }
-  };
-  const req = {
-    body: {
-      locationId: ids.destination,
-      items: [{ materialId: ids.material, quantity: 4 }]
-    },
-    user: {
-      User_id: ids.user,
-      organizationId: ids.organization,
-      role: "Founder"
-    },
-    app: { get: () => io }
-  };
-  const res = response();
-  await controller.createIndent(req, res);
+  return { store, unscoped, writes };
+};
 
-  assert.equal(res.statusCode, 201);
-  assert.equal(emittedEvent.room, `project-${projectId}`);
-  assert.equal(emittedEvent.eventName, "inventory:indent-updated");
-  assert.equal(emittedEvent.payload.action, "created");
-  assert.equal(emittedEvent.payload.locationId, ids.destination);
+// Every inventory document type, all belonging to another organization.
+const foreign = (() => {
+  const project = { _id: id(), organizationId: OTHER_ORG, title: "Other", contractor: id(), siteEngineers: [engineer.User_id], status: "Ongoing" };
+  const location = { _id: id(), organizationId: OTHER_ORG, type: "project_site", projectId: project._id, name: "Other site", isActive: true };
+  const holder = { _id: id(), organizationId: OTHER_ORG, type: "holder", projectId: project._id, name: "Holder", isActive: true };
+  const material = { _id: id(), organizationId: OTHER_ORG, name: "Sand", unit: "bag", isActive: true };
+  const vendor = { _id: id(), organizationId: OTHER_ORG, name: "Vendor", isActive: true };
+  const user = { _id: id(), organizationId: OTHER_ORG, name: "Outsider", role: "Site Engineer", status: "active" };
+  const indent = {
+    _id: id(), organizationId: OTHER_ORG, locationId: location._id, status: "open", indentNumber: "OT001",
+    items: [{ materialId: material._id, materialName: "Sand", unit: "bag", requestedQuantity: 5, allocatedQuantity: 0, deliveredQuantity: 0 }]
+  };
+  const purchaseOrder = { _id: id(), organizationId: OTHER_ORG, locationId: location._id, status: "open", items: [], attachments: [] };
+  const receipt = { _id: id(), organizationId: OTHER_ORG, locationId: location._id, purchaseOrderId: purchaseOrder._id, items: [], attachments: [] };
+  const transfer = {
+    _id: id(), organizationId: OTHER_ORG, kind: "request", status: "requested",
+    sourceLocationId: location._id, destinationLocationId: location._id, items: []
+  };
+  return { project, location, holder, material, vendor, user, indent, purchaseOrder, receipt, transfer };
+})();
+
+const ownOrganization = {
+  _id: ORG,
+  name: "ABC Construction",
+  billingAddresses: Object.assign([], { id: () => null })
+};
+
+const foreignSeed = () => ({
+  Project: [foreign.project],
+  User: [foreign.user],
+  Organization: [ownOrganization],
+  InventoryLocation: [foreign.location, foreign.holder],
+  InventoryMaterial: [foreign.material],
+  InventoryVendor: [foreign.vendor],
+  InventoryIndent: [foreign.indent],
+  InventoryPurchaseOrder: [foreign.purchaseOrder],
+  InventoryGoodsReceipt: [foreign.receipt],
+  InventoryTransfer: [foreign.transfer]
 });
 
-test("goods receipt adds actual quantities and leaves a partial purchase order open", async (t) => {
-  const warehouse = {
-    _id: ids.destination,
-    organizationId: ids.organization,
-    type: "warehouse",
-    isActive: true
-  };
-  const material = { _id: ids.material, name: "Cement", unit: "bag" };
-  const purchaseOrder = {
-    _id: ids.purchaseOrder,
-    organizationId: ids.organization,
-    locationId: ids.destination,
-    indentId: null,
-    status: "issued",
-    vendorSnapshot: { name: "Supplier Ltd", contactName: "A. Contact" },
-    items: [{
-      materialId: ids.material,
-      orderedQuantity: 5,
-      receivedQuantity: 0,
-      unitPrice: 125
-    }],
-    async save() {}
-  };
-  const receipt = { _id: ids.receipt };
-  const createdStock = {
-    _id: ids.stock,
-    name: "Cement",
-    unit: "bag",
-    totalQuantity: 3,
-    availableQuantity: 3,
-    pricePerUnit: 125,
-    toObject() {
-      return { ...this };
+const quantityLine = { materialId: foreign.material._id, quantity: 1 };
+
+const crossOrgCalls = [
+  ["getMaterial", { params: { materialId: foreign.material._id } }],
+  ["updateMaterial", { params: { materialId: foreign.material._id }, body: { name: "x" } }],
+  ["getPriceHistory", { params: { materialId: foreign.material._id } }, [200]],
+  ["createMaterial", { body: { name: "Brick", stock: { locationId: foreign.location._id, openingQuantity: 1, unitPrice: 1 } } }],
+  ["getLocation", { params: { locationId: foreign.location._id } }],
+  ["updateLocation", { params: { locationId: foreign.holder._id }, body: { name: "x" } }],
+  ["getLocationInventory", { params: { locationId: foreign.location._id } }],
+  ["listMovements", { params: { locationId: foreign.location._id } }],
+  ["updateStockSettings", { params: { locationId: foreign.location._id, materialId: foreign.material._id }, body: { minStockLevel: 1 } }],
+  ["addStock", { params: { locationId: foreign.location._id }, body: { materialId: foreign.material._id, quantity: 1, unitPrice: 1 } }],
+  ["useStock", { params: { locationId: foreign.location._id }, body: { materialId: foreign.material._id, quantity: 1 } }],
+  ["issueStock", { params: { locationId: foreign.location._id }, body: { materialId: foreign.material._id, quantity: 1, holderUserId: foreign.user._id } }],
+  ["returnStock", { params: { locationId: foreign.holder._id }, body: { materialId: foreign.material._id, quantity: 1 } }],
+  ["createLocation", { body: { type: "holder", projectId: foreign.project._id, holderUserId: foreign.user._id } }],
+  ["listLocations", { query: { projectId: foreign.project._id } }],
+  ["createIndent", { body: { locationId: foreign.location._id, items: [quantityLine] } }],
+  ["listIndents", { query: { locationId: foreign.location._id } }],
+  ["getIndent", { params: { indentId: foreign.indent._id } }],
+  ["updateIndent", { params: { indentId: foreign.indent._id }, body: { notes: "x" } }],
+  ["closeIndent", { params: { indentId: foreign.indent._id } }],
+  ["deleteIndent", { params: { indentId: foreign.indent._id } }],
+  ["fulfillIndent", { params: { indentId: foreign.indent._id }, body: { method: "transfer", sourceLocationId: foreign.location._id } }],
+  ["fulfillIndent", { params: { indentId: foreign.indent._id }, body: { method: "purchase", vendorId: foreign.vendor._id } }],
+  ["createTransfer", { body: { kind: "request", sourceLocationId: id(), destinationLocationId: foreign.location._id, items: [quantityLine] } }],
+  ["createTransfer", { body: { kind: "order", sourceLocationId: foreign.location._id, destinationLocationId: id(), items: [quantityLine] } }],
+  ["listTransfers", { query: { locationId: foreign.location._id } }],
+  ["getTransfer", { params: { transferId: foreign.transfer._id } }],
+  ["approveTransfer", { params: { transferId: foreign.transfer._id } }],
+  ["rejectTransfer", { params: { transferId: foreign.transfer._id } }],
+  ["cancelTransfer", { params: { transferId: foreign.transfer._id } }],
+  ["dispatchTransfer", { params: { transferId: foreign.transfer._id } }],
+  ["receiveTransfer", { params: { transferId: foreign.transfer._id } }],
+  ["getVendor", { params: { vendorId: foreign.vendor._id } }],
+  ["updateVendor", { params: { vendorId: foreign.vendor._id }, body: { name: "x" } }],
+  ["updateBillingAddress", { params: { addressId: id() }, body: { label: "x" } }],
+  ["deleteBillingAddress", { params: { addressId: id() } }],
+  ["createPurchaseOrder", { body: { indentId: foreign.indent._id, vendorId: foreign.vendor._id } }],
+  ["createPurchaseOrder", { body: { locationId: foreign.location._id, items: [quantityLine] } }],
+  ["listPurchaseOrders", { query: { locationId: foreign.location._id } }],
+  ["getPurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
+  ["updatePurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id }, body: { notes: "x" } }],
+  ["deletePurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
+  ["issuePurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id }, body: { termsAccepted: true } }],
+  ["markPurchaseOrderSent", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
+  ["cancelPurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
+  ["closePurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
+  ["createGoodsReceipt", { body: { purchaseOrderId: foreign.purchaseOrder._id, receivedDate: "2026-12-01", items: [{ materialId: foreign.material._id, receivedQuantity: 1 }] } }],
+  ["listGoodsReceipts", { query: { locationId: foreign.location._id } }],
+  ["getGoodsReceipt", { params: { receiptId: foreign.receipt._id } }],
+  ["updateGoodsReceipt", { params: { receiptId: foreign.receipt._id }, body: { invoiceNumber: "1" } }],
+  ["returnGoodsReceipt", { params: { receiptId: foreign.receipt._id }, body: { items: [quantityLine] } }]
+];
+
+for (const [name, input, allowed = [400, 403, 404]] of crossOrgCalls) {
+  for (const user of [founder, engineer]) {
+    test(`${name} rejects IDs from another organization (${user.role}${input.body?.method ? `, ${input.body.method}` : ""}${input.body?.kind ? `, ${input.body.kind}` : ""})`, async (t) => {
+      const { unscoped, writes } = installFakeDb(t, foreignSeed());
+      const res = response();
+      await controller[name](request(user, structuredClone(input)), res);
+      assert.ok(allowed.includes(res.statusCode), `${name} returned ${res.statusCode}: ${JSON.stringify(res.body)}`);
+      assert.deepEqual(unscoped, [], `${name} ran a query without an organization filter`);
+      const stockWrites = writes.filter((write) => ["InventoryItem", "InventoryStockMovement"].includes(write.name));
+      assert.deepEqual(stockWrites, [], `${name} touched stock`);
+      if (res.statusCode === 200) {
+        // Org-scoped reads may succeed but must return nothing from the other organization.
+        assert.ok(!JSON.stringify(res.body).includes(String(foreign.purchaseOrder._id)));
+      }
+    });
+  }
+}
+
+// A Site Engineer's own-org setup: one assigned project, one that isn't theirs.
+const ownSeed = () => {
+  const mine = { _id: id(), organizationId: ORG, title: "Mine", contractor: founder.User_id, siteEngineers: [engineer.User_id], status: "Ongoing" };
+  const notMine = { _id: id(), organizationId: ORG, title: "Not mine", contractor: founder.User_id, siteEngineers: [], status: "Ongoing" };
+  const mySite = { _id: id(), organizationId: ORG, type: "project_site", projectId: mine._id, name: "Mine", isActive: true };
+  const otherSite = { _id: id(), organizationId: ORG, type: "project_site", projectId: notMine._id, name: "Not mine", isActive: true };
+  const warehouse = { _id: id(), organizationId: ORG, type: "warehouse", name: "Central", isActive: true };
+  const material = { _id: id(), organizationId: ORG, name: "Cement", unit: "bag", isActive: true };
+  const myIndent = { _id: id(), organizationId: ORG, locationId: mySite._id, status: "open", indentNumber: "AB001", items: [] };
+  const otherIndent = { _id: id(), organizationId: ORG, locationId: otherSite._id, status: "open", indentNumber: "AB002", items: [] };
+  return {
+    ids: { mine, notMine, mySite, otherSite, warehouse, material, myIndent, otherIndent },
+    seed: {
+      Project: [mine, notMine],
+      Organization: [ownOrganization],
+      InventoryLocation: [mySite, otherSite, warehouse],
+      InventoryMaterial: [material],
+      InventoryIndent: [myIndent, otherIndent]
     }
   };
-  let stockPayload;
-  let purchasePayload;
+};
 
-  t.mock.method(InventoryPurchaseOrder, "findOne", async () => purchaseOrder);
-  t.mock.method(InventoryLocation, "findOne", async () => warehouse);
-  t.mock.method(InventoryMaterial, "find", async () => [material]);
-  t.mock.method(InventoryGoodsReceipt, "create", async () => receipt);
-  t.mock.method(InventoryItem, "findOne", async () => null);
-  t.mock.method(InventoryItem, "create", async (payload) => {
-    stockPayload = payload;
-    return createdStock;
-  });
-  t.mock.method(InventoryPurchase, "create", async (payload) => {
-    purchasePayload = payload;
-    return {};
-  });
-
-  const req = {
-    body: {
-      purchaseOrderId: ids.purchaseOrder,
-      receivedDate: "2025-03-04",
-      items: [{ materialId: ids.material, receivedQuantity: 3 }]
-    },
-    user: {
-      User_id: ids.user,
-      organizationId: ids.organization,
-      role: "Site Engineer"
-    },
-    app: { get: () => null }
-  };
-  const res = response();
-  await controller.createGoodsReceipt(req, res);
-
-  assert.equal(res.statusCode, 201);
-  assert.equal(purchaseOrder.status, "partially_received");
-  assert.equal(purchaseOrder.items[0].receivedQuantity, 3);
-  assert.equal(stockPayload.locationId, ids.destination);
-  assert.equal(stockPayload.projectId, null);
-  assert.equal(stockPayload.availableQuantity, 3);
-  assert.equal(purchasePayload.goodsReceiptId, ids.receipt);
-  assert.equal(purchasePayload.quantity, 3);
+test("Site Engineer is blocked from another project's location", async (t) => {
+  const { ids, seed } = ownSeed();
+  installFakeDb(t, seed);
+  const calls = [
+    ["getLocationInventory", { params: { locationId: ids.otherSite._id } }],
+    ["addStock", { params: { locationId: ids.otherSite._id }, body: { materialId: ids.material._id, quantity: 1, unitPrice: 1 } }],
+    ["useStock", { params: { locationId: ids.otherSite._id }, body: { materialId: ids.material._id, quantity: 1 } }],
+    ["createIndent", { body: { locationId: ids.otherSite._id, items: [{ materialId: ids.material._id, quantity: 1 }] } }],
+    ["listIndents", { query: { locationId: ids.otherSite._id } }],
+    ["getIndent", { params: { indentId: ids.otherIndent._id } }]
+  ];
+  for (const [name, input] of calls) {
+    const res = response();
+    await controller[name](request(engineer, input), res);
+    assert.equal(res.statusCode, 403, `${name} returned ${res.statusCode}`);
+  }
 });
 
-test("goods receipt failure removes its stock and receipt records", async (t) => {
-  const warehouse = {
-    _id: ids.destination,
-    organizationId: ids.organization,
-    type: "warehouse",
-    isActive: true
-  };
-  const material = { _id: ids.material, name: "Cement", unit: "bag" };
-  const purchaseOrder = {
-    _id: ids.purchaseOrder,
-    organizationId: ids.organization,
-    locationId: ids.destination,
-    indentId: null,
-    status: "issued",
-    vendorSnapshot: { name: "Supplier Ltd", contactName: "A. Contact" },
-    items: [{
-      materialId: ids.material,
-      orderedQuantity: 5,
-      receivedQuantity: 0,
-      unitPrice: 125
-    }],
-    async save() {}
-  };
-  const receipt = { _id: ids.receipt };
-  const createdStock = { _id: ids.stock };
-  let deletedStockId;
-  let deletedReceiptId;
-
-  t.mock.method(console, "error", () => {});
-  t.mock.method(InventoryPurchaseOrder, "findOne", async () => purchaseOrder);
-  t.mock.method(InventoryLocation, "findOne", async () => warehouse);
-  t.mock.method(InventoryMaterial, "find", async () => [material]);
-  t.mock.method(InventoryGoodsReceipt, "create", async () => receipt);
-  t.mock.method(InventoryGoodsReceipt, "deleteOne", async ({ _id }) => {
-    deletedReceiptId = _id;
-  });
-  t.mock.method(InventoryItem, "findOne", async () => null);
-  t.mock.method(InventoryItem, "create", async () => createdStock);
-  t.mock.method(InventoryItem, "deleteOne", async ({ _id }) => {
-    deletedStockId = _id;
-  });
-  t.mock.method(InventoryPurchase, "create", async () => {
-    throw new Error("purchase ledger unavailable");
-  });
-  t.mock.method(InventoryPurchase, "deleteMany", async () => ({ deletedCount: 0 }));
-
-  const req = {
-    body: {
-      purchaseOrderId: ids.purchaseOrder,
-      receivedDate: "2025-03-04",
-      items: [{ materialId: ids.material, receivedQuantity: 3 }]
-    },
-    user: {
-      User_id: ids.user,
-      organizationId: ids.organization,
-      role: "Site Engineer"
-    },
-    app: { get: () => null }
-  };
+test("Site Engineer lists are limited to their projects and warehouses without a locationId", async (t) => {
+  const { ids, seed } = ownSeed();
+  installFakeDb(t, seed);
   const res = response();
-  await controller.createGoodsReceipt(req, res);
+  await controller.listIndents(request(engineer), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body.indents.map((indent) => indent.indentNumber), ["AB001"]);
 
-  assert.equal(res.statusCode, 500);
-  assert.equal(deletedStockId, ids.stock);
-  assert.equal(deletedReceiptId, ids.receipt);
-  assert.equal(purchaseOrder.status, "issued");
-  assert.equal(purchaseOrder.items[0].receivedQuantity, 0);
+  const locations = response();
+  await controller.listLocations(request(engineer), locations);
+  assert.deepEqual(
+    locations.body.locations.map((location) => location.name).sort(),
+    [ids.warehouse.name, ids.mySite.name].sort()
+  );
+});
+
+test("Founder reaches every project site in the organization, not only ones they contract", async (t) => {
+  const { ids, seed } = ownSeed();
+  seed.Project[1].contractor = id();
+  installFakeDb(t, seed);
+  const res = response();
+  await controller.getLocation(request(founder, { params: { locationId: ids.otherSite._id } }), res);
+  assert.equal(res.statusCode, 200);
+});
+
+test("Founder lists include every location in the organization", async (t) => {
+  const { seed } = ownSeed();
+  installFakeDb(t, seed);
+  const res = response();
+  await controller.listIndents(request(founder), res);
+  assert.deepEqual(res.body.indents.map((indent) => indent.indentNumber).sort(), ["AB001", "AB002"]);
+});
+
+test("an indent can't be assigned to a user from another organization", async (t) => {
+  const { ids, seed } = ownSeed();
+  seed.User = [foreign.user];
+  installFakeDb(t, seed);
+  const res = response();
+  await controller.createIndent(request(engineer, {
+    body: { locationId: ids.mySite._id, assignedTo: foreign.user._id, items: [{ materialId: ids.material._id, quantity: 1 }] }
+  }), res);
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.message, /Assigned to/);
+});
+
+test("stock use is refused when the conditional decrement finds too little stock", async (t) => {
+  const { ids, seed } = ownSeed();
+  const { writes } = installFakeDb(t, seed);
+  const res = response();
+  await controller.useStock(request(engineer, {
+    params: { locationId: ids.mySite._id },
+    body: { materialId: ids.material._id, quantity: 5 }
+  }), res);
+  assert.equal(res.statusCode, 409);
+  const decrement = writes.find((write) => write.name === "InventoryItem" && write.method === "findOneAndUpdate");
+  assert.ok(decrement.filter.availableQuantity.$gte > 4.99, "the decrement must be conditional on available stock");
+  assert.ok(!writes.some((write) => write.name === "InventoryStockMovement"), "no ledger entry without a stock change");
+});
+
+test("manual add requires a unit price and a positive quantity", async (t) => {
+  const { ids, seed } = ownSeed();
+  installFakeDb(t, seed);
+  for (const body of [
+    { materialId: ids.material._id, quantity: 1 },
+    { materialId: ids.material._id, quantity: 0, unitPrice: 1 },
+    { materialId: ids.material._id, quantity: 1, unitPrice: -1 }
+  ]) {
+    const res = response();
+    await controller.addStock(request(engineer, { params: { locationId: ids.mySite._id }, body }), res);
+    assert.equal(res.statusCode, 400, JSON.stringify(body));
+  }
 });

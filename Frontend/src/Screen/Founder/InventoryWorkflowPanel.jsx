@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSelector } from "react-redux";
-import { selectRole, selectUserId } from "../../redux/slices/authSlice";
 import {
   Alert,
   Box,
@@ -41,17 +39,21 @@ const getId = (value) => (value && typeof value === "object" ? value._id : value
 const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : "—");
 const formatMoney = (value) => `₹ ${Number(value || 0).toLocaleString("en-IN")}`;
 
+const GST_RATES = [0, 5, 12, 18, 28];
 const statusColor = (status) => {
-  if (["fulfilled", "received", "approved"].includes(status)) return "success";
-  if (["partially_fulfilled", "partially_received", "in_transit", "sourcing"].includes(status)) return "warning";
+  if (["fulfilled", "received", "approved", "closed", "delivered", "sent"].includes(status)) return "success";
+  if (["partially_fulfilled", "partially_delivered", "partially_received", "in_transit", "requested"].includes(status)) return "warning";
   if (["rejected", "cancelled"].includes(status)) return "error";
+  if (status === "open") return "primary";
   return "default";
 };
+const statusLabel = (status) => String(status || "").replaceAll("_", " ");
+const emptyBillingForm = () => ({ label: "", address: "", gstin: "" });
 
 const pendingIndentItems = (indent) => (indent?.items || [])
   .map((item) => ({
     ...item,
-    remainingQuantity: item.requestedQuantity - item.fulfilledQuantity - item.allocatedQuantity
+    remainingQuantity: item.requestedQuantity - (item.deliveredQuantity || 0) - (item.allocatedQuantity || 0)
   }))
   .filter((item) => item.remainingQuantity > 0);
 
@@ -63,8 +65,6 @@ const pendingReceiptItems = (purchaseOrder) => (purchaseOrder?.items || [])
   .filter((item) => item.remainingQuantity > 0);
 
 export default function InventoryWorkflowPanel({ projectId, api }) {
-  const isFounder = useSelector(selectRole) === "Founder";
-  const currentUserId = useSelector(selectUserId);
   const [tab, setTab] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -73,6 +73,10 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
   const [selectedLocationId, setSelectedLocationId] = useState("");
   const [materials, setMaterials] = useState([]);
   const [vendors, setVendors] = useState([]);
+  const [billingAddresses, setBillingAddresses] = useState([]);
+  const [billingForm, setBillingForm] = useState(emptyBillingForm);
+  const [issueTermsAccepted, setIssueTermsAccepted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [indents, setIndents] = useState([]);
   const [transfers, setTransfers] = useState([]);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
@@ -106,6 +110,9 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
     sourceLocationId: "",
     vendorId: "",
     deliveryDate: "",
+    deliveryAddress: "",
+    billingAddressId: "",
+    termsAccepted: false,
     shippingCost: "0",
     notes: "",
     items: []
@@ -157,14 +164,16 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
         indentResponse,
         transferResponse,
         orderResponse,
-        receiptResponse
+        receiptResponse,
+        billingResponse
       ] = await Promise.all([
         api.listMaterials(showInactive),
         api.listVendors(showInactive),
         api.listIndents(projectSite._id),
         api.listTransfers(projectSite._id),
         api.listPurchaseOrders(projectSite._id),
-        api.listGoodsReceipts(projectSite._id)
+        api.listGoodsReceipts(projectSite._id),
+        api.listBillingAddresses()
       ]);
       setMaterials(materialResponse.data.materials || []);
       setVendors(vendorResponse.data.vendors || []);
@@ -172,6 +181,7 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       setTransfers(transferResponse.data.transfers || []);
       setPurchaseOrders(orderResponse.data.purchaseOrders || []);
       setGoodsReceipts(receiptResponse.data.receipts || []);
+      setBillingAddresses(billingResponse.data.billingAddresses || []);
     } catch (error) {
       console.error("Failed to load inventory workflow", error);
       setLoadError(error.response?.data?.message || error.message || "Failed to load inventory workflow.");
@@ -185,7 +195,7 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
     setStockLoading(true);
     setStockError("");
     try {
-      const response = await api.getLocationInventory(selectedLocationId);
+      const response = await api.getLocationInventory(selectedLocationId, true);
       setLocationStock(response.data);
     } catch (error) {
       console.error("Failed to load location inventory", error);
@@ -210,6 +220,8 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
   }, [refreshLocationStock, stockRefreshKey]);
 
   const runMutation = async (request, successMessage) => {
+    if (submitting) return false;
+    setSubmitting(true);
     try {
       await request();
       toast.success(successMessage);
@@ -219,6 +231,8 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
     } catch (error) {
       toast.error(error.response?.data?.message || error.message || "Inventory update failed.");
       return false;
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -242,16 +256,24 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       sourceLocationId: warehouses[0]?._id || "",
       vendorId: vendors.find((vendor) => vendor.isActive)?._id || "",
       deliveryDate: "",
+      deliveryAddress: siteLocation?.address || "",
+      billingAddressId: billingAddresses[0]?._id || "",
+      termsAccepted: false,
       shippingCost: "0",
       notes: "",
-      items: pendingIndentItems(indent).map((item) => ({
-        materialId: getId(item.materialId),
-        orderedQuantity: String(item.remainingQuantity),
-        unitPrice: "",
-        taxRate: "0",
-        materialName: item.materialName,
-        unit: item.unit
-      }))
+      items: pendingIndentItems(indent).map((item) => {
+        const material = materials.find((entry) => String(entry._id) === String(getId(item.materialId)));
+        return {
+          materialId: getId(item.materialId),
+          orderedQuantity: String(item.remainingQuantity),
+          remainingQuantity: item.remainingQuantity,
+          unitPrice: material?.defaultUnitPrice == null ? "" : String(material.defaultUnitPrice),
+          discountPercent: "0",
+          gstRate: String(material?.defaultGstRate ?? 0),
+          materialName: item.materialName,
+          unit: item.unit
+        };
+      })
     });
     setDialog(method === "transfer" ? "indentTransfer" : "indentPurchase");
   };
@@ -311,7 +333,7 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
     if (saved) closeDialog();
   };
 
-  const submitIndentFulfillment = async () => {
+  const submitIndentFulfillment = async (asDraft = false) => {
     if (!activeIndent) return;
     if (dialog === "indentTransfer") {
       if (!fulfillmentForm.sourceLocationId) {
@@ -330,40 +352,56 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       return;
     }
 
-    if (
-      !fulfillmentForm.vendorId ||
-      fulfillmentForm.items.length === 0 ||
-      fulfillmentForm.items.some((item) =>
-        !Number.isFinite(Number(item.orderedQuantity)) ||
-        Number(item.orderedQuantity) <= 0 ||
-        Number(item.orderedQuantity) > item.remainingQuantity ||
-        item.unitPrice === "" ||
-        !Number.isFinite(Number(item.unitPrice)) ||
-        Number(item.unitPrice) < 0 ||
-        !Number.isFinite(Number(item.taxRate || 0)) ||
-        Number(item.taxRate) < 0 ||
-        Number(item.taxRate) > 100
-      ) ||
-      !Number.isFinite(Number(fulfillmentForm.shippingCost)) ||
-      Number(fulfillmentForm.shippingCost) < 0
-    ) {
-      toast.error("Select a vendor and enter valid quantity, unit price, and tax for each line.");
+    const status = asDraft ? "draft" : "open";
+    const invalidLine = fulfillmentForm.items.some((item) =>
+      !Number.isFinite(Number(item.orderedQuantity)) ||
+      Number(item.orderedQuantity) <= 0 ||
+      Number(item.orderedQuantity) > item.remainingQuantity ||
+      (item.unitPrice !== "" && !(Number(item.unitPrice) >= 0)) ||
+      (!asDraft && item.unitPrice === "") ||
+      !(Number(item.discountPercent || 0) >= 0 && Number(item.discountPercent || 0) <= 100)
+    );
+    if (!fulfillmentForm.vendorId || !fulfillmentForm.items.length || invalidLine ||
+      !(Number(fulfillmentForm.shippingCost || 0) >= 0)) {
+      toast.error("Select a vendor and enter a valid quantity, unit price and discount for each line.");
+      return;
+    }
+    if (!asDraft && (!fulfillmentForm.deliveryDate || !fulfillmentForm.deliveryAddress.trim() ||
+      !fulfillmentForm.billingAddressId || !fulfillmentForm.termsAccepted)) {
+      toast.error("Enter the expected delivery, delivery and billing address, and accept the terms to create the purchase order.");
       return;
     }
     const saved = await runMutation(
       () => api.fulfillIndent(activeIndent._id, {
         method: "purchase",
+        status,
         vendorId: fulfillmentForm.vendorId,
         deliveryDate: fulfillmentForm.deliveryDate || undefined,
+        deliveryAddress: fulfillmentForm.deliveryAddress.trim(),
+        billingAddressId: fulfillmentForm.billingAddressId || undefined,
+        termsAccepted: fulfillmentForm.termsAccepted,
         shippingCost: Number(fulfillmentForm.shippingCost || 0),
         notes: fulfillmentForm.notes,
         items: fulfillmentForm.items.map((item) => ({
           materialId: item.materialId,
           orderedQuantity: Number(item.orderedQuantity),
-          unitPrice: Number(item.unitPrice),
-          taxRate: Number(item.taxRate || 0)
+          unitPrice: item.unitPrice === "" ? undefined : Number(item.unitPrice),
+          discountPercent: Number(item.discountPercent || 0),
+          gstRate: Number(item.gstRate || 0)
         }))
       }),
+      asDraft ? "Purchase order saved as draft" : "Purchase order created"
+    );
+    if (saved) closeDialog();
+  };
+
+  const submitIssuePurchaseOrder = async () => {
+    if (!activePurchaseOrder || !issueTermsAccepted) {
+      toast.error("Accept the terms & conditions to create the purchase order.");
+      return;
+    }
+    const saved = await runMutation(
+      () => api.updatePurchaseOrderStatus(activePurchaseOrder._id, "issue", { termsAccepted: true }),
       "Purchase order created"
     );
     if (saved) closeDialog();
@@ -421,8 +459,8 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
     let request;
     let message;
     if (dialog === "newMaterial") {
-      if (!materialForm.name.trim() || !materialForm.category.trim() || !materialForm.unit.trim()) {
-        toast.error("Enter material name, category, and unit.");
+      if (!materialForm.name.trim() || !materialForm.unit.trim()) {
+        toast.error("Enter material name and unit.");
         return;
       }
       request = () => api.createMaterial({
@@ -438,6 +476,13 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       }
       request = () => api.createVendor(vendorForm);
       message = "Vendor added";
+    } else if (dialog === "newBillingAddress") {
+      if (!billingForm.label.trim() || !billingForm.address.trim()) {
+        toast.error("Enter a label and the billing address.");
+        return;
+      }
+      request = () => api.createBillingAddress(billingForm);
+      message = "Billing address added";
     } else {
       if (!warehouseForm.name.trim()) {
         toast.error("Warehouse name is required.");
@@ -512,7 +557,9 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       newVendor: "Add vendor",
       newWarehouse: "Create warehouse",
       transferReceipt: "Receive transferred stock",
-      goodsReceipt: "Record goods receipt"
+      goodsReceipt: "Record goods receipt",
+      newBillingAddress: "Add billing address",
+      issuePurchaseOrder: "Create purchase order"
     };
 
     return (
@@ -568,16 +615,39 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
                 {vendors.filter((vendor) => vendor.isActive).map((vendor) => <MenuItem key={vendor._id} value={vendor._id}>{vendor.name}</MenuItem>)}
               </TextField>
               {fulfillmentForm.items.map((item, index) => (
-                <Box key={item.materialId} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "minmax(140px, 1.5fr) repeat(3, minmax(100px, 1fr))" }, gap: 1 }}>
+                <Box key={item.materialId} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "minmax(140px, 1.5fr) repeat(4, minmax(90px, 1fr))" }, gap: 1 }}>
                   <TextField label="Material" value={`${item.materialName} (${item.unit})`} disabled />
                   <TextField label="Quantity" type="number" value={item.orderedQuantity} onChange={(event) => setFulfillmentLine(index, "orderedQuantity", event.target.value)} inputProps={{ min: 0.01, max: item.remainingQuantity, step: "any" }} helperText={`Remaining: ${item.remainingQuantity}`} />
                   <TextField label="Unit price" type="number" value={item.unitPrice} onChange={(event) => setFulfillmentLine(index, "unitPrice", event.target.value)} inputProps={{ min: 0, step: "any" }} />
-                  <TextField label="Tax %" type="number" value={item.taxRate} onChange={(event) => setFulfillmentLine(index, "taxRate", event.target.value)} inputProps={{ min: 0, max: 100, step: "any" }} />
+                  <TextField label="Discount %" type="number" value={item.discountPercent} onChange={(event) => setFulfillmentLine(index, "discountPercent", event.target.value)} inputProps={{ min: 0, max: 100, step: "any" }} />
+                  <TextField select label="GST %" value={item.gstRate} onChange={(event) => setFulfillmentLine(index, "gstRate", event.target.value)} helperText="Split into CGST + SGST">
+                    {GST_RATES.map((rate) => <MenuItem key={rate} value={String(rate)}>{rate}%</MenuItem>)}
+                  </TextField>
                 </Box>
               ))}
-              <TextField label="Expected delivery" type="date" value={fulfillmentForm.deliveryDate} onChange={(event) => setFulfillmentForm((form) => ({ ...form, deliveryDate: event.target.value }))} InputLabelProps={{ shrink: true }} />
+              <TextField required label="Expected delivery" type="date" value={fulfillmentForm.deliveryDate} onChange={(event) => setFulfillmentForm((form) => ({ ...form, deliveryDate: event.target.value }))} InputLabelProps={{ shrink: true }} />
+              <TextField required label="Delivery address" value={fulfillmentForm.deliveryAddress} onChange={(event) => setFulfillmentForm((form) => ({ ...form, deliveryAddress: event.target.value }))} multiline minRows={2} />
+              <TextField required select label="Billing address" value={fulfillmentForm.billingAddressId} onChange={(event) => setFulfillmentForm((form) => ({ ...form, billingAddressId: event.target.value }))} helperText={billingAddresses.length ? undefined : "Add a billing address under Catalogs first"}>
+                {billingAddresses.map((address) => <MenuItem key={address._id} value={address._id}>{address.label} · {address.address}</MenuItem>)}
+              </TextField>
               <TextField label="Shipping cost" type="number" value={fulfillmentForm.shippingCost} onChange={(event) => setFulfillmentForm((form) => ({ ...form, shippingCost: event.target.value }))} inputProps={{ min: 0, step: "any" }} />
-              <TextField label="Notes" value={fulfillmentForm.notes} onChange={(event) => setFulfillmentForm((form) => ({ ...form, notes: event.target.value }))} multiline minRows={2} />
+              <TextField label="Remarks" value={fulfillmentForm.notes} onChange={(event) => setFulfillmentForm((form) => ({ ...form, notes: event.target.value }))} multiline minRows={2} />
+              <FormControlLabel control={<Checkbox checked={fulfillmentForm.termsAccepted} onChange={(event) => setFulfillmentForm((form) => ({ ...form, termsAccepted: event.target.checked }))} />} label="I agree to the terms & conditions" />
+            </Stack>
+          )}
+
+          {dialog === "issuePurchaseOrder" && (
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              <Typography>Create {activePurchaseOrder?.poNumber} from this draft? Its quantities are checked against the indent again.</Typography>
+              <FormControlLabel control={<Checkbox checked={issueTermsAccepted} onChange={(event) => setIssueTermsAccepted(event.target.checked)} />} label="I agree to the terms & conditions" />
+            </Stack>
+          )}
+
+          {dialog === "newBillingAddress" && (
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              <TextField autoFocus required label="Label" value={billingForm.label} onChange={(event) => setBillingForm((form) => ({ ...form, label: event.target.value }))} />
+              <TextField required label="Address" value={billingForm.address} onChange={(event) => setBillingForm((form) => ({ ...form, address: event.target.value }))} multiline minRows={2} />
+              <TextField label="GSTIN" value={billingForm.gstin} onChange={(event) => setBillingForm((form) => ({ ...form, gstin: event.target.value }))} inputProps={{ maxLength: 15 }} />
             </Stack>
           )}
 
@@ -609,7 +679,7 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
           {dialog === "newMaterial" && (
             <Stack spacing={2} sx={{ pt: 1 }}>
               <TextField autoFocus required label="Material name" value={materialForm.name} onChange={(event) => setMaterialForm((form) => ({ ...form, name: event.target.value }))} />
-              <TextField required label="Category" value={materialForm.category} onChange={(event) => setMaterialForm((form) => ({ ...form, category: event.target.value }))} />
+              <TextField label="Category" value={materialForm.category} onChange={(event) => setMaterialForm((form) => ({ ...form, category: event.target.value }))} />
               <TextField required label="Unit of measure" value={materialForm.unit} onChange={(event) => setMaterialForm((form) => ({ ...form, unit: event.target.value }))} />
             </Stack>
           )}
@@ -635,12 +705,14 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
         </DialogContent>
         <DialogActions>
           <Button onClick={closeDialog}>Cancel</Button>
-          {dialog === "newIndent" && <Button variant="contained" onClick={submitIndent} disabled={!materials.some((material) => material.isActive)}>Create indent</Button>}
-          {dialog === "indentTransfer" && <Button variant="contained" onClick={submitIndentFulfillment}>Request transfer</Button>}
-          {dialog === "indentPurchase" && <Button variant="contained" onClick={submitIndentFulfillment}>Create purchase order</Button>}
-          {dialog === "transferReceipt" && <Button variant="contained" onClick={submitTransferReceipt}>Record receipt</Button>}
-          {dialog === "goodsReceipt" && <Button variant="contained" onClick={submitGoodsReceipt}>Record GRN</Button>}
-          {["newMaterial", "newVendor", "newWarehouse"].includes(dialog) && <Button variant="contained" onClick={submitCatalogEntry}>Save</Button>}
+          {dialog === "newIndent" && <Button variant="contained" onClick={submitIndent} disabled={submitting || !materials.some((material) => material.isActive)}>Create indent</Button>}
+          {dialog === "indentTransfer" && <Button variant="contained" onClick={() => submitIndentFulfillment()} disabled={submitting}>Request transfer</Button>}
+          {dialog === "indentPurchase" && <Button variant="outlined" onClick={() => submitIndentFulfillment(true)} disabled={submitting}>Save to draft</Button>}
+          {dialog === "indentPurchase" && <Button variant="contained" onClick={() => submitIndentFulfillment()} disabled={submitting || !fulfillmentForm.termsAccepted}>Create purchase order</Button>}
+          {dialog === "issuePurchaseOrder" && <Button variant="contained" onClick={submitIssuePurchaseOrder} disabled={submitting || !issueTermsAccepted}>Create purchase order</Button>}
+          {dialog === "transferReceipt" && <Button variant="contained" onClick={submitTransferReceipt} disabled={submitting}>Record receipt</Button>}
+          {dialog === "goodsReceipt" && <Button variant="contained" onClick={submitGoodsReceipt} disabled={submitting}>Record GRN</Button>}
+          {["newMaterial", "newVendor", "newWarehouse", "newBillingAddress"].includes(dialog) && <Button variant="contained" onClick={submitCatalogEntry} disabled={submitting}>Save</Button>}
         </DialogActions>
       </Dialog>
     );
@@ -666,7 +738,7 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       >
         {locations.map((location) => (
           <MenuItem key={location._id} value={location._id}>
-            {location.name} · {location.type === "warehouse" ? "Warehouse" : "Project site"}
+            {location.name} · {location.type === "warehouse" ? "Warehouse" : location.type === "holder" ? "Team member" : "Project site"}
           </MenuItem>
         ))}
       </TextField>
@@ -675,22 +747,23 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
         <>
           <Typography variant="subtitle2" color="text.secondary">{selectedLocation?.name}</Typography>
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-            <Chip label={`Purchased ${formatMoney(locationStock.summary?.totalPurchasedValue)}`} />
-            <Chip label={`Used ${formatMoney(locationStock.summary?.totalUsedCost)}`} />
-            <Chip color="primary" label={`Remaining ${formatMoney(locationStock.summary?.remainingStockValue)}`} />
+            <Chip label={`Added ${formatMoney(locationStock.summary?.addedValue)}`} />
+            <Chip label={`Used ${formatMoney(locationStock.summary?.usedValue)}`} />
+            <Chip label={`Transferred ${formatMoney(locationStock.summary?.transferredValue)}`} />
+            <Chip color="primary" label={`Stock worth ${formatMoney(locationStock.summary?.stockWorth)}`} />
           </Stack>
           <TableContainer>
             <Table size="small">
-              <TableHead><TableRow><TableCell>Material</TableCell><TableCell>Category</TableCell><TableCell>Available</TableCell><TableCell>Total</TableCell><TableCell>Unit cost</TableCell><TableCell>Stock value</TableCell></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Material</TableCell><TableCell>Category</TableCell><TableCell>Available</TableCell><TableCell>Added</TableCell><TableCell>Unit cost</TableCell><TableCell>Stock value</TableCell></TableRow></TableHead>
               <TableBody>
                 {(locationStock.items || []).map((item) => (
-                  <TableRow key={item._id}>
-                    <TableCell>{item.name}</TableCell>
+                  <TableRow key={getId(item.materialId)}>
+                    <TableCell>{item.materialId?.name}</TableCell>
                     <TableCell>{item.materialId?.category || "—"}</TableCell>
-                    <TableCell>{item.availableQuantity} {item.unit}</TableCell>
-                    <TableCell>{item.totalQuantity} {item.unit}</TableCell>
+                    <TableCell>{item.availableQuantity} {item.materialId?.unit}{item.isLowStock && <Chip size="small" color="error" label="Low" sx={{ ml: 1 }} />}</TableCell>
+                    <TableCell>{item.summary?.added || 0} {item.materialId?.unit}</TableCell>
                     <TableCell>{formatMoney(item.pricePerUnit)}</TableCell>
-                    <TableCell>{formatMoney(item.remainingStockValue)}</TableCell>
+                    <TableCell>{formatMoney(item.stockWorth)}</TableCell>
                   </TableRow>
                 ))}
                 {!locationStock.items?.length && renderEmptyRow("No stock recorded at this location.", 6)}
@@ -713,25 +786,31 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
           <TableBody>
             {indents.map((indent) => {
               const remaining = pendingIndentItems(indent);
-              const canFulfill = remaining.length > 0 && !["fulfilled", "rejected", "cancelled"].includes(indent.status);
-              const canCancel = !["fulfilled", "rejected", "cancelled"].includes(indent.status) &&
-                indent.items.every((item) => item.allocatedQuantity === 0 && item.fulfilledQuantity === 0) &&
-                (isFounder || String(getId(indent.requestedBy)) === currentUserId);
+              const isOpen = indent.status === "open";
+              const canFulfill = isOpen && remaining.length > 0;
+              const canDelete = isOpen &&
+                indent.items.every((item) => !item.allocatedQuantity && !item.deliveredQuantity);
               return (
                 <TableRow key={indent._id}>
                   <TableCell>
-                    <Typography fontWeight={600}>{String(indent._id).slice(-7).toUpperCase()}</Typography>
+                    <Typography fontWeight={600}>{indent.indentNumber}</Typography>
                     <Typography variant="caption" color="text.secondary">{formatDate(indent.createdAt)}</Typography>
                   </TableCell>
-                  <TableCell>{indent.items.map((item) => `${item.materialName} · ${item.requestedQuantity} ${item.unit}`).join(", ")}</TableCell>
+                  <TableCell>{indent.items.map((item) => `${item.materialName} · ${item.deliveredQuantity || 0}/${item.requestedQuantity} ${item.unit}`).join(", ")}</TableCell>
                   <TableCell>{indent.requestedBy?.name || "—"}</TableCell>
                   <TableCell>{formatDate(indent.requiredDate)}</TableCell>
-                  <TableCell><Chip size="small" color={statusColor(indent.status)} label={indent.status.replaceAll("_", " ")} /></TableCell>
+                  <TableCell>
+                    <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+                      <Chip size="small" color={statusColor(indent.status)} label={statusLabel(indent.status)} />
+                      <Chip size="small" variant="outlined" color={statusColor(indent.deliveryStatus)} label={statusLabel(indent.deliveryStatus)} />
+                    </Stack>
+                  </TableCell>
                   <TableCell align="right">
                     <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                       {canFulfill && <Button size="small" onClick={() => openIndentFulfillment("transfer", indent)}>Transfer</Button>}
                       {canFulfill && <Button size="small" onClick={() => openIndentFulfillment("purchase", indent)}>Purchase</Button>}
-                      {canCancel && <Button size="small" color="error" onClick={() => runMutation(() => api.cancelIndent(indent._id), "Indent cancelled")}>Cancel</Button>}
+                      {isOpen && <Button size="small" disabled={submitting} onClick={() => runMutation(() => api.closeIndent(indent._id), "Indent closed")}>Close</Button>}
+                      {canDelete && <Button size="small" color="error" disabled={submitting} onClick={() => runMutation(() => api.deleteIndent(indent._id), "Indent deleted")}>Delete</Button>}
                     </Stack>
                   </TableCell>
                 </TableRow>
@@ -747,7 +826,7 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
   const renderTransfers = () => (
     <TableContainer>
       <Table size="small">
-        <TableHead><TableRow><TableCell>Transfer</TableCell><TableCell>From</TableCell><TableCell>To</TableCell><TableCell>Items</TableCell><TableCell>Status</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
+        <TableHead><TableRow><TableCell>Type</TableCell><TableCell>From</TableCell><TableCell>To</TableCell><TableCell>Items</TableCell><TableCell>Status</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
         <TableBody>
           {transfers.map((transfer) => {
             const sourceId = String(getId(transfer.sourceLocationId));
@@ -756,11 +835,11 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
             const canUseDestination = accessibleLocationIds.has(destinationId);
             return (
               <TableRow key={transfer._id}>
-                <TableCell>{String(transfer._id).slice(-7).toUpperCase()}</TableCell>
+                <TableCell>{transfer.kind === "order" ? "Transfer order" : "Transfer request"}{transfer.indentId?.indentNumber ? ` · ${transfer.indentId.indentNumber}` : ""}</TableCell>
                 <TableCell>{transfer.sourceLocationId?.name || "—"}</TableCell>
                 <TableCell>{transfer.destinationLocationId?.name || "—"}</TableCell>
                 <TableCell>{transfer.items.map((item) => `${item.materialName} · ${item.receivedQuantity}/${item.requestedQuantity}`).join(", ")}</TableCell>
-                <TableCell><Chip size="small" color={statusColor(transfer.status)} label={transfer.status.replaceAll("_", " ")} /></TableCell>
+                <TableCell><Chip size="small" color={statusColor(transfer.status)} label={statusLabel(transfer.status)} /></TableCell>
                 <TableCell align="right">
                   <Stack direction="row" spacing={0.5} justifyContent="flex-end">
                     {transfer.status === "requested" && canUseSource && <>
@@ -770,6 +849,9 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
                     {["approved", "in_transit", "partially_received"].includes(transfer.status) && canUseSource &&
                       transfer.items.some((item) => item.dispatchedQuantity < item.requestedQuantity) &&
                       <Button size="small" onClick={() => handleTransferAction(transfer, "dispatch", "Transfer dispatched")}>Dispatch</Button>}
+                    {["requested", "approved"].includes(transfer.status) && (canUseSource || canUseDestination) &&
+                      transfer.items.every((item) => !item.dispatchedQuantity) &&
+                      <Button size="small" color="error" onClick={() => handleTransferAction(transfer, "cancel", "Transfer cancelled")}>Cancel</Button>}
                     {["in_transit", "partially_received"].includes(transfer.status) && canUseDestination &&
                       transfer.items.some((item) => item.receivedQuantity < item.dispatchedQuantity) &&
                       <Button size="small" onClick={() => openTransferReceipt(transfer)}>Receive</Button>}
@@ -789,22 +871,35 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       <Table size="small">
         <TableHead><TableRow><TableCell>PO</TableCell><TableCell>Vendor</TableCell><TableCell>Items</TableCell><TableCell>Delivery date</TableCell><TableCell>Total</TableCell><TableCell>Status</TableCell><TableCell align="right">Actions</TableCell></TableRow></TableHead>
         <TableBody>
-          {purchaseOrders.map((order) => (
-            <TableRow key={order._id}>
-              <TableCell>{String(order._id).slice(-7).toUpperCase()}</TableCell>
-              <TableCell>{order.vendorSnapshot?.name || order.vendorId?.name || "—"}</TableCell>
-              <TableCell>{order.items.map((item) => `${item.materialName} · ${item.receivedQuantity}/${item.orderedQuantity}`).join(", ")}</TableCell>
-              <TableCell>{formatDate(order.deliveryDate)}</TableCell>
-              <TableCell>{formatMoney(order.totalAmount)}</TableCell>
-              <TableCell><Chip size="small" color={statusColor(order.status)} label={order.status.replaceAll("_", " ")} /></TableCell>
-              <TableCell align="right">
-                <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                  {["issued", "partially_received"].includes(order.status) && <Button size="small" onClick={() => openGoodsReceipt(order)}>Receive</Button>}
-                  {order.status === "issued" && <Button size="small" color="error" onClick={() => runMutation(() => api.cancelPurchaseOrder(order._id), "Purchase order cancelled")}>Cancel</Button>}
-                </Stack>
-              </TableCell>
-            </TableRow>
-          ))}
+          {purchaseOrders.map((order) => {
+            const anyReceived = order.items.some((item) => item.receivedQuantity > 0 || item.returnedQuantity > 0);
+            return (
+              <TableRow key={order._id}>
+                <TableCell>{order.poNumber}</TableCell>
+                <TableCell>{order.vendorSnapshot?.name || "—"}</TableCell>
+                <TableCell>{order.items.map((item) => `${item.materialName} · ${item.receivedQuantity}/${item.orderedQuantity}`).join(", ")}</TableCell>
+                <TableCell>{formatDate(order.deliveryDate)}</TableCell>
+                <TableCell>{formatMoney(order.totalAmount)}</TableCell>
+                <TableCell>
+                  <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap">
+                    <Chip size="small" color={statusColor(order.status)} label={statusLabel(order.status)} />
+                    {order.status !== "draft" && <Chip size="small" variant="outlined" color={statusColor(order.deliveryStatus)} label={statusLabel(order.deliveryStatus)} />}
+                    {order.status === "open" && <Chip size="small" variant="outlined" color={statusColor(order.vendorStatus)} label={order.vendorStatus === "sent" ? "sent to vendor" : "not sent"} />}
+                  </Stack>
+                </TableCell>
+                <TableCell align="right">
+                  <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                    {order.status === "draft" && <Button size="small" onClick={() => { setActivePurchaseOrder(order); setIssueTermsAccepted(false); setDialog("issuePurchaseOrder"); }}>Create</Button>}
+                    {order.status === "draft" && <Button size="small" color="error" disabled={submitting} onClick={() => runMutation(() => api.deletePurchaseOrder(order._id), "Draft deleted")}>Delete</Button>}
+                    {order.status === "open" && <Button size="small" onClick={() => openGoodsReceipt(order)}>Receive</Button>}
+                    {order.status === "open" && order.vendorStatus !== "sent" && <Button size="small" disabled={submitting} onClick={() => runMutation(() => api.updatePurchaseOrderStatus(order._id, "sent"), "Marked as sent to vendor")}>Mark sent</Button>}
+                    {order.status === "open" && !anyReceived && <Button size="small" color="error" disabled={submitting} onClick={() => runMutation(() => api.updatePurchaseOrderStatus(order._id, "cancel"), "Purchase order cancelled")}>Cancel</Button>}
+                    {order.status === "open" && anyReceived && <Button size="small" disabled={submitting} onClick={() => runMutation(() => api.updatePurchaseOrderStatus(order._id, "close"), "Purchase order closed")}>Short close</Button>}
+                  </Stack>
+                </TableCell>
+              </TableRow>
+            );
+          })}
           {!purchaseOrders.length && renderEmptyRow("No purchase orders for this project yet.", 7)}
         </TableBody>
       </Table>
@@ -818,9 +913,9 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
         <TableBody>
           {goodsReceipts.map((receipt) => (
             <TableRow key={receipt._id}>
-              <TableCell>{String(receipt._id).slice(-7).toUpperCase()}</TableCell>
+              <TableCell>{receipt.grnNumber}</TableCell>
               <TableCell>{formatDate(receipt.receivedDate)}</TableCell>
-              <TableCell>{receipt.purchaseOrderId?._id ? String(receipt.purchaseOrderId._id).slice(-7).toUpperCase() : "—"}</TableCell>
+              <TableCell>{receipt.purchaseOrderId?.poNumber || "—"}</TableCell>
               <TableCell>{receipt.items.map((item) => `${item.materialName} · ${item.receivedQuantity} ${item.unit}`).join(", ")}</TableCell>
               <TableCell>{receipt.notes || "—"}</TableCell>
             </TableRow>
@@ -871,25 +966,40 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
           </TableBody>
         </Table></TableContainer>
       </Box>
-      {isFounder && (
-        <Box>
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1 }}>
-            <Typography variant="h6">Warehouses</Typography>
-            <Button size="small" variant="outlined" onClick={() => { setWarehouseForm({ name: "", code: "", address: "" }); setDialog("newWarehouse"); }}>Add warehouse</Button>
-          </Box>
-          <TableContainer><Table size="small">
-            <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Code</TableCell><TableCell>Address</TableCell><TableCell>Type</TableCell></TableRow></TableHead>
-            <TableBody>
-              {warehouses.map((location) => (
-                <TableRow key={location._id}>
-                  <TableCell>{location.name}</TableCell><TableCell>{location.code || "—"}</TableCell><TableCell>{location.address || "—"}</TableCell><TableCell>Warehouse</TableCell>
-                </TableRow>
-              ))}
-              {!warehouses.length && renderEmptyRow("No warehouses created.", 4)}
-            </TableBody>
-          </Table></TableContainer>
+      <Box>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1 }}>
+          <Typography variant="h6">Billing addresses</Typography>
+          <Button size="small" variant="outlined" onClick={() => { setBillingForm(emptyBillingForm()); setDialog("newBillingAddress"); }}>Add billing address</Button>
         </Box>
-      )}
+        <TableContainer><Table size="small">
+          <TableHead><TableRow><TableCell>Label</TableCell><TableCell>Address</TableCell><TableCell>GSTIN</TableCell></TableRow></TableHead>
+          <TableBody>
+            {billingAddresses.map((address) => (
+              <TableRow key={address._id}>
+                <TableCell>{address.label}</TableCell><TableCell>{address.address}</TableCell><TableCell>{address.gstin || "—"}</TableCell>
+              </TableRow>
+            ))}
+            {!billingAddresses.length && renderEmptyRow("No billing addresses yet. Purchase orders need one.", 3)}
+          </TableBody>
+        </Table></TableContainer>
+      </Box>
+      <Box>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 1 }}>
+          <Typography variant="h6">Warehouses</Typography>
+          <Button size="small" variant="outlined" onClick={() => { setWarehouseForm({ name: "", code: "", address: "" }); setDialog("newWarehouse"); }}>Add warehouse</Button>
+        </Box>
+        <TableContainer><Table size="small">
+          <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Code</TableCell><TableCell>Address</TableCell><TableCell>Type</TableCell></TableRow></TableHead>
+          <TableBody>
+            {warehouses.map((location) => (
+              <TableRow key={location._id}>
+                <TableCell>{location.name}</TableCell><TableCell>{location.code || "—"}</TableCell><TableCell>{location.address || "—"}</TableCell><TableCell>Warehouse</TableCell>
+              </TableRow>
+            ))}
+            {!warehouses.length && renderEmptyRow("No warehouses created.", 4)}
+          </TableBody>
+        </Table></TableContainer>
+      </Box>
     </Stack>
   );
 

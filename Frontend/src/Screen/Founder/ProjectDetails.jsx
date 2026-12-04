@@ -9,6 +9,7 @@ import Button from '../../Components/atoms/Button/Button';
 import { popupToast as toast } from "../../utils/popupToast.js";
 import ChatModal from '../../Components/ChatModal';
 import axiosInstance from '../../utils/axiosInstance';
+import { addProjectStockByName } from "../../utils/inventoryApi";
 import { useTranslation } from "react-i18next";
 import MiscExpenseModal from "../../Components/MiscExpenseModal";
 import AddMiscExpenseModal from "../../Components/AddMiscExpenseModal";
@@ -123,6 +124,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [taskMetaLoading, setTaskMetaLoading] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [openInventoryModal, setOpenInventoryModal] = useState(false);
+  const [inventorySaving, setInventorySaving] = useState(false);
   const [inventoryForm, setInventoryForm] = useState({
     name: "",
     unit: "",
@@ -841,8 +843,17 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   };
 
   const handleAddInventory = async () => {
+    if (inventorySaving) return;
+    const quantity = Number(inventoryForm.quantity);
+    const unitPrice = Number(inventoryForm.pricePerUnit);
+    if (!inventoryForm.name.trim() || !inventoryForm.unit.trim() || !(quantity > 0)
+      || inventoryForm.pricePerUnit === "" || !(unitPrice >= 0)) {
+      toast.error("Enter the material name, unit, a quantity above zero and a unit price.");
+      return;
+    }
+    setInventorySaving(true);
     try {
-      await axiosInstance.post(`/inventory/${id}`, inventoryForm);
+      await addProjectStockByName({ projectId: id, ...inventoryForm, quantity, unitPrice });
       toast.success("Inventory added");
       setOpenInventoryModal(false);
       setInventoryForm({
@@ -855,8 +866,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         purchaseDate: new Date().toISOString().split("T")[0],
       });
     } catch (error) {
-      console.error("Add inventory error:", error);
-      toast.error(error.response?.data?.message || "Failed to add inventory");
+      toast.error(error.response?.data?.message || error.message || "Failed to add inventory");
+    } finally {
+      setInventorySaving(false);
     }
   };
 
@@ -1572,7 +1584,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setOpenInventoryModal(false)}>Cancel</Button>
-            <Button variant="contained" onClick={handleAddInventory}>Add</Button>
+            <Button variant="contained" onClick={handleAddInventory} disabled={inventorySaving} state={inventorySaving ? "running" : undefined}>Add</Button>
           </DialogActions>
         </Dialog>
       )}
