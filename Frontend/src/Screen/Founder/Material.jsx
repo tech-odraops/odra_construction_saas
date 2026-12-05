@@ -20,6 +20,7 @@ import CreatePurchaseOrder from "./CreatePurchaseOrder";
 import IndentActionsModal from "./IndentActionsModal";
 import InventoryList from "./InventoryList";
 import SiteGrnPanel from "./SiteGrnPanel";
+import CreateIndentWorkflow from "./CreateIndentWorkflow";
 import axios from "../../utils/axiosInstance";
 import usePopup from "../../contexts/usePopup";
 
@@ -68,13 +69,8 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [indentsLoading, setIndentsLoading] = React.useState(true);
   const [locations, setLocations] = React.useState([]);
   const [selectedLocationId, setSelectedLocationId] = React.useState("");
-  const [materials, setMaterials] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
-  const [saving, setSaving] = React.useState(false);
-  const [dialogOpen, setDialogOpen] = React.useState(false);
-  const [addingMaterial, setAddingMaterial] = React.useState(false);
-  const [materialForm, setMaterialForm] = React.useState({ name: "", category: "", unit: "" });
-  const [form, setForm] = React.useState({ materialId: "", quantity: "", expected: "", notes: "" });
+  const [createIndentOpen, setCreateIndentOpen] = React.useState(false);
   const [actionsIndent, setActionsIndent] = React.useState(null);
   const [selectedIndent, setSelectedIndent] = React.useState(null);
   const [creatingPO, setCreatingPO] = React.useState(false);
@@ -86,10 +82,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
       const locationUrl = projectId
         ? `/inventory/locations?projectId=${encodeURIComponent(projectId)}`
         : "/inventory/locations";
-      const [locationResponse, materialResponse] = await Promise.all([
-        axios.get(locationUrl),
-        axios.get("/inventory/materials")
-      ]);
+      const locationResponse = await axios.get(locationUrl);
       const projectSites = (locationResponse.data.locations || [])
         .filter((location) => location.type === "project_site");
       const projectLocation = projectSites.find((location) =>
@@ -106,7 +99,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
           ? current
           : projectLocation._id
       );
-      setMaterials(materialResponse.data.materials || []);
     } catch (error) {
       showPopup({
         variant: "error",
@@ -178,79 +170,19 @@ export default function Material({ embedded = false, projectId, projectName, soc
     return () => socket.off("inventory:indent-updated", handleIndentUpdated);
   }, [currentUserId, loadIndents, selectedLocationId, showPopup, socket]);
 
-  const createIndent = async () => {
-    if (!selectedLocationId || !form.materialId || !Number.isFinite(Number(form.quantity)) || Number(form.quantity) <= 0) {
-      showPopup({
-        variant: "error",
-        title: "Indent details required",
-        message: "Choose a project, catalog material, and positive quantity."
-      });
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await axios.post("/inventory/indents", {
-        locationId: selectedLocationId,
-        requiredDate: form.expected || undefined,
-        notes: form.notes,
-        items: [{
-          materialId: form.materialId,
-          quantity: Number(form.quantity)
-        }]
-      });
-      showPopup({
-        variant: "success",
-        title: "Indent created",
-        message: "The material request was submitted."
-      });
-      setForm({ materialId: "", quantity: "", expected: "", notes: "" });
-      setAddingMaterial(false);
-      setDialogOpen(false);
-      await loadIndents(selectedLocationId);
-    } catch (error) {
-      showPopup({
-        variant: "error",
-        title: "Indent creation failed",
-        message: error.response?.data?.message || error.message || "Please try again."
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const createCatalogMaterial = async () => {
-    if (!materialForm.name.trim() || !materialForm.category.trim() || !materialForm.unit.trim()) {
-      showPopup({
-        variant: "error",
-        title: "Material details required",
-        message: "Enter a name, category, and unit."
-      });
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const response = await axios.post("/inventory/materials", materialForm);
-      const material = response.data.material;
-      setMaterials((current) => [...current, material]);
-      setForm((current) => ({ ...current, materialId: material._id }));
-      setAddingMaterial(false);
-      showPopup({
-        variant: "success",
-        title: "Material added",
-        message: "The catalog material is ready for this indent."
-      });
-    } catch (error) {
-      showPopup({
-        variant: "error",
-        title: "Material could not be added",
-        message: error.response?.data?.message || error.message || "Please try again."
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  if (createIndentOpen) {
+    return <CreateIndentWorkflow
+      locationId={selectedLocationId}
+      initialIndent={actionsIndent}
+      onBack={() => setCreateIndentOpen(false)}
+      onCreated={async () => {
+        setCreateIndentOpen(false);
+        setActionsIndent(null);
+        showPopup({ variant: "success", title: "Indent created", message: "The material request was submitted." });
+        await loadIndents(selectedLocationId);
+      }}
+    />;
+  }
 
   if (selectedIndent) {
     if (creatingPO) return <CreatePurchaseOrder item={selectedIndent} step={poStep} onStepChange={setPoStep} onBack={() => { if (poStep === 2) setPoStep(1); else { setCreatingPO(false); setPoStep(1); } }} />;
@@ -261,18 +193,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
       onCreatePO={() => setCreatingPO(true)}
       onMarkClosed={(id) => { setIndents((items) => items.map((entry) => entry.id === id ? { ...entry, status: "Closed" } : entry)); setSelectedIndent((item) => item ? { ...item, status: "Closed" } : item); }}
       onDelete={(id) => { setIndents((items) => items.filter((entry) => entry.id !== id)); setSelectedIndent(null); }}
-      onEdit={(item) => {
-        const firstItem = item.items?.[0];
-        setForm({
-          materialId: getId(firstItem?.materialId) || "",
-          quantity: firstItem ? String(firstItem.requestedQuantity) : "",
-          expected: item.requiredDate ? new Date(item.requiredDate).toISOString().slice(0, 10) : "",
-          notes: item.notes || ""
-        });
-        setAddingMaterial(false);
-        setSelectedIndent(null);
-        setDialogOpen(true);
-      }}
+      onEdit={(item) => { setActionsIndent(item); setSelectedIndent(null); setCreateIndentOpen(true); }}
     />;
   }
 
@@ -283,7 +204,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
           <ToggleButtonGroup exclusive value={area} onChange={(_e, value) => value && setArea(value)} aria-label="Material section" sx={{ p: 0.5, bgcolor: "var(--gray-100)", borderRadius: "var(--input-border-radius)", "& .MuiToggleButton-root": { border: 0, borderRadius: "var(--input-border-radius) !important", px: { xs: 2, sm: 5 }, py: 0.75, color: "var(--color-dashboard-muted-text)", fontWeight: "var(--font-weight-semibold)", textTransform: "none" }, "& .Mui-selected": { bgcolor: "var(--palette-background-paper) !important", color: "var(--color-organization-profile-text) !important", boxShadow: "var(--palette-base-shadow)" } }}>
             <ToggleButton value="Procurement">Procurement</ToggleButton><ToggleButton value="Inventory">Inventory</ToggleButton>
           </ToggleButtonGroup>
-          {area === "Procurement" && <Button variant="contained" startIcon={<AddIcon />} onClick={tab === 2 ? () => setGrnCreateTrigger((value) => value + 1) : () => setDialogOpen(true)} disabled={tab === 2 && (!selectedLocationId || loading)} style={{ backgroundColor: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)", borderRadius: "var(--dashboard-button-radius)", paddingInline: "var(--button-padding-inline)", height: "var(--button-height)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)", whiteSpace: "nowrap" }}>{tab === 2 ? "New GRN" : "Create Indent"}</Button>}
+          {area === "Procurement" && <Button variant="contained" startIcon={<AddIcon />} onClick={tab === 2 ? () => setGrnCreateTrigger((value) => value + 1) : () => setCreateIndentOpen(true)} disabled={tab === 2 ? (!selectedLocationId || loading) : (!selectedLocationId || loading || indentsLoading)} style={{ backgroundColor: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)", borderRadius: "var(--dashboard-button-radius)", paddingInline: "var(--button-padding-inline)", height: "var(--button-height)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)", whiteSpace: "nowrap" }}>{tab === 2 ? "New GRN" : "Create Indent"}</Button>}
         </Box>
 
         {!projectId && area === "Procurement" && (
@@ -332,55 +253,9 @@ export default function Material({ embedded = false, projectId, projectName, soc
         onClose={() => setActionsIndent(null)}
         onMarkClosed={() => { setIndents((items) => items.map((entry) => entry.id === actionsIndent?.id ? { ...entry, status: "Closed" } : entry)); setActionsIndent(null); }}
         onShare={() => setActionsIndent(null)}
-        onEdit={() => { if (!actionsIndent) return; setForm({ material: actionsIndent.material, expected: "" }); setActionsIndent(null); setDialogOpen(true); }}
+        onEdit={() => setCreateIndentOpen(true)}
         onDelete={() => { setIndents((items) => items.filter((entry) => entry.id !== actionsIndent?.id)); setActionsIndent(null); }}
       />
-      <Dialog open={dialogOpen} onClose={() => { setDialogOpen(false); setAddingMaterial(false); }} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: "var(--dashboard-container-radius)", p: "var(--dashboard-surface-margin)" } }}>
-        <DialogTitle sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", p: 0, mb: "var(--dashboard-gap)" }}>
-          <Box><Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>{addingMaterial ? "Add catalog material" : "Create Indent"}</Typography><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>Add material and delivery details</Typography></Box>
-          <IconButton aria-label="Close create indent dialog" size="small" onClick={() => { setDialogOpen(false); setAddingMaterial(false); }} sx={{ bgcolor: "var(--palette-grey-100)", borderRadius: "var(--input-border-radius)" }}><CloseIcon fontSize="small" /></IconButton>
-        </DialogTitle>
-        <DialogContent sx={{ display: "grid", gap: "var(--dashboard-gap)", p: 0, overflow: "visible" }}>
-          {addingMaterial ? (
-            <>
-              <TextField autoFocus required label="Material name" value={materialForm.name} onChange={(event) => setMaterialForm((current) => ({ ...current, name: event.target.value }))} />
-              <TextField required label="Category" value={materialForm.category} onChange={(event) => setMaterialForm((current) => ({ ...current, category: event.target.value }))} />
-              <TextField required label="Unit" value={materialForm.unit} onChange={(event) => setMaterialForm((current) => ({ ...current, unit: event.target.value }))} />
-            </>
-          ) : (
-            <>
-              {materials.filter((material) => material.isActive !== false).length === 0 ? (
-                <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => { setMaterialForm({ name: "", category: "", unit: "" }); setAddingMaterial(true); }}>Add material</Button>}>
-                  Create a catalog material before requesting it.
-                </Alert>
-              ) : (
-                <>
-                  <TextField
-                    select
-                    required
-                    label="Material"
-                    value={form.materialId}
-                    onChange={(event) => setForm((current) => ({ ...current, materialId: event.target.value }))}
-                  >
-                    {materials.filter((material) => material.isActive !== false).map((material) => (
-                      <MenuItem key={material._id} value={material._id}>{material.name} ({material.unit})</MenuItem>
-                    ))}
-                  </TextField>
-                  <Button variant="text" onClick={() => { setMaterialForm({ name: "", category: "", unit: "" }); setAddingMaterial(true); }}>Add another catalog material</Button>
-                </>
-              )}
-              <TextField label="Quantity" type="number" value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} inputProps={{ min: 0.01, step: "any" }} />
-              <TextField type="date" label="Expected Delivery" InputLabelProps={{ shrink: true }} value={form.expected} onChange={(event) => setForm((current) => ({ ...current, expected: event.target.value }))} />
-              <TextField label="Notes" value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} multiline minRows={2} />
-            </>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ p: 0, pt: "var(--dashboard-gap)", gap: "var(--dashboard-gap)" }}>
-          {addingMaterial && <Button variant="outlined" onClick={() => setAddingMaterial(false)}>Back to indent</Button>}
-          <Button variant="outlined" onClick={() => { setDialogOpen(false); setAddingMaterial(false); }}>Cancel</Button>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={addingMaterial ? createCatalogMaterial : createIndent} disabled={saving || loading || !selectedLocationId} style={{ backgroundColor: "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", whiteSpace: "nowrap" }}>{addingMaterial ? "Save material" : "Create Indent"}</Button>
-        </DialogActions>
-      </Dialog>
     </Box>
   );
 }

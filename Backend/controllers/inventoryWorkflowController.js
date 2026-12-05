@@ -642,7 +642,13 @@ exports.updateWarehouse = async (req, res) => {
 exports.createIndent = async (req, res) => {
   try {
     if (!isAllowedOperator(req.user)) return sendError(res, 403, "You are not authorized");
-    const { locationId, items, requiredDate, notes = "" } = req.body;
+    const { locationId, items, requiredDate, notes = "", indentId, assignedToName } = req.body;
+    const normalizedIndentId = typeof indentId === "string" ? indentId.trim() : "";
+    const normalizedAssignedToName = typeof assignedToName === "string" ? assignedToName.trim() : "";
+    if (indentId !== undefined && (typeof indentId !== "string" || !normalizedIndentId || normalizedIndentId.length > 50)) {
+      return sendError(res, 400, "Indent ID must be a non-empty string of 50 characters or fewer");
+    }
+    if (assignedToName !== undefined && (typeof assignedToName !== "string" || normalizedAssignedToName.length > 100)) return sendError(res, 400, "Assigned to name must be 100 characters or fewer");
     const locationAccess = await getAccessibleLocation(locationId, req.user);
     if (locationAccess.error) return sendError(res, locationAccess.error.status, locationAccess.error.message);
     const location = locationAccess.location;
@@ -661,6 +667,8 @@ exports.createIndent = async (req, res) => {
       organizationId: req.user.organizationId,
       locationId: location._id,
       requestedBy: req.user.User_id,
+      indentId: normalizedIndentId,
+      assignedToName: normalizedAssignedToName,
       items: parsed.items.map((item) => ({
         materialId: item.materialId,
         materialName: item.materialName,
