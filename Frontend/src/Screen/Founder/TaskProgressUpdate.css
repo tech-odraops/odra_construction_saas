@@ -113,7 +113,7 @@
   color: var(--palette-text-secondary, #344054);
 }
 
-.task-update-check .toggle-switch-atom__label {
+.task-update-check .MuiFormControlLabel-label {
   display: grid;
   gap: 0.125rem;
   font-size: 0.875rem;
@@ -124,6 +124,14 @@
   font-size: 0.6875rem;
 }
 
+.task-update-check .MuiCheckbox-root {
+  color: #ff572d;
+}
+
+.task-update-check .MuiCheckbox-root.Mui-checked {
+  color: #ff572d;
+}
+
 .task-update-photo.button-atom {
   display: grid;
   width: 3.75rem;
@@ -132,8 +140,14 @@
   padding: 0;
   border: 0;
   border-radius: 0.625rem;
-  background: var(--palette-primary-light, #fff0e9);
-  color: var(--palette-primary-main, #ff572d);
+  background: #fff0e9;
+  color: #ff572d;
+  transition: background-color var(--motion-fast-duration, 150ms) var(--motion-easing, ease), color var(--motion-fast-duration, 150ms) var(--motion-easing, ease);
+}
+
+.task-update-photo.button-atom:hover:not(:disabled) {
+  background: #ffdfd1;
+  color: #e64a19;
 }
 
 .task-update-photo svg {

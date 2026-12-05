@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Alert, Box, Slider, Typography } from "@mui/material";
+import { Alert, Box, Checkbox, FormControlLabel, Slider, Typography } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
@@ -9,7 +9,6 @@ import { popupToast as toast } from "../../utils/popupToast.js";
 import { recordTaskProgress, uploadProgressAttachments } from "../../services/taskService";
 import Button from "../../Components/atoms/Button/Button";
 import Input from "../../Components/atoms/Input/Input";
-import ToggleSwitch from "../../Components/atoms/ToggleSwitch/ToggleSwitch";
 import "./TaskProgressUpdate.css";
 
 const MAX_PHOTOS = 10;
@@ -162,15 +161,19 @@ export default function TaskProgressUpdate({ task, canEdit, onBack, onSaved }) {
           <Slider id="task-progress-slider" min={initial} max={100} step={0.1} value={complete ? 100 : percent} onChange={(_, value) => setPercent(value)} disabled={!canEdit || !hasValidTotal || complete || noProgress} aria-label={t("taskProgress.progressPercent")} />
           <strong>{complete ? 100 : Math.round(percent)}%</strong>
         </Box>
-        <ToggleSwitch
+        <FormControlLabel
           className="task-update-check"
+          control={<Checkbox
+            checked={complete}
+            onChange={(event) => {
+              setComplete(event.target.checked);
+              if (event.target.checked) setPercent(100);
+            }}
+            disabled={!canEdit || !hasValidTotal || noProgress}
+            size="small"
+            sx={{ color: "#ff572d", "&.Mui-checked": { color: "#ff572d" }, p: "2px 7px 2px 0" }}
+          />}
           label={<><b>{t("taskProgress.markComplete")}</b><small>{t("taskProgress.markCompleteHelp")}</small></>}
-          checked={complete}
-          onChange={(event) => {
-            setComplete(event.target.checked);
-            if (event.target.checked) setPercent(100);
-          }}
-          disabled={!canEdit || !hasValidTotal || noProgress}
         />
 
         <Typography className="task-update-label">{t("taskProgress.photos", { selected: photos.length, limit: MAX_PHOTOS })}</Typography>

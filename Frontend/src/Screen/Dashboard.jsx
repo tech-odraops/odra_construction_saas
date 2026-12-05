@@ -44,7 +44,15 @@ export default function Dashboard() {
     : { endpoint: "/projects/dashboard", projects: "/founder/project" };
 
   useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      setDebouncedSearch(projectSearch.trim());
+    }, 300);
+    return () => window.clearTimeout(timeoutId);
+  }, [projectSearch]);
+
+  useEffect(() => {
     if (!isLogin || !["Founder", "Site Engineer"].includes(role)) return undefined;
+    let active = true;
     axiosInstance.get(paths.endpoint)
       .then(({ data }) => { if (active) setDashboard(data); })
       .catch((error) => console.error("Unable to load dashboard:", error))
@@ -86,7 +94,7 @@ export default function Dashboard() {
   }, [isLogin, isSiteEngineer, navigate, paths.endpoint, role]);
 
   useEffect(() => {
-    if (!token || !["Founder", "Site Engineer"].includes(role)) return undefined;
+    if (!isLogin || !["Founder", "Site Engineer"].includes(role)) return undefined;
     let active = true;
     setProjectsLoading(true);
     const fetchProjects = async () => {
@@ -120,9 +128,9 @@ export default function Dashboard() {
     };
     fetchProjects();
     return () => { active = false; };
-  }, [debouncedSearch, isSiteEngineer, role, token]);
+  }, [debouncedSearch, isLogin, isSiteEngineer, role]);
 
-  if (!token || !["Founder", "Site Engineer"].includes(role)) return null;
+  if (!isLogin || !["Founder", "Site Engineer"].includes(role)) return null;
 
   const translate = (key) => t(`dashboard.${isSiteEngineer ? "engineer" : "contractor"}.${key}`);
   const stats = [
@@ -183,8 +191,7 @@ export default function Dashboard() {
           </>
         )}
 
-        {(loading || isSiteEngineer || hasProjects) && (
-          <>
+        <>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 2 }}>
               {!isSiteEngineer && <Button icon="plus-math" component={Link} to="/founder/add-project" size="compact">{translate("add_project")}</Button>}
               <Button component={Link} to={paths.projects} size="compact">{translate("view_projects")}</Button>
@@ -201,8 +208,7 @@ export default function Dashboard() {
             </Box>
             <Typography sx={{ fontWeight: 700, fontSize: 21, mb: 1.5 }}>{translate(isSiteEngineer ? "recent_projects" : "view_projects")}</Typography>
             {recentProjectsContent}
-          </>
-        )}
+        </>
       </Box>
     </Box>
   );
