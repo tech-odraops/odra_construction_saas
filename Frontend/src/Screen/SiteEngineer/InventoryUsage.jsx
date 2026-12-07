@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "../../utils/axiosInstance";
 import { useSelector } from "react-redux";
@@ -15,6 +15,7 @@ import Button from "../../Components/atoms/Button/Button";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import { useTranslation } from "react-i18next";
 import { createAuthenticatedSocket } from "../../utils/socket";
+import { getProjectSiteLocation, stockRowView } from "../../utils/inventoryApi";
 
 export default function InventoryUsage() {
   const { id: projectId } = useParams();
@@ -24,78 +25,46 @@ export default function InventoryUsage() {
   const currentUserId = useSelector(selectUserId);
 
   const [items, setItems] = useState([]);
-  const [inventoryItemId, setInventoryItemId] = useState("");
+  const [locationId, setLocationId] = useState("");
+  const [materialId, setMaterialId] = useState("");
   const [usedQty, setUsedQty] = useState("");
+  const [saving, setSaving] = useState(false);
   const today = new Date().toISOString().split("T")[0];
 
-  /* ---------------------------
-     Fetch inventory
-  --------------------------- */
-  useEffect(() => {
-    const fetchInventory = async () => {
-      try {
-        const res = await axios.get(`/inventory/${projectId}`);
-        setItems(res.data.items || []);
-      } catch (err) {
-        toast.error("Failed to load inventory");
-      }
-    };
-
-    fetchInventory();
+  const fetchInventory = useCallback(async () => {
+    try {
+      const location = await getProjectSiteLocation(projectId);
+      const res = await axios.get(`/inventory/locations/${location._id}/inventory?stockedOnly=true`);
+      setLocationId(location._id);
+      setItems((res.data.items || []).map(stockRowView));
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || "Failed to load inventory");
+    }
   }, [projectId]);
 
-  /* ---------------------------
-     Socket logic 
-  --------------------------- */
+  useEffect(() => {
+    fetchInventory();
+  }, [fetchInventory]);
+
   useEffect(() => {
     const socket = createAuthenticatedSocket();
     if (!socket) return undefined;
 
     socket.emit("join", { projectId });
 
-    // When stock is consumed
+    // Stock used or moved elsewhere
     const handleInventoryUpdated = (data) => {
-
-      // Prevent double update for sender
       if (data.updatedBy === currentUserId) return;
-
-      setItems(prev =>
-        prev.map(item =>
-          item._id === data.inventoryItemId
-            ? {
-                ...item,
-                availableQuantity: data.availableQuantity,
-                isLowStock: data.isLowStock
-              }
-            : item
-        )
-      );
+      setItems((prev) => prev.map((item) =>
+        String(item._id) === String(data.inventoryItemId)
+          ? { ...item, availableQuantity: data.availableQuantity, isLowStock: data.isLowStock }
+          : item
+      ));
     };
 
-    // 🔵 When material added or refilled
-    const handleInventoryItemAdded = (data) => {
-
-      setItems(prev => {
-        const exists = prev.find(i => i._id === data.item._id);
-
-        const lowStockThreshold =
-          data.item.totalQuantity * 0.2;
-
-        const updatedItem = {
-          ...data.item,
-          isLowStock:
-            data.item.availableQuantity <= lowStockThreshold
-        };
-
-        if (exists) {
-          return prev.map(i =>
-            i._id === data.item._id ? updatedItem : i
-          );
-        }
-
-        return [...prev, updatedItem];
-      });
-      
+    // Stock added or a new material received
+    const handleInventoryItemAdded = () => {
+      fetchInventory();
     };
 
     const handleProjectDeleted = () => {
@@ -112,58 +81,32 @@ export default function InventoryUsage() {
       socket.off("project:deleted", handleProjectDeleted);
       socket.disconnect();
     };
+  }, [projectId, currentUserId, navigate, fetchInventory]);
 
-  }, [projectId, currentUserId, navigate]);
-
-  /* ---------------------------
-     Submit usage (FIXED)
-  --------------------------- */
   const submitUsage = async () => {
-    if (!inventoryItemId || !usedQty) {
+    if (saving) return;
+    if (!materialId || !(Number(usedQty) > 0)) {
       toast.error("Please select material and quantity");
       return;
     }
 
+    setSaving(true);
     try {
-      await axios.post("/inventory/usage", {
-        projectId,
-        inventoryItemId,
-        usedQty: Number(usedQty),
-        date: today
+      const { data } = await axios.post(`/inventory/locations/${locationId}/stock/use`, {
+        materialId,
+        quantity: Number(usedQty)
       });
-
-      // 🔥 Optimistic update with LOW STOCK recalculation
-      setItems(prev =>
-        prev.map(item => {
-          if (item._id === inventoryItemId) {
-
-            const newAvailable =
-              item.availableQuantity - Number(usedQty);
-
-            const lowStockThreshold =
-              item.totalQuantity * 0.2;
-
-            const isLowStock =
-              newAvailable <= lowStockThreshold;
-
-            return {
-              ...item,
-              availableQuantity: newAvailable,
-              isLowStock
-            };
-          }
-
-          return item;
-        })
-      );
-
+      setItems((prev) => prev.map((item) =>
+        item.materialKey === materialId
+          ? { ...item, availableQuantity: data.stockItem.availableQuantity, isLowStock: data.stockItem.isLowStock }
+          : item
+      ));
       toast.success("Usage recorded");
       setUsedQty("");
-
     } catch (err) {
-      toast.error(
-        err.response?.data?.message || "Failed"
-      );
+      toast.error(err.response?.data?.message || "Failed");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -209,15 +152,15 @@ export default function InventoryUsage() {
               label={t("inventory.select_material")}
               fullWidth
               sx={{ mb: 3 }}
-              value={inventoryItemId}
-              onChange={(e) => setInventoryItemId(e.target.value)}
+              value={materialId}
+              onChange={(e) => setMaterialId(e.target.value)}
             >
               {items.length === 0 && (
                 <MenuItem disabled>{t("inventory.no_materials_available")}</MenuItem>
               )}
   
               {items.map((item) => (
-                <MenuItem key={item._id} value={item._id}>
+                <MenuItem key={item.key} value={item.materialKey}>
                   {item.name} — {item.availableQuantity} {item.unit}
                   {item.isLowStock && `⚠ ${t("inventory.low_stock")}`}
                 </MenuItem>
@@ -257,6 +200,8 @@ export default function InventoryUsage() {
                 },
               }}
               onClick={submitUsage}
+              disabled={saving}
+              state={saving ? "running" : undefined}
             >
               {t("inventory.submit_usage")}
             </Button>

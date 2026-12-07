@@ -6,6 +6,7 @@ import Button from "../../Components/atoms/Button/Button";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import { useTranslation } from "react-i18next";
 import Input from "../../Components/atoms/Input/Input";
+import { getProjectSiteLocation } from "../../utils/inventoryApi";
 
 function MaterialIcon({ name = "" }) {
   const material = name.toLowerCase();
@@ -27,101 +28,94 @@ const formatDate = (value) => {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-GB");
 };
 
+const USAGE_TYPES = ["used"];
+const PURCHASE_TYPES = ["opening", "manual_add", "grn_in"];
+const PAGE_SIZE = 100;
+const MAX_PAGES = 50;
+
+// Reads every ledger entry of the given types for a location, newest first.
+const loadMovements = async (locationId, types) => {
+  const movements = [];
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const { data } = await axios.get(
+      `/inventory/locations/${locationId}/movements?type=${types.join(",")}&page=${page}&limit=${PAGE_SIZE}`
+    );
+    movements.push(...(data.movements || []));
+    if (page >= (data.pagination?.pages || 1)) break;
+  }
+  return movements;
+};
+
 export default function InventoryHistory() {
   const { t } = useTranslation();
   const { id: projectId } = useParams();
   const [history, setHistory] = useState([]);
   const [tab, setTab] = useState(0);
   const [purchaseHistory, setPurchaseHistory] = useState([]);
-  const [inventoryItems, setInventoryItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [filterDate, setFilterDate] = useState("");
   const [filterItem, setFilterItem] = useState("");
 
   useEffect(() => {
     let active = true;
     const fetchHistory = async () => {
+      setLoading(true);
+      setLoadError("");
       try {
-        const [usageRes, purchaseRes, inventoryRes] = await Promise.all([
-          axios.get(`/inventory/history/${projectId}`),
-          axios.get(`/inventory/purchase-history/${projectId}`),
-          axios.get(`/inventory/${projectId}`),
+        const location = await getProjectSiteLocation(projectId);
+        const [usage, purchases] = await Promise.all([
+          loadMovements(location._id, USAGE_TYPES),
+          loadMovements(location._id, PURCHASE_TYPES)
         ]);
         if (!active) return;
-        setHistory(usageRes.data.history || []);
-        setPurchaseHistory(purchaseRes.data.history || []);
-        setInventoryItems(inventoryRes.data.items || []);
+        setHistory(usage);
+        setPurchaseHistory(purchases);
       } catch (err) {
-        console.error(err);
+        if (active) setLoadError(err.response?.data?.message || err.message || "History could not be loaded.");
+      } finally {
+        if (active) setLoading(false);
       }
     };
     fetchHistory();
     return () => { active = false; };
   }, [projectId]);
 
-  const inventoryById = useMemo(() => new Map(inventoryItems.map((item) => [String(item._id), item])), [inventoryItems]);
-  const purchaseByItem = useMemo(() => {
-    const map = new Map();
-    purchaseHistory.forEach((purchase) => {
-      const key = String(purchase.inventoryItemId?._id || purchase.inventoryItemId);
-      if (!map.has(key)) map.set(key, purchase);
-    });
-    return map;
-  }, [purchaseHistory]);
+  const materialOptions = useMemo(() => [...new Set(
+    [...history, ...purchaseHistory].map((entry) => entry.materialId?.name).filter(Boolean)
+  )], [history, purchaseHistory]);
 
-  const materialOptions = [...new Set([
-    ...history.map((entry) => entry.inventoryItemId?.name).filter(Boolean),
-    ...purchaseHistory.map((entry) => entry.inventoryItemId?.name).filter(Boolean),
-  ])];
-
-  const filteredHistory = history.filter((entry) => {
-    const item = entry.inventoryItemId;
-    const matchDate = !filterDate || new Date(entry.date).toISOString().slice(0, 10) === filterDate;
-    const matchItem = !filterItem || item?.name === filterItem;
-    return matchDate && matchItem;
-  });
-  const filteredPurchases = purchaseHistory.filter((entry) => {
-    const matchDate = !filterDate || new Date(entry.purchaseDate).toISOString().slice(0, 10) === filterDate;
-    const matchItem = !filterItem || entry.inventoryItemId?.name === filterItem;
-    return matchDate && matchItem;
-  });
+  const matches = (entry) =>
+    (!filterDate || new Date(entry.createdAt).toISOString().slice(0, 10) === filterDate)
+    && (!filterItem || entry.materialId?.name === filterItem);
+  const filteredHistory = history.filter(matches);
+  const filteredPurchases = purchaseHistory.filter(matches);
 
   const title = t("inventory.usage_history");
   const titleSplit = title.lastIndexOf(" ");
 
   const renderRecord = (entry, isPurchase = false) => {
-    const itemId = String(entry.inventoryItemId?._id || entry.inventoryItemId || "");
-    const inventoryItem = inventoryById.get(itemId) || {};
-    const latestPurchase = purchaseByItem.get(itemId) || {};
-    const item = entry.inventoryItemId && typeof entry.inventoryItemId === "object" ? entry.inventoryItemId : {};
-    const recordDate = isPurchase ? entry.purchaseDate : entry.date;
-    const quantity = isPurchase ? entry.quantity : entry.usedQty;
-    const price = isPurchase ? entry.pricePerUnit : inventoryItem.pricePerUnit;
-    const supplier = isPurchase ? entry.supplierName : inventoryItem.supplierName;
-    const company = isPurchase ? entry.companyName : inventoryItem.companyName;
-    const purchasedBy = isPurchase ? entry.createdBy?.name : latestPurchase.createdBy?.name;
-    const purchaseDate = isPurchase ? entry.purchaseDate : latestPurchase.purchaseDate;
-    const userName = isPurchase ? entry.createdBy?.name : entry.usedBy?.name;
+    const material = entry.materialId && typeof entry.materialId === "object" ? entry.materialId : {};
+    const source = { opening: "Opening stock", manual_add: "Added manually", grn_in: "Goods receipt" }[entry.type];
 
     return (
       <article className="inventory-history-row" key={entry._id}>
-        <div className="inventory-material-icon"><MaterialIcon name={item.name} /></div>
+        <div className="inventory-material-icon"><MaterialIcon name={material.name} /></div>
         <div className="inventory-material-main">
-          <Typography component="h2">{item.name || t("inventory.material_name")}</Typography>
-          <p>Quantity : <span>{quantity} {item.unit || inventoryItem.unit || ""}</span></p>
+          <Typography component="h2">{material.name || t("inventory.material_name")}</Typography>
+          <p>Quantity : <span>{entry.quantity} {material.unit || ""}</span></p>
           {entry.comment && <p>Comment : <span>{entry.comment}</span></p>}
-          {price != null && <p>Price Per Unit : ₹{price}</p>}
-          {supplier && <p>Supplier : {supplier}</p>}
+          <p>Price Per Unit : ₹{Number(entry.unitCost || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</p>
         </div>
         <div className="inventory-material-purchase">
-          {company && <p>Company : {company}</p>}
-          {purchasedBy && <p>Purchased By : <span>{purchasedBy}</span></p>}
-          {purchaseDate && <p>Purchase Date : {formatDate(purchaseDate)}</p>}
+          {isPurchase && source && <p>Source : {source}</p>}
+          <p>Stock after : {entry.balanceAfter} {material.unit || ""}</p>
         </div>
         <div className="inventory-material-used">
-          <p>{isPurchase ? "Purchased By" : "Used by"} : <span>{userName || "—"}</span></p>
-          <time>{formatDate(recordDate)}</time>
+          <p>{isPurchase ? "Added by" : "Used by"} : <span>{entry.createdBy?.name || "—"}</span></p>
+          <time>{formatDate(entry.createdAt)}</time>
         </div>
-        <Button iconOnly className="inventory-date-icon" aria-label={`Record date ${formatDate(recordDate)}`} title={formatDate(recordDate)}>
+        <Button iconOnly className="inventory-date-icon" aria-label={`Record date ${formatDate(entry.createdAt)}`} title={formatDate(entry.createdAt)}>
           <CalendarMonthOutlinedIcon />
         </Button>
       </article>
@@ -152,7 +146,8 @@ export default function InventoryHistory() {
         </Paper>
 
         <Paper className="inventory-history-list" elevation={0}>
-          {tab === 0 ? (
+          {loadError && <Typography className="inventory-history-empty" role="alert">{loadError}</Typography>}
+          {loading ? <Typography className="inventory-history-empty">Loading history...</Typography> : loadError ? null : tab === 0 ? (
             filteredHistory.length ? filteredHistory.map((entry) => renderRecord(entry)) : <Typography className="inventory-history-empty">{t("inventory.no_usage_records")}</Typography>
           ) : (
             filteredPurchases.length ? filteredPurchases.map((entry) => renderRecord(entry, true)) : <Typography className="inventory-history-empty">No purchase records found.</Typography>

@@ -157,70 +157,92 @@ components:
           type: array
           items: { type: string }
         createdAt: { type: string, format: date-time }
-    InventoryItem:
+    InventoryAttachment:
       type: object
-      additionalProperties: true
       properties:
         _id: { type: string }
-        projectId: { oneOf: [{ type: string }, { type: object }] }
-        locationId: { oneOf: [{ type: string }, { type: object }] }
-        materialId: { oneOf: [{ type: string }, { type: object }] }
+        key: { type: string }
         name: { type: string }
-        unit: { type: string }
-        supplierName: { type: string }
-        companyName: { type: string }
-        pricePerUnit: { type: number }
-        totalQuantity: { type: number }
+        mimeType: { type: string }
+        size: { type: number }
+        url: { type: string, nullable: true, description: Signed URL, only on detail responses. }
+    InventoryStockItem:
+      type: object
+      description: Live stock of one material at one location.
+      properties:
+        _id: { type: string, nullable: true, description: Null when the location never held the material. }
+        locationId: { type: string }
+        materialId: { oneOf: [{ type: string }, { $ref: '#/components/schemas/InventoryMaterial' }] }
         availableQuantity: { type: number }
+        pricePerUnit: { type: number, description: Running weighted-average unit price. }
+        minStockLevel: { type: number, nullable: true }
+        estimatedQuantity: { type: number, nullable: true }
+        alertState: { type: string, enum: [above, below, none] }
         isLowStock: { type: boolean }
-        totalPurchasedValue: { type: number }
-        transferredInValue: { type: number }
-        totalUsedCost: { type: number }
-        remainingStockValue: { type: number }
-    InventoryUsage:
+        stockWorth: { type: number }
+        summary:
+          type: object
+          description: Quantities from the stock ledger.
+          properties:
+            added: { type: number }
+            used: { type: number }
+            transferred: { type: number }
+            issued: { type: number }
+        summaryValue:
+          type: object
+          description: The same buckets as summary, as ledger values (quantity x unit cost).
+          properties:
+            added: { type: number }
+            used: { type: number }
+            transferred: { type: number }
+            issued: { type: number }
+    InventoryStockMovement:
       type: object
-      additionalProperties: true
       properties:
-        projectId: { type: string }
+        _id: { type: string }
         locationId: { type: string }
-        materialId: { type: string }
-        inventoryItemId: { oneOf: [{ type: string }, { type: object }] }
-        usedQty: { type: number }
-        costAtThatTime: { type: number }
-        date: { type: string }
-        comment: { type: string, maxLength: 1000 }
-    InventoryPurchase:
-      type: object
-      additionalProperties: true
-      properties:
-        projectId: { type: string }
-        locationId: { type: string }
-        materialId: { type: string }
-        purchaseOrderId: { type: string }
-        goodsReceiptId: { type: string }
-        inventoryItemId: { oneOf: [{ type: string }, { type: object }] }
-        purchaseDate: { type: string, format: date-time }
+        projectId: { type: string, nullable: true }
+        materialId: { oneOf: [{ type: string }, { type: object }] }
+        stockItemId: { type: string }
+        type:
+          type: string
+          enum: [opening, manual_add, grn_in, transfer_in, issue_in, issue_return, used, transfer_out, issued, return_to_project, return_to_vendor]
+        direction: { type: string, enum: [in, out] }
         quantity: { type: number }
-        pricePerUnit: { type: number }
-        supplierName: { type: string }
-        companyName: { type: string }
-        comment: { type: string, maxLength: 1000 }
+        unitCost: { type: number }
+        value: { type: number }
+        balanceAfter: { type: number }
+        sourceType: { type: string, enum: [manual, indent, purchase_order, goods_receipt, transfer, issue, migration] }
+        sourceId: { type: string, nullable: true }
+        counterpartyLocationId: { oneOf: [{ type: string }, { type: object }], nullable: true }
+        comment: { type: string }
+        createdBy: { oneOf: [{ type: string }, { type: object }] }
+        createdAt: { type: string, format: date-time }
     InventoryMaterial:
       type: object
       properties:
         _id: { type: string }
         name: { type: string }
+        unit: { type: string, default: nos }
         category: { type: string }
-        unit: { type: string }
-        specifications: { type: object, additionalProperties: true }
+        itemCode: { type: string }
+        brand: { type: string }
+        color: { type: string }
+        size: { type: string }
+        specNotes: { type: string }
+        defaultUnitPrice: { type: number, nullable: true }
+        defaultGstRate: { type: number, enum: [0, 5, 12, 18, 28], nullable: true }
+        hsnCode: { type: string }
+        specifications: { type: object, additionalProperties: true, description: Legacy free-form specifications. }
         isActive: { type: boolean }
     InventoryLocation:
       type: object
       properties:
         _id: { type: string }
         name: { type: string }
-        type: { type: string, enum: [project_site, warehouse] }
+        type: { type: string, enum: [project_site, warehouse, holder] }
         projectId: { type: string, nullable: true }
+        holderUserId: { oneOf: [{ type: string }, { type: object }], nullable: true }
         code: { type: string }
         address: { type: string }
         isActive: { type: boolean }
@@ -228,11 +250,23 @@ components:
       type: object
       properties:
         _id: { type: string }
-        locationId: { type: string }
-        status:
-          type: string
-          enum: [submitted, sourcing, partially_fulfilled, fulfilled, rejected, cancelled]
+        indentNumber: { type: string, example: AB012 }
+        locationId: { oneOf: [{ type: string }, { type: object }] }
+        requestedBy: { oneOf: [{ type: string }, { type: object }] }
+        assignedTo: { oneOf: [{ type: string }, { type: object }] }
+        status: { type: string, enum: [open, closed, deleted] }
+        closeReason: { type: string, enum: [auto, manual], nullable: true }
+        fulfilmentStatus: { type: string, enum: [not_fulfilled, partially_fulfilled, fulfilled] }
+        deliveryStatus: { type: string, enum: [not_delivered, partially_delivered, delivered] }
+        tags:
+          type: array
+          items: { type: string, enum: [ordered, transfer_requested] }
         requiredDate: { type: string, format: date }
+        notes: { type: string }
+        revision: { type: integer }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/InventoryAttachment' }
         items:
           type: array
           items:
@@ -242,14 +276,25 @@ components:
               materialName: { type: string }
               unit: { type: string }
               requestedQuantity: { type: number }
-              fulfilledQuantity: { type: number }
-              allocatedQuantity: { type: number }
+              allocatedQuantity: { type: number, description: Reserved by issued POs and open transfers, not yet delivered. }
+              approvedQuantity: { type: number, description: Covered by issued POs and approved transfers, not yet delivered. }
+              deliveredQuantity: { type: number }
+              remarks: { type: string }
+              fulfilmentStatus: { type: string }
+              deliveryStatus: { type: string }
     InventoryTransfer:
       type: object
       properties:
         _id: { type: string }
-        sourceLocationId: { type: string }
-        destinationLocationId: { type: string }
+        kind: { type: string, enum: [request, order] }
+        direction:
+          type: string
+          nullable: true
+          enum: [incoming, outgoing]
+          description: Only when listed for a locationId. Requests are incoming when asked of that location; orders are incoming when stock comes to it.
+        indentId: { oneOf: [{ type: string }, { type: object }], nullable: true }
+        sourceLocationId: { oneOf: [{ type: string }, { type: object }] }
+        destinationLocationId: { oneOf: [{ type: string }, { type: object }] }
         status:
           type: string
           enum: [requested, approved, in_transit, partially_received, received, rejected, cancelled]
@@ -274,34 +319,141 @@ components:
         taxId: { type: string }
         address: { type: string }
         isActive: { type: boolean }
+    BillingAddress:
+      type: object
+      properties:
+        _id: { type: string }
+        label: { type: string }
+        address: { type: string }
+        gstin: { type: string }
+    InventoryPurchaseOrderLineInput:
+      type: object
+      required: [materialId, orderedQuantity]
+      properties:
+        materialId: { type: string }
+        orderedQuantity: { type: number, minimum: 0, exclusiveMinimum: true }
+        unitPrice: { type: number, minimum: 0, description: Required to issue; may be empty on drafts. }
+        discountPercent: { type: number, minimum: 0, maximum: 100 }
+        gstRate: { type: number, enum: [0, 5, 12, 18, 28], description: Split equally into CGST and SGST. }
+    InventoryPurchaseOrderInput:
+      type: object
+      properties:
+        indentId: { type: string, description: Omit for a PO without an indent (then locationId is required). }
+        locationId: { type: string, description: Project site; only used when indentId is omitted. }
+        status: { type: string, enum: [draft, open], default: open }
+        poNumber: { type: string, description: Defaults to the next PO-<FY>-###### number. }
+        items:
+          type: array
+          description: Defaults to every unallocated indent quantity when created from an indent.
+          items: { $ref: '#/components/schemas/InventoryPurchaseOrderLineInput' }
+        vendorId: { type: string }
+        deliverTo: { type: string, enum: [site, vendor_address], default: site }
+        deliveryDate: { type: string, format: date }
+        deliveryAddress: { type: string, description: Defaults to the site or vendor address. }
+        billingAddressId: { type: string }
+        notes: { type: string }
+        termsAndConditions: { type: string }
+        paymentTerms: { type: string }
+        sitePOC: { type: string }
+        officePOC: { type: string }
+        shippingCost: { type: number, minimum: 0 }
+        additionalDiscount: { type: number, minimum: 0 }
+        roundOff: { type: boolean }
+        termsAccepted: { type: boolean, description: Required to create (issue); not needed for drafts. }
+        attachments:
+          type: array
+          items: { type: string, format: binary }
     InventoryPurchaseOrder:
       type: object
       properties:
         _id: { type: string }
-        indentId: { type: string }
-        locationId: { type: string }
-        vendorId: { type: string }
-        status: { type: string, enum: [issued, partially_received, received, cancelled] }
+        poNumber: { type: string, example: PO-2026-27-000007 }
+        financialYear: { type: string, example: 2026-27 }
+        indentId: { oneOf: [{ type: string }, { type: object }], nullable: true }
+        locationId: { oneOf: [{ type: string }, { type: object }] }
+        vendorId: { oneOf: [{ type: string }, { type: object }] }
+        vendorSnapshot: { type: object }
+        status: { type: string, enum: [draft, open, closed, cancelled] }
+        closeReason: { type: string, enum: [auto, short], nullable: true }
+        vendorStatus: { type: string, enum: [not_sent, sent] }
+        deliveryStatus: { type: string, enum: [not_delivered, partially_delivered, delivered] }
+        paymentStatus: { type: string, enum: [payable_pending] }
+        deliverTo: { type: string, enum: [site, vendor_address] }
         deliveryDate: { type: string, format: date }
-        subtotal: { type: number }
-        taxAmount: { type: number }
-        shippingCost: { type: number }
-        totalAmount: { type: number }
-    InventoryGoodsReceipt:
-      type: object
-      properties:
-        _id: { type: string }
-        purchaseOrderId: { type: string }
-        locationId: { type: string }
-        receivedDate: { type: string, format: date }
+        deliveryAddress: { type: string }
+        billingAddress: { $ref: '#/components/schemas/BillingAddress' }
         items:
           type: array
           items:
             type: object
             properties:
               materialId: { type: string }
+              materialName: { type: string }
+              unit: { type: string }
+              orderedQuantity: { type: number }
               receivedQuantity: { type: number }
-              unitPrice: { type: number }
+              returnedQuantity: { type: number }
+              unitPrice: { type: number, nullable: true }
+              discountPercent: { type: number }
+              discountAmount: { type: number }
+              taxableValue: { type: number }
+              gstRate: { type: number }
+              cgstAmount: { type: number }
+              sgstAmount: { type: number }
+              lineTotal: { type: number }
+        subtotal: { type: number }
+        totalDiscount: { type: number }
+        totalTaxableValue: { type: number }
+        totalCgst: { type: number }
+        totalSgst: { type: number }
+        taxAmount: { type: number }
+        additionalDiscount: { type: number }
+        shippingCost: { type: number }
+        roundOff: { type: boolean }
+        roundOffAmount: { type: number }
+        totalAmount: { type: number }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/InventoryAttachment' }
+    InventoryGoodsReceipt:
+      type: object
+      properties:
+        _id: { type: string }
+        grnNumber: { type: string, example: GRN000004 }
+        type: { type: string, enum: [purchase_order] }
+        purchaseOrderId: { oneOf: [{ type: string }, { type: object }] }
+        locationId: { oneOf: [{ type: string }, { type: object }] }
+        vendorSnapshot: { type: object }
+        receivedBy: { oneOf: [{ type: string }, { type: object }] }
+        receivedDate: { type: string, format: date }
+        invoiceNumber: { type: string }
+        invoiceDate: { type: string, format: date }
+        deliveryChallanNumber: { type: string }
+        totalInvoiceAmount: { type: number, nullable: true }
+        payableStatus: { type: string, enum: [not_recorded] }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/InventoryAttachment' }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              materialId: { type: string }
+              materialName: { type: string }
+              unit: { type: string }
+              receivedQuantity: { type: number }
+              returnedQuantity: { type: number }
+              unitCost: { type: number, description: PO taxable unit price after line discount, before GST. }
+        returns:
+          type: array
+          items:
+            type: object
+            properties:
+              items: { type: array, items: { type: object } }
+              reason: { type: string }
+              returnedBy: { oneOf: [{ type: string }, { type: object }] }
+              returnedAt: { type: string, format: date-time }
   responses:
     InternalServerError:
       description: An internal server error occurred.
@@ -352,3 +504,4 @@ x-socket-io:
     - misc:updated
     - inventory:item-added
     - inventory:updated
+    - inventory:indent-updated
