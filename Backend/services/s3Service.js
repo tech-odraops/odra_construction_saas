@@ -104,6 +104,29 @@ const uploadFile = async ({ file, folder, maxFileSize = 10 * 1024 * 1024 }) => {
     return { key };
 };
 
+// Uploads an already-validated file (type and size are checked by the caller).
+const uploadAttachment = async ({ file, folder }) => {
+    if (!file || !Buffer.isBuffer(file.buffer)) {
+        throw new Error("A valid file is required");
+    }
+    if (!folder) {
+        throw new Error("Upload folder is required");
+    }
+
+    const extension = path.extname(file.originalname || "").toLowerCase().replace(/[^a-z0-9.]/g, "");
+    const safeFolder = folder.replace(/^\/+|\/+$/g, "");
+    const key = `${safeFolder}/${crypto.randomUUID()}${extension}`;
+
+    await s3Client.send(new PutObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+        Body: file.buffer,
+        ContentType: file.mimetype
+    }));
+
+    return { key };
+};
+
 const createThumbnailBuffer = (
     buffer,
     { size = THUMBNAIL_SIZE, quality = THUMBNAIL_QUALITY } = {}
@@ -211,6 +234,7 @@ const getImageUrl = async (key, expiresIn = 900) => {
 module.exports = {
     uploadImage,
     uploadFile,
+    uploadAttachment,
     uploadImageWithThumbnail,
     ensureImageThumbnail,
     deleteImage,

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import axios from "../../utils/axiosInstance";
-import InventoryHistory from "./InventoryHistory";
 import Footer from "../../Components/Footer";
 import { useTranslation } from "react-i18next";
 import {
@@ -14,14 +13,27 @@ import InventoryWorkflowPanel from "./InventoryWorkflowPanel";
 import Button from "../../Components/atoms/Button/Button";
 import Input from "../../Components/atoms/Input/Input";
 import { createAuthenticatedSocket } from "../../utils/socket";
+import { addProjectStockByName, getProjectSiteLocation, stockRowView } from "../../utils/inventoryApi";
+
+// Flat row shape used by this page and the cost breakdown modal.
+const toInventoryRow = (row) => {
+  const view = stockRowView(row);
+  return {
+    ...view,
+    totalQuantity: row.summary?.added || 0,
+    totalPurchasedValue: row.summaryValue?.added || 0,
+    totalUsedCost: row.summaryValue?.used || 0,
+    remainingStockValue: row.stockWorth || 0
+  };
+};
 
 export default function ProjectInventory() {
   const { id: projectId } = useParams();
   const { t } = useTranslation();
   const inventoryWorkflowApi = useMemo(() => ({
     listLocations: () => axios.get("/inventory/locations"),
-    getLocationInventory: (locationId) =>
-      axios.get(`/inventory/locations/${locationId}/inventory`),
+    getLocationInventory: (locationId, stockedOnly = false) =>
+      axios.get(`/inventory/locations/${locationId}/inventory${stockedOnly ? "?stockedOnly=true" : ""}`),
     listMaterials: (includeInactive) =>
       axios.get(`/inventory/materials${includeInactive ? "?includeInactive=true" : ""}`),
     listVendors: (includeInactive) =>
@@ -44,15 +56,19 @@ export default function ProjectInventory() {
     createIndent: (payload) => axios.post("/inventory/indents", payload),
     fulfillIndent: (indentId, payload) =>
       axios.patch(`/inventory/indents/${indentId}/fulfillment`, payload),
-    cancelIndent: (indentId) => axios.patch(`/inventory/indents/${indentId}/cancel`),
+    closeIndent: (indentId) => axios.patch(`/inventory/indents/${indentId}/close`),
+    deleteIndent: (indentId) => axios.delete(`/inventory/indents/${indentId}`),
     updateTransfer: (transferId, action) =>
       axios.patch(`/inventory/transfers/${transferId}/${action}`),
     dispatchTransfer: (transferId) =>
       axios.post(`/inventory/transfers/${transferId}/dispatch`, {}),
     receiveTransfer: (transferId, payload) =>
       axios.post(`/inventory/transfers/${transferId}/receive`, payload),
-    cancelPurchaseOrder: (purchaseOrderId) =>
-      axios.patch(`/inventory/purchase-orders/${purchaseOrderId}/cancel`),
+    updatePurchaseOrderStatus: (purchaseOrderId, action, payload = {}) =>
+      axios.patch(`/inventory/purchase-orders/${purchaseOrderId}/${action}`, payload),
+    deletePurchaseOrder: (purchaseOrderId) => axios.delete(`/inventory/purchase-orders/${purchaseOrderId}`),
+    listBillingAddresses: () => axios.get("/inventory/billing-addresses"),
+    createBillingAddress: (payload) => axios.post("/inventory/billing-addresses", payload),
     createGoodsReceipt: (payload) => axios.post("/inventory/goods-receipts", payload)
   }), []);
   const [items, setItems] = useState([]);
@@ -64,28 +80,26 @@ export default function ProjectInventory() {
   const [quantity, setQuantity] = useState("");
   const [pricePerUnit, setPricePerUnit] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().split("T")[0]);
+  const [saving, setSaving] = useState(false);
   const [summary, setSummary] = useState({
     totalPurchasedValue: 0,
     totalUsedCost: 0,
     remainingStockValue: 0
   });
 
+  // One read returns the stock rows and the ledger value summary.
   const fetchInventory = useCallback(async () => {
-    const res = await axios.get(`/inventory/${projectId}`);
-    setItems(res.data.items);
-  }, [projectId]);
-
-  // Refresh summary after any inventory change
-  const refreshSummary = useCallback(async () => {
     try {
-      const res = await axios.get(`/inventory/summary/${projectId}`);
+      const location = await getProjectSiteLocation(projectId);
+      const res = await axios.get(`/inventory/locations/${location._id}/inventory?stockedOnly=true`);
+      setItems((res.data.items || []).map(toInventoryRow));
       setSummary({
-        totalPurchasedValue: res.data.totalPurchasedValue || 0,
-        totalUsedCost: res.data.totalUsedCost || 0,
-        remainingStockValue: res.data.remainingStockValue || 0
+        totalPurchasedValue: res.data.summary?.addedValue || 0,
+        totalUsedCost: res.data.summary?.usedValue || 0,
+        remainingStockValue: res.data.summary?.stockWorth || 0
       });
     } catch (err) {
-      console.error("Failed to refresh summary", err);
+      toast.error(err.response?.data?.message || err.message || "Inventory could not be loaded");
     }
   }, [projectId]);
 
@@ -105,13 +119,11 @@ export default function ProjectInventory() {
         )
       );
 
-      refreshSummary();
-
+      fetchInventory();
     };
 
     const handleInventoryItemAdded = () => {
       fetchInventory();
-      refreshSummary();
     };
     socket.on("inventory:updated", handleInventoryUpdated);
     socket.on("inventory:item-added", handleInventoryItemAdded);
@@ -121,43 +133,44 @@ export default function ProjectInventory() {
       socket.off("inventory:item-added", handleInventoryItemAdded);
       socket.disconnect();
     };
-  }, [projectId, fetchInventory, refreshSummary]);
+  }, [projectId, fetchInventory]);
 
 
   useEffect(() => {
     fetchInventory();
   }, [fetchInventory]);
 
-  useEffect(() => {
-    refreshSummary();
-  }, [refreshSummary]);
   const addItem = async () => {
+    if (saving) return;
+    if (!name.trim() || !unit.trim() || !(Number(quantity) > 0) || pricePerUnit === "" || !(Number(pricePerUnit) >= 0)) {
+      toast.error("Enter the material name, unit, a quantity above zero and a unit price.");
+      return;
+    }
+    setSaving(true);
     try {
-      await axios.post(`/inventory/${projectId}`, {
+      await addProjectStockByName({
+        projectId,
         name,
         unit,
+        quantity: Number(quantity),
+        unitPrice: Number(pricePerUnit),
         supplierName,
         companyName,
-        quantity: Number(quantity),
-        pricePerUnit: Number(pricePerUnit),
         purchaseDate
       });
-
       toast.success("Material added");
-      await Promise.all([fetchInventory(), refreshSummary()]);
+      await fetchInventory();
       setName("");
       setUnit("");
       setQuantity("");
       setPricePerUnit("");
-      // fetchInventory();
-      // refreshSummary();
       setSupplierName("");
       setCompanyName("");
       setPurchaseDate(new Date().toISOString().split("T")[0]);
-
     } catch (err) {
-      console.log(err);
-      toast.error(err.response?.data?.message || "Failed");
+      toast.error(err.response?.data?.message || err.message || "Failed");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -197,13 +210,13 @@ export default function ProjectInventory() {
                 ].map(({ label, value, change, icon, type }) => (
                   <div className="inventory-input-row" key={label}><span className="inventory-input-icon">{icon}</span><Input label={label} type={type || "text"} value={value} onChange={(e) => change(e.target.value)} min={type === "number" ? 0 : undefined} /></div>
                 ))}
-                <Button className="inventory-submit-button" fullWidth variant="contained" onClick={addItem}>{t("inventory.add_material")}</Button>
+                <Button className="inventory-submit-button" fullWidth variant="contained" onClick={addItem} disabled={saving} state={saving ? "running" : undefined}>{t("inventory.add_material")}</Button>
               </div>
             </Paper>
             <Paper className="inventory-list-card" elevation={0}>
               <div className="inventory-list-heading"><Typography component="h2" className="inventory-section-title">{t("inventory.current_inventory")}</Typography><Button className="inventory-history-button" component={Link} to={`/founder/projects/${projectId}/inventory-history`}>{t("inventory.view_history")}</Button></div>
               {!items.length && <Typography color="text.secondary">{t("inventory.no_materials")}</Typography>}
-              <div className="inventory-items">{items.map((item) => <div className="inventory-item-row" key={item._id}><span className="inventory-item-icon">⬡</span><div className="inventory-item-name"><Typography>{item.name}</Typography><Typography>{item.unit}</Typography></div><div className="inventory-item-quantity"><Typography>{item.availableQuantity} / {item.totalQuantity}</Typography>{item.isLowStock && <Typography className="inventory-low-stock">⚠ {t("inventory.low_stock")}</Typography>}</div></div>)}</div>
+              <div className="inventory-items">{items.map((item) => <div className="inventory-item-row" key={item.key}><span className="inventory-item-icon">⬡</span><div className="inventory-item-name"><Typography>{item.name}</Typography><Typography>{item.unit}</Typography></div><div className="inventory-item-quantity"><Typography>{item.availableQuantity} / {item.totalQuantity}</Typography>{item.isLowStock && <Typography className="inventory-low-stock">⚠ {t("inventory.low_stock")}</Typography>}</div></div>)}</div>
             </Paper>
           </section>
         </div>
