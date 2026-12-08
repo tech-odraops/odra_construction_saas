@@ -2,6 +2,9 @@ import './StatusChips.css';
 import { componentStyles } from '../../../shared-theme/themePrimitives';
 
 const STATUS_TONES = {
+  all: 'gray',
+  open: 'orange',
+  closed: 'green',
   ongoing: 'orange',
   completed: 'green',
   draft: 'gray',

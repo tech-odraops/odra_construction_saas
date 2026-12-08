@@ -1,4 +1,4 @@
- import StatusChips from './StatusChips';
+import StatusChips from './StatusChips';
 
 export default {
   title: 'Atoms/StatusChips',
@@ -7,13 +7,25 @@ export default {
   argTypes: {
     status: {
       control: 'select',
-      options: ['ongoing', 'upcoming', 'cancelled', 'completed', 'draft', 'approved', 'rejected'],
+      options: ['all', 'open', 'closed', 'ongoing', 'upcoming', 'cancelled', 'completed', 'draft', 'approved', 'rejected'],
     },
     tone: {
       control: 'select',
       options: ['orange', 'blue', 'red', 'gray', 'green'],
     },
   },
+};
+
+export const All = {
+  args: { label: 'All', status: 'all' },
+};
+
+export const Open = {
+  args: { label: 'Open', status: 'open' },
+};
+
+export const Closed = {
+  args: { label: 'Closed', status: 'closed' },
 };
 
 export const Ongoing = {};
@@ -37,6 +49,9 @@ export const Draft = {
 export const Gallery = {
   render: () => (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', padding: '1rem' }}>
+      <StatusChips label="All" status="all" />
+      <StatusChips label="Open" status="open" />
+      <StatusChips label="Closed" status="closed" />
       <StatusChips label="Ongoing" status="ongoing" />
       <StatusChips label="Upcoming" status="upcoming" />
       <StatusChips label="Cancelled" status="cancelled" />
