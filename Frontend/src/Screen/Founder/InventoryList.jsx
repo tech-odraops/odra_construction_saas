@@ -27,6 +27,7 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import axios from "../../utils/axiosInstance";
 import { getId, stockRowView } from "../../utils/inventoryApi";
 import InventoryStockUpdate from "./InventoryStockUpdate";
+import MaterialDetail from "./MaterialDetail";
 import InventorySelectorModal from "./InventorySelectorModal";
 
 const surfaceSx = {
@@ -45,7 +46,9 @@ export default function InventoryList({
   locations,
   selectedLocationId,
   onLocationChange,
-  locationsLoading
+  locationsLoading,
+  onDetailOpenChange,
+  onCreateIndent
 }) {
   const [tab, setTab] = useState(0);
   const [inventory, setInventory] = useState([]);
@@ -61,6 +64,11 @@ export default function InventoryList({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogError, setDialogError] = useState("");
   const [updatingItem, setUpdatingItem] = useState(null);
+  const [detailKey, setDetailKey] = useState("");
+  const [detailReloadKey, setDetailReloadKey] = useState(0);
+
+  useEffect(() => { onDetailOpenChange?.(Boolean(detailKey || updatingItem)); }, [onDetailOpenChange, detailKey, updatingItem]);
+  useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyMaterialForm);
 
@@ -194,7 +202,22 @@ export default function InventoryList({
         onSaved={async () => {
           await loadInventory(selectedLocation._id);
           setUpdatingItem(null);
+          setDetailReloadKey((key) => key + 1);
         }}
+      />
+    );
+  }
+
+  const detailItem = detailKey ? inventory.find((item) => item.key === detailKey) : null;
+  if (detailItem && selectedLocation) {
+    return (
+      <MaterialDetail
+        item={detailItem}
+        location={selectedLocation}
+        reloadKey={detailReloadKey}
+        onBack={() => setDetailKey("")}
+        onUpdateStock={() => setUpdatingItem(detailItem)}
+        onCreateIndent={(materialId) => onCreateIndent?.(selectedLocation, materialId)}
       />
     );
   }
@@ -312,8 +335,19 @@ export default function InventoryList({
           {!loading && visibleInventory.map((item) => (
             <Paper
               key={item.key}
+              role="button"
+              tabIndex={0}
+              aria-label={`Open ${item.name} details`}
+              onClick={() => setDetailKey(item.key)}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+                event.preventDefault();
+                setDetailKey(item.key);
+              }}
               sx={{
                 ...surfaceSx,
+                cursor: "pointer",
+                "&:hover, &:focus-visible": { borderColor: "var(--color-dashboard-nav-active-border)", outline: "none" },
                 display: "grid",
                 gridTemplateColumns: { xs: "1fr auto", sm: "minmax(190px, 1fr) minmax(140px, 1fr) minmax(170px, 1fr) auto" },
                 alignItems: "center",
@@ -361,7 +395,8 @@ export default function InventoryList({
               <Button
                 variant="outlined"
                 startIcon={<AddIcon />}
-                onClick={() => setUpdatingItem(item)}
+                onClick={(event) => { event.stopPropagation(); setUpdatingItem(item); }}
+                onKeyDown={(event) => event.stopPropagation()}
                 sx={{
                   justifySelf: "end",
                   borderColor: "var(--color-dashboard-border)",

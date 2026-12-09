@@ -1,22 +1,29 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
-  Paper, Skeleton, Tooltip, Typography
+  Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle,
+  Paper, Skeleton, Typography
 } from "@mui/material";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import Input from "../../Components/atoms/Input/Input";
 import axios from "../../utils/axiosInstance";
 import usePopup from "../../contexts/usePopup";
 import { Icon } from "../../Components/atoms/Icon/Icon";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
+import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
+import MaterialReturn from "./MaterialReturn";
 import "./SiteGrnPanel.css";
 
 const idOf = (value) => value && typeof value === "object" ? value._id : value;
-const PO_DELIVERY_LABELS = { not_delivered: "Pending", partially_delivered: "Partially Delivered", delivered: "Delivered" };
+// Same tones as the deliveries chips.
+const PO_STATUS_CHIPS = { open: { label: "Open", tone: "green" }, closed: { label: "Closed", tone: "gray" }, cancelled: { label: "Cancelled", tone: "red" } };
+const PO_DELIVERY_CHIPS = {
+  not_delivered: { label: "Pending", tone: "blue" },
+  partially_delivered: { label: "Partially Delivered", tone: "orange" },
+  delivered: { label: "Delivered", tone: "green" }
+};
 const emptyInvoice = () => ({ invoiceNumber: "", invoiceDate: "", deliveryChallanNumber: "", totalInvoiceAmount: "" });
 const formatDate = (value, withTime = false) => {
   if (!value) return "—";
@@ -27,7 +34,7 @@ const formatDate = (value, withTime = false) => {
     : { day: "2-digit", month: "short", year: "numeric" }).format(date);
 };
 
-export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
+export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOpenChange }) {
   const { showPopup } = usePopup();
   const [receipts, setReceipts] = useState([]);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
@@ -44,6 +51,8 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
   const [invoice, setInvoice] = useState(emptyInvoice);
   const [quantityErrors, setQuantityErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [returning, setReturning] = useState(false);
+  const [detailVersion, setDetailVersion] = useState(0);
 
   const loadData = useCallback(async () => {
     if (!locationId) {
@@ -83,12 +92,15 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { onDetailOpenChange?.(Boolean(selectedId)); }, [onDetailOpenChange, selectedId]);
+  useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
 
   useEffect(() => {
     if (createTrigger > 0) openCreate();
   }, [createTrigger, openCreate]);
 
   useEffect(() => {
+    setReturning(false);
     if (!selectedId) {
       setDetail(null);
       return undefined;
@@ -102,7 +114,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
       })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
-  }, [selectedId, showPopup]);
+  }, [selectedId, detailVersion, showPopup]);
 
   const materialById = useMemo(() => new Map(materials.map((item) => [String(item._id), item])), [materials]);
   const orderById = useMemo(() => new Map(purchaseOrders.map((item) => [String(item._id), item])), [purchaseOrders]);
@@ -161,11 +173,21 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
     const receiptItems = receipt?.items || [];
     const primaryMaterial = receiptItems[0] ? materialById.get(String(idOf(receiptItems[0].materialId))) : null;
     const orderLabel = order.poNumber || "Purchase order";
+    const canReturn = Boolean(detail?.items?.some((line) => Number(line.receivedQuantity || 0) > Number(line.returnedQuantity || 0)));
+    if (returning && detail) {
+      return <MaterialReturn
+        receipt={detail}
+        materialById={materialById}
+        locationId={idOf(detail.locationId) || locationId}
+        onClose={() => setReturning(false)}
+        onReturned={() => { setReturning(false); setDetailVersion((value) => value + 1); loadData(); }}
+      />;
+    }
     return <Box className="site-grn-detail">
       <Box className="site-grn-detail-heading">
-        <IconButton aria-label="Back to site GRNs" onClick={() => setSelectedId("")} size="small"><ArrowBackIcon /></IconButton>
+        <RoundIconButton icon="arrow-back" aria-label="Back to site GRNs" onClick={() => setSelectedId("")} />
         <Typography component="h1">{receipt?.grnNumber || "GRN"}</Typography>
-        <span className="site-grn-status">On Purchase Order - Approved</span>
+        <StatusChips variant="compact" tone="green" label="On Purchase Order - Approved" />
       </Box>
       {detailLoading && <Box className="site-grn-detail-loading" aria-label="Loading GRN details">
         {Array.from({ length: 6 }, (_, index) => <Box className="site-grn-detail-loading-field" key={index}><Skeleton animation="wave" width="62%" height={14} /><Skeleton animation="wave" width="82%" height={20} /></Box>)}
@@ -192,10 +214,10 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
           </div>;
         })}
         {!receiptItems.length && <Typography className="site-grn-muted">No received items were returned.</Typography>}
-        <Tooltip title="Under development" arrow><button type="button" className="site-grn-return" aria-disabled="true"><span aria-hidden="true">&#x21B6;</span> Return Material</button></Tooltip>
+        <button type="button" className="site-grn-return" disabled={detailLoading || !canReturn} onClick={() => setReturning(true)}><span aria-hidden="true">&#x21B6;</span> Return Material</button>
       </DetailSection>
       <DetailSection collapsible flush title="Linked Purchase Orders">
-        <div className="site-grn-linked-row"><CheckCircleOutlineIcon /><div><strong>{orderLabel}</strong><small>Expected delivery : {formatDate(order.deliveryDate || order.expectedDeliveryDate)}</small></div><span className="site-grn-order-badge">{order.status === "closed" ? "Closed" : order.status === "cancelled" ? "Cancelled" : "Open"}</span><span className="site-grn-order-badge">{PO_DELIVERY_LABELS[order.deliveryStatus] || "Pending"}</span><Icon variant="collapse" gradient={null} className="site-grn-order-expand" /></div>
+        <div className="site-grn-linked-row"><CheckCircleOutlineIcon /><div><strong>{orderLabel}</strong><small>Expected delivery : {formatDate(order.deliveryDate || order.expectedDeliveryDate)}</small></div><StatusChips variant="compact" {...(PO_STATUS_CHIPS[order.status] || PO_STATUS_CHIPS.open)} /><StatusChips variant="compact" {...(PO_DELIVERY_CHIPS[order.deliveryStatus] || PO_DELIVERY_CHIPS.not_delivered)} /><Icon variant="collapse" gradient={null} className="site-grn-order-expand" /></div>
       </DetailSection>
     </Box>;
   }
@@ -211,11 +233,11 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
           return material?.name || line.materialName;
         }).filter(Boolean).join(", ") || "—";
         return <Paper className="site-grn-card" key={receipt._id} component="button" type="button" onClick={() => setSelectedId(receipt._id)}>
-          <div className="site-grn-card-main"><span className="site-grn-file-icon"><DescriptionOutlinedIcon /></span><div className="site-grn-card-title"><strong>{receipt.grnNumber}</strong><div className="site-grn-card-badges"><span className="site-grn-status">Approved</span>{receipt.payableStatus === "not_recorded" && <span className="site-grn-payment">Payable not recorded</span>}</div><span className="site-grn-subline">Created by<br />{receipt.createdBy?.name || receipt.receivedBy?.name || "—"} | {formatDate(receipt.createdAt, true)}</span></div></div>
+          <div className="site-grn-card-main"><span className="site-grn-file-icon"><DescriptionOutlinedIcon /></span><div className="site-grn-card-title"><strong>{receipt.grnNumber}</strong><div className="site-grn-card-badges"><StatusChips variant="compact" tone="green" label="Approved" />{receipt.payableStatus === "not_recorded" && <StatusChips variant="compact" tone="gray" label="Payable not recorded" />}</div><span className="site-grn-subline">Created by<br />{receipt.createdBy?.name || receipt.receivedBy?.name || "—"} | {formatDate(receipt.createdAt, true)}</span></div></div>
           <div className="site-grn-card-info"><span>Vendor name</span><strong>{receipt.vendorSnapshot?.name || order.vendorSnapshot?.name || "—"}</strong></div>
           <div className="site-grn-card-info"><span>Items</span><strong>{materialsText}</strong></div>
           <div className="site-grn-card-info"><span>Expected delivery</span><strong>{formatDate(order.deliveryDate)}</strong></div>
-          <span className="site-grn-more" aria-hidden="true"><MoreHorizIcon /></span>
+          <span className="site-grn-more" aria-hidden="true"><Icon variant="more-horiz" size="lg" gradient={null} /></span>
         </Paper>;
       })}
     </Box>}
@@ -253,6 +275,6 @@ function SiteGrnRowSkeleton() {
   return <Paper className="site-grn-card site-grn-card-skeleton" elevation={0} aria-hidden="true">
     <div className="site-grn-card-main"><span className="site-grn-file-icon"><DescriptionOutlinedIcon /></span><div className="site-grn-card-title"><Skeleton animation="wave" width="6rem" height={20} /><Skeleton animation="wave" width="8rem" height={18} /><Skeleton animation="wave" width="9rem" height={28} /></div></div>
     {["Vendor", "Items", "Expected delivery"].map((label) => <div className="site-grn-card-info" key={label}><span>{label}</span><Skeleton animation="wave" width="75%" height={20} /></div>)}
-    <span className="site-grn-more"><MoreHorizIcon /></span>
+    <span className="site-grn-more" aria-hidden="true"><Icon variant="more-horiz" size="lg" gradient={null} /></span>
   </Paper>;
 }

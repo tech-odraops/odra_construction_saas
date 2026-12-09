@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, IconButton, Tooltip } from "@mui/material";
+import { Alert, Tooltip } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import ArticleOutlinedIcon from "@mui/icons-material/ArticleOutlined";
 import AttachFileOutlinedIcon from "@mui/icons-material/AttachFileOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
+import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
@@ -230,6 +228,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
         message: action === "close" ? "Undelivered quantity has gone back to the indent." : `${purchaseOrder.poNumber} has been deleted.`
       });
       setActionsOrder(null);
+      if (String(purchaseOrder._id) === String(selectedId)) {
+        if (action === "delete") setSelectedId("");
+        else setDetailReloadKey((key) => key + 1);
+      }
       await loadPurchaseOrders();
     } catch (requestError) {
       showPopup({
@@ -241,6 +243,23 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       setActionBusy(false);
     }
   };
+
+  const actionsModal = (
+    <IndentActionsModal
+      open={Boolean(actionsOrder)}
+      indent={actionsOrder ? { id: actionsOrder.poNumber, status: actionsOrder.status } : null}
+      title="Purchase Order Actions"
+      busy={actionBusy}
+      canMarkClosed={actionsOrder?.status === "open"}
+      canEdit={["draft", "open"].includes(actionsOrder?.status)}
+      editDisabledReason="Under development"
+      canDelete={actionsOrder?.status === "draft"}
+      onClose={() => !actionBusy && setActionsOrder(null)}
+      onMarkClosed={() => runOrderAction(actionsOrder, "close")}
+      onShare={() => setActionsOrder(null)}
+      onDelete={() => runOrderAction(actionsOrder, "delete")}
+    />
+  );
 
   if (!locationId && !locationsLoading) {
     return <Alert severity="info">Select a project site to view its deliveries.</Alert>;
@@ -258,12 +277,12 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
     return (
       <div className="deliveries-detail">
         <div className="deliveries-detail-heading">
-          <IconButton aria-label="Back to deliveries" onClick={() => setSelectedId("")}><ArrowBackIcon /></IconButton>
+          <RoundIconButton icon="arrow-back" aria-label="Back to deliveries" onClick={() => setSelectedId("")} />
           <h2>{order?.poNumber || "Purchase order"}</h2>
           {order && <Chip entry={poStatusChip(order)} />}
           <span className="deliveries-heading-actions">
-            <Tooltip title="Under development" arrow><IconButton aria-label="Purchase order document" aria-disabled="true"><ArticleOutlinedIcon /></IconButton></Tooltip>
-            <Tooltip title="Under development" arrow><IconButton aria-label="More purchase order actions" aria-disabled="true"><MoreVertIcon /></IconButton></Tooltip>
+            <Tooltip title="Under development" arrow><RoundIconButton icon="document" aria-label="Purchase order document" aria-disabled="true" /></Tooltip>
+            <RoundIconButton icon="more-vert" aria-label={`More actions for ${order?.poNumber || "purchase order"}`} aria-haspopup="dialog" disabled={!order} onClick={() => setActionsOrder(order)} />
           </span>
         </div>
         {detailError && <Alert severity="error" action={<Button variant="outlined" size="compact" onClick={() => setDetailReloadKey((key) => key + 1)}>Retry</Button>}>{detailError}</Alert>}
@@ -358,6 +377,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
           onChange={(updater) => { setGrnForm(updater); setGrnErrors({}); }}
           onSubmit={submitGrn}
         />
+        {actionsModal}
       </div>
     );
   }
@@ -389,20 +409,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
                 onClick: () => openOrder(purchaseOrder._id)
               }))
             }]} />}
-      <IndentActionsModal
-        open={Boolean(actionsOrder)}
-        indent={actionsOrder ? { id: actionsOrder.poNumber, status: actionsOrder.status } : null}
-        title="Purchase Order Actions"
-        busy={actionBusy}
-        canMarkClosed={actionsOrder?.status === "open"}
-        canEdit={["draft", "open"].includes(actionsOrder?.status)}
-        editDisabledReason="Under development"
-        canDelete={actionsOrder?.status === "draft"}
-        onClose={() => !actionBusy && setActionsOrder(null)}
-        onMarkClosed={() => runOrderAction(actionsOrder, "close")}
-        onShare={() => setActionsOrder(null)}
-        onDelete={() => runOrderAction(actionsOrder, "delete")}
-      />
+      {actionsModal}
     </div>
   );
 }

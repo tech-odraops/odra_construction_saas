@@ -312,8 +312,10 @@ export const sizing = {
   listItemCardDetailPadding: "1rem",
   listItemCardDetailHeight: "3.25rem",
   listItemCardDividerWidth: "0.0625rem",
-  listItemCardMoreSize: "2.25rem",
-  listItemCardMoreRadius: "0.375rem",
+  listItemCardMoreSize: "3rem",
+  listItemCardMoreRadius: "0.75rem",
+  materialDetailQtyColumnMinWidth: "4rem",
+  materialDetailQtyColumnMaxWidth: "8rem",
   listItemCardListGap: "2rem",
   listItemCardListItemsGap: "1rem",
   listItemCardListHeadingGap: "0.75rem",
@@ -345,6 +347,8 @@ export const sizing = {
   purchaseOrderSummaryMinWidth: "18.75rem",
   purchaseOrderGap: "0.75rem",
   purchaseOrderMaterialAvatarSize: "3.75rem",
+  roundIconButtonPadding: "0.3125rem",
+  roundIconButtonRadius: "50%",
 };
 
 export const colors = {
@@ -356,6 +360,7 @@ export const colors = {
   dashboardMutedText: "#64748b",
   dashboardNavActive: "#fff3eb",
   dashboardNavActiveBorder: "#f97316",
+  detailHeaderSurface: "#f2f5fa",
   organizationProfileText: "#17213f",
   organizationProfileMutedText: "#75819f",
   organizationProfileHintText: "#7c88a4",

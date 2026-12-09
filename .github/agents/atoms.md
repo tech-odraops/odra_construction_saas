@@ -38,6 +38,25 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   </Button>
   ```
 
+### RoundIconButton
+
+- Source: `Frontend/src/Components/atoms/RoundIconButton/RoundIconButton.jsx`
+- Styles: `Frontend/src/Components/atoms/RoundIconButton/RoundIconButton.css`
+- Import:
+
+  ```jsx
+  import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
+  ```
+
+- Use it for icon-only header actions such as the back arrow (`icon="arrow-back"`) and the more-actions button on GRN, indent and deliveries details, Return Material and the Create PO steps. Detail page headers always use the vertical `icon="more-vert"`; list rows always use the horizontal `more-horiz`, instead of an MUI `IconButton`.
+- Renders a round, borderless button with the given Icon atom name. Always pass `aria-label`; native button props such as `onClick`, `disabled` and `aria-haspopup` are forwarded. For an "Under development" placeholder, wrap it in a Tooltip and pass `aria-disabled="true"` (shows a not-allowed cursor).
+- Sizing comes from `--round-icon-button-padding` and `--round-icon-button-radius` (`sizing` in `themePrimitives.js`).
+
+  ```jsx
+  <RoundIconButton icon="arrow-back" aria-label="Back to indents" onClick={onBack} />
+  <RoundIconButton icon="more-vert" aria-label="More actions for MT005" aria-haspopup="dialog" onClick={openActions} />
+  ```
+
 ### Input
 
 - Source: `Frontend/src/Components/atoms/Input/Input.jsx`
@@ -267,7 +286,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 
 - Source: `Frontend/src/Components/atoms/ListItemCard/ListItemCard.jsx` (`ListItemCard` and `ListItemCardList`)
 - Use it for clickable list rows such as the indent and deliveries lists.
-- The More button renders only when `onMore` is given; otherwise an empty spacer keeps the columns aligned.
+- The More button renders only when `onMore` is given (horizontal `more-horiz` Icon); otherwise an empty spacer keeps the columns aligned.
 - Each entry in `statuses` takes `label`, plus optional `status`, `tone` and `variant`, which are passed to StatusChips. Use `variant: "compact"` with a `tone` for document statuses so list rows match the detail pages.
 
   ```jsx

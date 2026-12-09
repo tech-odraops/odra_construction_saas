@@ -3,14 +3,13 @@ import { useSelector } from "react-redux";
 import { selectUserId } from "../../redux/slices/authSlice";
 import {
   Alert, Avatar, Box,
-  IconButton, MenuItem, Paper, Tab, Tabs, TextField, ToggleButton,
+  MenuItem, Paper, Tab, Tabs, TextField, ToggleButton,
   ToggleButtonGroup, Tooltip, Typography, Radio,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
+import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
@@ -18,7 +17,8 @@ import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import { Icon } from "../../Components/atoms/Icon/Icon";
 import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import CreatePurchaseOrder from "./CreatePurchaseOrder";
-import { INDENT_STATUS_TONES } from "./indentStatus";
+import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
+import { INDENT_PROGRESS_TONES, INDENT_STATUS_TONES } from "./indentStatus";
 import IndentActionsModal from "./IndentActionsModal";
 import InventoryDeliveries from "./InventoryDeliveries";
 import InventoryList from "./InventoryList";
@@ -186,6 +186,16 @@ export default function Material({ embedded = false, projectId, projectName, soc
     socket.on("inventory:indent-updated", handleIndentUpdated);
     return () => socket.off("inventory:indent-updated", handleIndentUpdated);
   }, [currentUserId, loadIndents, selectedLocationId, showPopup, socket]);
+
+  // Create Indent from a material detail page: the indent is raised for that project site with the material prefilled.
+  const openIndentForMaterial = (location, materialId) => {
+    if (location?.type === "project_site") setSelectedLocationId(location._id);
+    setEditingIndent(null);
+    setAddingMaterial(false);
+    setForm({ ...emptyIndentForm(), materialId: String(materialId || "") });
+    setIndentIntro(false);
+    setDialogOpen(true);
+  };
 
   const closeIndentDialog = () => {
     setDialogOpen(false);
@@ -397,12 +407,14 @@ export default function Material({ embedded = false, projectId, projectName, soc
             {indentsLoading && Array.from({ length: 4 }, (_, index) => <IndentRowSkeleton key={`indent-skeleton-${index}`} />)}
             {!indentsLoading && <ListItemCardList sections={indentSections} />}
             {!indentsLoading && indents.length === 0 && <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>No indents found for this project.</Paper>}
-          </Box> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <SiteGrnPanel locationId={selectedLocationId} />}
+          </Box> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
         </> : <InventoryList
           locations={inventoryLocations}
           selectedLocationId={inventoryLocationId}
           onLocationChange={setInventoryLocationId}
           locationsLoading={loading}
+          onDetailOpenChange={setDeliveryDetailsOpen}
+          onCreateIndent={openIndentForMaterial}
         />}
       </Paper>
       <IndentActionsModal
@@ -561,12 +573,12 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
   return (
     <Box sx={{ minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height))", p: embedded ? 0 : "var(--dashboard-surface-margin)", bgcolor: embedded ? "transparent" : "var(--color-dashboard-canvas)" }}>
       <Paper sx={{ ...surfaceSx, minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height) - 2 * var(--dashboard-surface-margin))", p: { xs: 1.25, sm: 2 }, boxSizing: "border-box", display: "grid", alignContent: "start", gap: "var(--dashboard-gap)" }}>
-        <Box sx={{ minHeight: 48, display: "flex", alignItems: "center", gap: 1.5, px: 1.5, borderRadius: "var(--dashboard-container-radius)", bgcolor: closed ? "var(--color-status-chip-completed-text)" : "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)" }}>
-          <IconButton aria-label="Back to indents" onClick={onBack} sx={{ color: "var(--palette-primary-contrast-text)", p: 0.5 }}><ArrowBackIcon /></IconButton>
-          <Typography sx={{ color: "var(--palette-primary-contrast-text)", fontSize: "var(--font-body-font-size)", fontWeight: "var(--font-weight-bold)" }}>{indent.id}</Typography>
+        <Box sx={{ minHeight: 48, display: "flex", alignItems: "center", gap: 1.5, px: 1.5, borderRadius: "var(--dashboard-container-radius)", bgcolor: "var(--color-detail-header-surface)", color: "var(--color-organization-profile-text)" }}>
+          <RoundIconButton icon="arrow-back" aria-label="Back to indents" onClick={onBack} />
+          <Typography sx={{ color: "inherit", fontSize: "var(--font-body-font-size)", fontWeight: "var(--font-weight-bold)" }}>{indent.id}</Typography>
           <Status label={indent.status} />
           <Box sx={{ flex: 1 }} />
-          <IconButton aria-label={`More actions for ${indent.id}`} onClick={() => setActionsOpen(true)} sx={{ color: "var(--palette-primary-contrast-text)" }}><MoreHorizIcon /></IconButton>
+          <RoundIconButton icon="more-vert" aria-label={`More actions for ${indent.id}`} aria-haspopup="dialog" onClick={() => setActionsOpen(true)} />
         </Box>
 
         {detailError && <Alert severity="error">{detailError}</Alert>}
@@ -681,7 +693,7 @@ function IndentRowSkeleton() {
     <IndentInfoSkeleton label="Created By" lines={2} />
     <IndentInfoSkeleton label="Expected Delivery" />
     <IndentInfoSkeleton label="Material" />
-    <Box sx={{ justifySelf: "end", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 36, height: 36, display: "grid", placeItems: "center", color: "var(--color-organization-profile-text)" }}><MoreHorizIcon /></Box>
+    <Box sx={{ justifySelf: "end", border: "var(--list-item-card-border-width) solid var(--color-list-item-card-more-border)", borderRadius: "var(--list-item-card-more-radius)", width: "var(--list-item-card-more-size)", height: "var(--list-item-card-more-size)", display: "grid", placeItems: "center", bgcolor: "var(--color-list-item-card-surface)", color: "var(--color-organization-profile-text)" }}><Icon variant="more-horiz" size="lg" gradient={null} /></Box>
   </Paper>;
 }
 
@@ -699,9 +711,6 @@ function Info({ label, value, sub }) {
 
 function Status({ label, quantity = false }) {
   if (!label) return null;
-  const done = ["Closed", "Fulfilled", "Delivered"].includes(label);
-  const partial = ["Partially Delivered", "Partially Fulfilled"].includes(label);
-  const active = ["Open", "Ordered", "Transfer Requested"].includes(label);
-  const outlined = ["Ordered", "Transfer Requested"].includes(label);
-  return <Box component="span" sx={{ px: 1.1, py: 0.35, border: outlined ? "1px solid var(--color-dashboard-nav-active-border)" : "1px solid transparent", borderRadius: "var(--input-border-radius)", bgcolor: quantity ? "var(--color-organization-profile-avatar-surface)" : done ? "var(--color-status-chip-completed-background)" : partial ? "var(--palette-warning-light)" : active ? "var(--color-dashboard-nav-active)" : "var(--gray-100)", color: quantity ? "var(--palette-primary-main)" : done ? "var(--color-status-chip-completed-text)" : partial ? "var(--palette-info-dark)" : active ? "var(--palette-primary-main)" : "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)", fontWeight: "var(--font-weight-semibold)", whiteSpace: "nowrap" }}>{label}</Box>;
+  const tone = quantity ? "orange" : INDENT_STATUS_TONES[label] || INDENT_PROGRESS_TONES[label] || "gray";
+  return <StatusChips variant="compact" tone={tone} label={label} />;
 }

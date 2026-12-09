@@ -1,6 +1,6 @@
 import React from "react";
-import { IconButton, Tooltip } from "@mui/material";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import { Tooltip } from "@mui/material";
+import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
@@ -81,7 +81,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
     <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
       <div className="po-step__inner">
         <header className="po-step__header">
-          <IconButton aria-label="Back to purchase order details" onClick={onBack} disabled={saving} size="small"><ArrowBackIcon /></IconButton>
+          <RoundIconButton icon="arrow-back" aria-label="Back to purchase order details" onClick={onBack} disabled={saving} />
           <div>
             <p className="po-step__eyebrow">Create purchase order / Step 2 of 2</p>
             <h1 className="po-step__title">Add details of Order</h1>

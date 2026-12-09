@@ -34,7 +34,7 @@
   width: 100%;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(220px, 1.35fr) repeat(3, minmax(120px, .8fr)) 36px;
+  grid-template-columns: minmax(220px, 1.35fr) repeat(3, minmax(120px, .8fr)) var(--list-item-card-more-size);
   align-items: center;
   gap: var(--dashboard-gap);
   padding: var(--dashboard-gap);
@@ -85,11 +85,6 @@
   gap: var(--input-padding-block);
 }
 
-.site-grn-card-badges .site-grn-status,
-.site-grn-card-badges .site-grn-payment {
-  margin-top: 0;
-}
-
 .site-grn-card-title > strong,
 .site-grn-card-info > strong {
   font-size: var(--font-body-font-size);
@@ -118,39 +113,18 @@
   line-height: 1.4;
 }
 
-.site-grn-status {
-  display: inline-flex;
-  width: fit-content;
-  margin-top: var(--site-grn-subline-gap);
-  padding: 0.125rem var(--input-padding-inline);
-  border-radius: var(--dashboard-button-radius);
-  color: var(--color-status-chip-completed-text);
-  background: var(--color-status-chip-completed-background);
-  font-size: var(--font-caption-font-size);
-  font-weight: var(--font-weight-semibold);
-}
-
-.site-grn-payment {
-  display: inline-flex;
-  width: fit-content;
-  margin-top: var(--input-padding-block);
-  padding: 0.125rem var(--input-padding-inline);
-  border: 1px solid var(--color-dashboard-border);
-  border-radius: var(--dashboard-button-radius);
-  color: var(--color-organization-profile-text);
-  background: var(--gray-100);
-  font-size: var(--font-caption-font-size);
-  font-weight: var(--font-weight-semibold);
-}
-
+/* Same box as the ListItemCard More button on the indent and deliveries lists. */
 .site-grn-more {
   grid-column: 5;
-  width: var(--icon-xxl);
-  height: var(--icon-xxl);
+  justify-self: end;
+  width: var(--list-item-card-more-size);
+  height: var(--list-item-card-more-size);
   display: grid;
   place-items: center;
-  border: 1px solid var(--color-dashboard-border);
-  border-radius: var(--dashboard-button-radius);
+  color: var(--color-organization-profile-text);
+  background: var(--color-list-item-card-surface);
+  border: var(--list-item-card-border-width) solid var(--color-list-item-card-more-border);
+  border-radius: var(--list-item-card-more-radius);
 }
 
 .site-grn-empty.MuiPaper-root {
@@ -173,7 +147,7 @@
   padding: 0 var(--dashboard-gap);
   border: 1px solid var(--color-dashboard-border);
   border-radius: var(--dashboard-container-radius);
-  background: var(--palette-background-paper);
+  background: var(--color-detail-header-surface);
 }
 
 .site-grn-detail-heading h1 {
@@ -182,17 +156,6 @@
   font-weight: var(--font-weight-bold);
 }
 
-.site-grn-detail-heading .MuiIconButton-root { color: var(--color-dashboard-muted-text); }
-
-.site-grn-detail-heading .site-grn-status {
-  margin: 0;
-  padding: var(--site-grn-badge-padding-block) var(--site-grn-badge-padding-inline);
-  border: 1px solid var(--color-site-grn-status-border);
-  border-radius: var(--pill-radius);
-  color: var(--color-site-grn-status-text);
-  background: var(--color-site-grn-status-background);
-  font-size: var(--font-caption-font-size);
-}
 
 .site-grn-info-grid {
   display: grid;
@@ -240,7 +203,7 @@
   cursor: pointer;
 }
 
-.site-grn-return[aria-disabled="true"] {
+.site-grn-return:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -252,7 +215,7 @@
 }
 
 .site-grn-item-row > strong,
-.site-grn-linked-row > span:not(.site-grn-order-badge) {
+.site-grn-linked-row > span:not(.status-chip) {
   color: var(--palette-primary-main);
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
@@ -265,18 +228,6 @@
 .site-grn-linked-row > div {
   display: grid;
   flex: 0 1 185px;
-}
-
-.site-grn-order-badge {
-  display: inline-flex;
-  padding: var(--site-grn-badge-padding-block) var(--site-grn-order-badge-padding-inline);
-  border: 1px solid var(--color-site-grn-received-border);
-  border-radius: var(--pill-radius);
-  color: var(--color-site-grn-received-text);
-  background: var(--color-site-grn-received-background);
-  font-size: var(--font-caption-font-size);
-  font-weight: var(--font-weight-semibold);
-  white-space: nowrap;
 }
 
 .site-grn-order-expand {

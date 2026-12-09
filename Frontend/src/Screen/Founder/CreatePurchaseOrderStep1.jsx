@@ -1,5 +1,4 @@
-import { IconButton } from "@mui/material";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Input from "../../Components/atoms/Input/Input";
@@ -25,7 +24,7 @@ export default function CreatePurchaseOrderStep1({ embedded = false, item, first
     <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
       <div className="po-step__inner">
         <header className="po-step__header">
-          <IconButton aria-label="Back to indent" onClick={onBack} size="small"><ArrowBackIcon /></IconButton>
+          <RoundIconButton icon="arrow-back" aria-label="Back to indent" onClick={onBack} />
           <div>
             <p className="po-step__eyebrow">Create purchase order / Step 1 of 2</p>
             <h1 className="po-step__title">Add Quantity &amp; financial details</h1>

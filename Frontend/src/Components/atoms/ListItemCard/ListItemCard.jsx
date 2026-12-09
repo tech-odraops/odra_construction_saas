@@ -1,4 +1,3 @@
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import { Icon } from "../Icon/Icon";
 import StatusChips from "../StatusChips/StatusChips";
 import "./ListItemCard.css";
@@ -74,7 +73,7 @@ export default function ListItemCard({
             onMore(event);
           }}
         >
-          <MoreHorizIcon aria-hidden="true" />
+          <Icon variant="more-horiz" size="lg" gradient={null} />
         </button>
       ) : <span className="list-item-card__more-spacer" aria-hidden="true" />}
     </article>
