@@ -141,6 +141,11 @@ export const fontSizing = {
   inputMessageLetterSpacing: "0",
   controlFontSize: "1rem",
   controlLineHeight: "1.25",
+  listItemCardLabelLineHeight: "1.25rem",
+  listItemCardValueFontSize: "0.9375rem",
+  listItemCardValueLineHeight: "1.35rem",
+  listItemCardSubLineHeight: "1.1rem",
+  listItemCardHeadingFontSize: "1rem",
 };
 
 export const typography = {
@@ -287,10 +292,9 @@ export const sizing = {
   listItemCardHeight: "6.25rem",
   listItemCardRadius: "0.5rem",
   listItemCardBorderWidth: "0.0625rem",
-  listItemCardGap: "1rem",
-  listItemCardPaddingInline: "1rem",
-  listItemCardPaddingBlock: "1.25rem",
-  listItemCardIdentityWidth: "12.5rem",
+  listItemCardGap: "1.5rem",
+  listItemCardPaddingInline: "1.25rem",
+  listItemCardIdentityWidth: "15.75rem",
   listItemCardIdentityGap: "0.75rem",
   listItemCardIconSize: "2.75rem",
   listItemCardIconRadius: "0.375rem",
@@ -301,12 +305,18 @@ export const sizing = {
   listItemCardStatusPaddingInline: "0.625rem",
   listItemCardStatusDotGap: "0.375rem",
   listItemCardStatusDotSize: "0.625rem",
-  listItemCardDetailGap: "1.5rem",
+  listItemCardDetailPaddingStart: "1.5rem",
+  listItemCardDetailPaddingEnd: "0.75rem",
   listItemCardDetailPadding: "1rem",
   listItemCardDetailHeight: "3.25rem",
   listItemCardDividerWidth: "0.0625rem",
   listItemCardMoreSize: "2.25rem",
-  listItemCardBorder: "#E0E6EE",
+  listItemCardMoreRadius: "0.375rem",
+  listItemCardListGap: "2rem",
+  listItemCardListItemsGap: "1rem",
+  listItemCardListHeadingGap: "0.75rem",
+  listItemCardListItemHeadingGap: "0.5rem",
+  listItemCardListDateGap: "0.375rem",
 };
 
 export const colors = {
@@ -405,6 +415,11 @@ export const colors = {
   siteGrnReceivedBorder: "#c8edcf",
   siteGrnReceivedBackground: "#e9f7eb",
   siteGrnLinkAccent: "#1557c0",
+  listItemCardBorder: "#e0e6ee",
+  listItemCardSurface: "#ffffff",
+  listItemCardDivider: "#edf0f4",
+  listItemCardMutedText: "#8a96a8",
+  listItemCardMoreBorder: "#e2e7ee",
 };
 
 export const motion = {
