@@ -42,6 +42,8 @@ export default function ListItemCard({
                   key={`${item.label}-${index}`}
                   label={item.label}
                   status={item.status || item.label}
+                  tone={item.tone}
+                  variant={item.variant}
                 />
               ))}
             </div>
@@ -62,17 +64,19 @@ export default function ListItemCard({
         ))}
       </div>
 
-      <button
-        className="list-item-card__more"
-        type="button"
-        aria-label={moreLabel}
-        onClick={(event) => {
-          event.stopPropagation();
-          onMore?.(event);
-        }}
-      >
-        <MoreHorizIcon aria-hidden="true" />
-      </button>
+      {onMore ? (
+        <button
+          className="list-item-card__more"
+          type="button"
+          aria-label={moreLabel}
+          onClick={(event) => {
+            event.stopPropagation();
+            onMore(event);
+          }}
+        >
+          <MoreHorizIcon aria-hidden="true" />
+        </button>
+      ) : <span className="list-item-card__more-spacer" aria-hidden="true" />}
     </article>
   );
 }

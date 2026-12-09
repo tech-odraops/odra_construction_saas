@@ -13,6 +13,10 @@ export default {
       control: 'select',
       options: ['orange', 'blue', 'red', 'gray', 'green'],
     },
+    variant: {
+      control: 'select',
+      options: ['default', 'compact'],
+    },
   },
 };
 
@@ -40,6 +44,10 @@ export const Cancelled = {
 
 export const Completed = {
   args: { label: 'Completed', status: 'completed' },
+};
+
+export const Compact = {
+  args: { label: 'Not delivered', status: 'upcoming', variant: 'compact' },
 };
 
 export const Draft = {

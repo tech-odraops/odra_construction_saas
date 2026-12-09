@@ -66,7 +66,7 @@
   align-items: center;
 }
 
-.list-item-card__statuses .status-chip {
+.list-item-card__statuses .status-chip:not(.status-chip--compact) {
   min-height: var(--list-item-card-status-height);
   padding-block: var(--list-item-card-status-padding-block);
   padding-inline: var(--list-item-card-status-padding-inline);
