@@ -1,0 +1,36 @@
+.round-icon-button-atom {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  padding: var(--round-icon-button-padding);
+  color: var(--palette-text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--round-icon-button-radius);
+  cursor: pointer;
+  transition: background-color var(--motion-fast-duration) var(--motion-easing);
+}
+
+.round-icon-button-atom:hover {
+  background: var(--palette-action-hover);
+}
+
+.round-icon-button-atom:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--color-dashboard-nav-active-border);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+.round-icon-button-atom[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.round-icon-button-atom:disabled {
+  cursor: not-allowed;
+  opacity: var(--effect-disabled-opacity);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round-icon-button-atom {
+    transition: none;
+  }
+}

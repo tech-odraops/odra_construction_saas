@@ -176,8 +176,8 @@
   --list-item-card-list-heading-gap: 0.75rem;
   --list-item-card-list-item-heading-gap: 0.5rem;
   --list-item-card-list-items-gap: 1rem;
-  --list-item-card-more-radius: 0.375rem;
-  --list-item-card-more-size: 2.25rem;
+  --list-item-card-more-radius: 0.75rem;
+  --list-item-card-more-size: 3rem;
   --list-item-card-padding-inline: 1.25rem;
   --list-item-card-radius: 0.5rem;
   --list-item-card-status-dot-gap: 0.375rem;
@@ -188,6 +188,8 @@
   --list-item-card-status-padding-inline: 0.625rem;
   --list-item-card-title-gap: 0.375rem;
   --list-item-card-width: 67.5rem;
+  --material-detail-qty-column-max-width: 8rem;
+  --material-detail-qty-column-min-width: 4rem;
   --pill-radius: 999px;
   --popup-border-radius: 0.75rem;
   --popup-close-height: 1.5rem;
@@ -221,6 +223,8 @@
   --radio-dot-size-md: 0.625rem;
   --radio-gap: 0.875rem;
   --radio-padding: 0.25rem;
+  --round-icon-button-padding: 0.3125rem;
+  --round-icon-button-radius: 50%;
   --site-grn-badge-padding-block: 0.1875rem;
   --site-grn-badge-padding-inline: 0.625rem;
   --site-grn-heading-min-height: 3rem;
@@ -262,6 +266,7 @@
   --color-dashboard-nav-active-border: #f97316;
   --color-dashboard-sidebar-surface: #ffffff;
   --color-dashboard-surface: #ffffff;
+  --color-detail-header-surface: #f2f5fa;
   --color-dialog-backdrop: rgba(16, 27, 51, 0.5);
   --color-disabled-border: #E3E3E3;
   --color-disabled-text: #aaa;
