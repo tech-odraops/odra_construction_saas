@@ -12,10 +12,12 @@ import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
 import Input from "../../Components/atoms/Input/Input";
+import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import usePopup from "../../contexts/usePopup";
 import axios from "../../utils/axiosInstance";
+import IndentActionsModal from "./IndentActionsModal";
 import "./InventoryDeliveries.css";
 
 const idOf = (value) => (value && typeof value === "object" ? value._id : value);
@@ -84,6 +86,8 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
   const [grnForm, setGrnForm] = useState({ receivedDate: "", notes: "", quantities: {} });
   const [grnErrors, setGrnErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [actionsOrder, setActionsOrder] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   const loadPurchaseOrders = useCallback(async () => {
@@ -210,6 +214,31 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       showPopup({ variant: "error", title: "Attachment could not be added", message: requestError.response?.data?.message || "Please try again." });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const runOrderAction = async (purchaseOrder, action) => {
+    if (!purchaseOrder || actionBusy) return;
+    const id = encodeURIComponent(purchaseOrder._id);
+    setActionBusy(true);
+    try {
+      if (action === "close") await axios.patch(`/inventory/purchase-orders/${id}/close`);
+      else await axios.delete(`/inventory/purchase-orders/${id}`);
+      showPopup({
+        variant: "success",
+        title: action === "close" ? "Purchase order closed" : "Purchase order deleted",
+        message: action === "close" ? "Undelivered quantity has gone back to the indent." : `${purchaseOrder.poNumber} has been deleted.`
+      });
+      setActionsOrder(null);
+      await loadPurchaseOrders();
+    } catch (requestError) {
+      showPopup({
+        variant: "error",
+        title: action === "close" ? "Purchase order could not be closed" : "Purchase order could not be deleted",
+        message: requestError.response?.data?.message || "Please try again."
+      });
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -340,23 +369,40 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
         ? Array.from({ length: 3 }, (_, index) => <RowSkeleton key={index} />)
         : error ? null
           : !purchaseOrders.length ? <div className="deliveries-empty">No purchase orders for this project site yet.</div>
-            : purchaseOrders.map((purchaseOrder) => (
-              <button type="button" className="deliveries-card" key={purchaseOrder._id} onClick={() => openOrder(purchaseOrder._id)}>
-                <span className="deliveries-card-main">
-                  <span className="deliveries-file-icon" aria-hidden="true"><DescriptionOutlinedIcon /></span>
-                  <span className="deliveries-card-title">
-                    <strong>{purchaseOrder.poNumber}</strong>
-                    <span className="deliveries-chip-row">
-                      <Chip entry={poStatusChip(purchaseOrder)} />
-                      {purchaseOrder.status !== "draft" && <Chip entry={DELIVERY_STATUS[purchaseOrder.deliveryStatus]} />}
-                    </span>
-                  </span>
-                </span>
-                <CardInfo label="Vendor" value={vendorOf(purchaseOrder).name || "—"} />
-                <CardInfo label="Expected delivery" value={formatDate(purchaseOrder.deliveryDate)} />
-                <CardInfo label="Items" value={(purchaseOrder.items || []).map((item) => `${item.materialName} · ${roundQuantity(item.orderedQuantity)} ${item.unit}`).join(", ") || "—"} />
-              </button>
-            ))}
+            : <ListItemCardList sections={[{
+              name: "",
+              items: purchaseOrders.map((purchaseOrder) => ({
+                id: purchaseOrder._id,
+                title: purchaseOrder.poNumber,
+                iconVariant: "file",
+                statuses: [
+                  poStatusChip(purchaseOrder),
+                  purchaseOrder.status !== "draft" && DELIVERY_STATUS[purchaseOrder.deliveryStatus]
+                ].filter(Boolean).map((entry) => ({ ...entry, variant: "compact" })),
+                details: [
+                  { label: "Vendor", value: vendorOf(purchaseOrder).name || "—" },
+                  { label: "Expected delivery", value: formatDate(purchaseOrder.deliveryDate) },
+                  { label: "Items", value: (purchaseOrder.items || []).map((item) => `${item.materialName} · ${roundQuantity(item.orderedQuantity)} ${item.unit}`).join(", ") || "—" }
+                ],
+                moreLabel: `More actions for ${purchaseOrder.poNumber}`,
+                onMore: () => setActionsOrder(purchaseOrder),
+                onClick: () => openOrder(purchaseOrder._id)
+              }))
+            }]} />}
+      <IndentActionsModal
+        open={Boolean(actionsOrder)}
+        indent={actionsOrder ? { id: actionsOrder.poNumber, status: actionsOrder.status } : null}
+        title="Purchase Order Actions"
+        busy={actionBusy}
+        canMarkClosed={actionsOrder?.status === "open"}
+        canEdit={["draft", "open"].includes(actionsOrder?.status)}
+        editDisabledReason="Under development"
+        canDelete={actionsOrder?.status === "draft"}
+        onClose={() => !actionBusy && setActionsOrder(null)}
+        onMarkClosed={() => runOrderAction(actionsOrder, "close")}
+        onShare={() => setActionsOrder(null)}
+        onDelete={() => runOrderAction(actionsOrder, "delete")}
+      />
     </div>
   );
 }
@@ -421,15 +467,6 @@ function Value({ label, value, sub, loading = false, wide = false }) {
       {loading ? <Skeleton width="60%" /> : <strong>{value}</strong>}
       {sub && !loading && <span className="deliveries-value-sub">{sub}</span>}
     </div>
-  );
-}
-
-function CardInfo({ label, value }) {
-  return (
-    <span className="deliveries-card-info">
-      <span className="deliveries-card-label">{label}</span>
-      <strong>{value}</strong>
-    </span>
   );
 }
 

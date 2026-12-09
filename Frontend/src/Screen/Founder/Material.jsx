@@ -18,6 +18,7 @@ import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import { Icon } from "../../Components/atoms/Icon/Icon";
 import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import CreatePurchaseOrder from "./CreatePurchaseOrder";
+import { INDENT_STATUS_TONES } from "./indentStatus";
 import IndentActionsModal from "./IndentActionsModal";
 import InventoryDeliveries from "./InventoryDeliveries";
 import InventoryList from "./InventoryList";
@@ -319,28 +320,23 @@ export default function Material({ embedded = false, projectId, projectName, soc
     }
   };
 
-  const indentSections = indents.map((item) => {
-    const sectionName = item.projectName || projectName || locations.find((location) => location._id === selectedLocationId)?.name || "Indent";
-
-    return {
-      name: sectionName,
-      date: item.created,
-      items: [{
-        ...item,
-        title: item.id,
-        projectName: sectionName,
-        sectionDate: item.created,
-        details: [
-          { label: "Created By", value: item.createdBy, sub: item.created },
-          { label: "Expected Delivery", value: item.expected },
-          { label: "Material", value: item.material },
-        ],
-        moreLabel: `More actions for ${item.id}`,
-        onMore: () => setActionsIndent(item),
-        onClick: () => setSelectedIndent(item),
-      }],
-    };
-  });
+  // One unnamed section: no per-item project heading or date line, and each card keyed by its own ID.
+  const indentSections = [{
+    name: "",
+    items: indents.map((item) => ({
+      id: item._id,
+      title: item.id,
+      statuses: item.status ? [{ label: item.status, tone: INDENT_STATUS_TONES[item.status] || "gray", variant: "compact" }] : [],
+      details: [
+        { label: "Created By", value: item.createdBy, sub: item.created },
+        { label: "Expected Delivery", value: item.expected },
+        { label: "Material", value: item.material },
+      ],
+      moreLabel: `More actions for ${item.id}`,
+      onMore: () => setActionsIndent(item),
+      onClick: () => setSelectedIndent(item),
+    })),
+  }];
 
   const handlePurchaseOrderCreated = async () => {
     setSelectedIndent(null);

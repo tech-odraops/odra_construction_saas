@@ -263,6 +263,22 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   <Skeleton variant="rounded" width="6rem" height="1.5rem" />
   ```
 
+### ListItemCard
+
+- Source: `Frontend/src/Components/atoms/ListItemCard/ListItemCard.jsx` (`ListItemCard` and `ListItemCardList`)
+- Use it for clickable list rows such as the indent and deliveries lists.
+- The More button renders only when `onMore` is given; otherwise an empty spacer keeps the columns aligned.
+- Each entry in `statuses` takes `label`, plus optional `status`, `tone` and `variant`, which are passed to StatusChips. Use `variant: "compact"` with a `tone` for document statuses so list rows match the detail pages.
+
+  ```jsx
+  <ListItemCard
+    title="MT005"
+    statuses={[{ label: "Open", tone: "green", variant: "compact" }]}
+    details={[{ label: "Material", value: "Brick" }]}
+    onClick={openIndent}
+  />
+  ```
+
 ### Popup notifications
 
 - Atom source: `Frontend/src/Components/atoms/Popup/Popup.jsx`

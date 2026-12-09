@@ -5,12 +5,11 @@ import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Input from "../../Components/atoms/Input/Input";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import { Icon } from "../../Components/atoms/Icon/Icon";
+import { INDENT_STATUS_TONES } from "./indentStatus";
 import "./CreatePurchaseOrder.css";
 
 const money = (value) => `\u20b9${value.toFixed(2)}`;
 
-// Same tones as status chips on the detail pages: open is active, closed is neutral, deleted is an error.
-const INDENT_STATUS_TONES = { Open: "green", Closed: "gray", Deleted: "red" };
 
 export function IndentStatusChip({ status }) {
   return status ? <StatusChips variant="compact" tone={INDENT_STATUS_TONES[status] || "gray"} label={status} /> : null;
