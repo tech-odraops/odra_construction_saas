@@ -1,0 +1,87 @@
+/* Storybook-only demo content styles for DialogModal stories. */
+.dialog-modal-story__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dialog-modal-story__actions,
+.dialog-modal-story__options,
+.dialog-modal-story__cards {
+  display: grid;
+  gap: var(--dialog-modal-header-gap);
+}
+
+.dialog-modal-story__row {
+  display: flex;
+  align-items: center;
+  gap: var(--dialog-modal-gap);
+  width: 100%;
+  min-height: var(--dialog-modal-header-button-size);
+  padding: var(--dialog-modal-header-gap) 0;
+  border: 0;
+  border-bottom: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  background: transparent;
+  color: var(--color-dialog-modal-title-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dialog-modal-story__row--split {
+  justify-content: space-between;
+}
+
+.dialog-modal-story__row:hover,
+.dialog-modal-story__card:hover {
+  background-color: var(--palette-action-hover);
+}
+
+.dialog-modal-story__row:focus-visible,
+.dialog-modal-story__card:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-light);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+.dialog-modal-story__muted,
+.dialog-modal-story__empty,
+.dialog-modal-story__option-copy span {
+  color: var(--color-dashboard-muted-text);
+  font-weight: var(--font-weight-regular);
+}
+
+.dialog-modal-story__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: var(--dialog-modal-header-button-size);
+  height: var(--dialog-modal-header-button-size);
+  border-radius: var(--dashboard-button-radius);
+  background-color: var(--palette-primary-main);
+  color: var(--palette-primary-contrast-text);
+}
+
+.dialog-modal-story__option,
+.dialog-modal-story__card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dialog-modal-gap);
+  padding: var(--dialog-modal-gap);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  background: transparent;
+  color: var(--color-dialog-modal-title-text);
+  font: inherit;
+  text-align: left;
+}
+
+.dialog-modal-story__card {
+  cursor: pointer;
+  font-weight: var(--font-weight-medium);
+}
+
+.dialog-modal-story__option-copy {
+  display: grid;
+  gap: var(--dialog-modal-header-gap);
+}

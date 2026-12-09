@@ -118,6 +118,10 @@ export const fontSizing = {
   statusChipFontSize: "13px",
   statusChipFontWeight: 600,
   statusChipLineHeight: "1.25rem",
+  dialogModalTitleFontSize: "1.375rem",
+  dialogModalTitleLineHeight: "1.3",
+  dialogModalSubtitleFontSize: "0.875rem",
+  dialogModalSubtitleLineHeight: "1.4",
   h1LetterSpacing: -0.5,
   h1LineHeight: 1.2,
   h2LineHeight: 1.2,
@@ -288,6 +292,14 @@ export const sizing = {
   siteGrnValueGap: "0.125rem",
   siteGrnSublineGap: "0.25rem",
   siteGrnRowGap: "0.5rem",
+  dialogModalWidth: "30rem",
+  dialogModalRadius: "1rem",
+  dialogModalPadding: "1.5rem",
+  dialogModalGap: "1rem",
+  dialogModalHeaderGap: "0.5rem",
+  dialogModalViewportMargin: "1rem",
+  dialogModalHeaderButtonSize: "2.5rem",
+  dialogModalSearchWidth: "14rem",
 };
 
 export const colors = {
@@ -386,6 +398,9 @@ export const colors = {
   siteGrnReceivedBorder: "#c8edcf",
   siteGrnReceivedBackground: "#e9f7eb",
   siteGrnLinkAccent: "#1557c0",
+  dialogModalTitleText: "#17213f",
+  dialogModalBackdrop: "rgba(15, 23, 42, 0.45)",
+  dialogModalShadow: "0 1.5rem 3rem rgba(15, 23, 42, 0.18)",
 };
 
 export const motion = {
