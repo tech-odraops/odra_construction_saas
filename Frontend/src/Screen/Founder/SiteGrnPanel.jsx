@@ -7,11 +7,12 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import Button from "../../Components/atoms/Button/Button";
 import Input from "../../Components/atoms/Input/Input";
 import axios from "../../utils/axiosInstance";
 import usePopup from "../../contexts/usePopup";
+import { Icon } from "../../Components/atoms/Icon/Icon";
+import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import "./SiteGrnPanel.css";
 
 const idOf = (value) => value && typeof value === "object" ? value._id : value;
@@ -43,8 +44,6 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
   const [invoice, setInvoice] = useState(emptyInvoice);
   const [quantityErrors, setQuantityErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [materialsExpanded, setMaterialsExpanded] = useState(true);
-  const [ordersExpanded, setOrdersExpanded] = useState(true);
 
   const loadData = useCallback(async () => {
     if (!locationId) {
@@ -171,8 +170,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
       {detailLoading && <Box className="site-grn-detail-loading" aria-label="Loading GRN details">
         {Array.from({ length: 6 }, (_, index) => <Box className="site-grn-detail-loading-field" key={index}><Skeleton animation="wave" width="62%" height={14} /><Skeleton animation="wave" width="82%" height={20} /></Box>)}
       </Box>}
-      <Paper className="site-grn-info" elevation={0}>
-        <Typography className="site-grn-section-title">Info</Typography>
+      <DetailSection title="Info">
         <div className="site-grn-info-grid">
           <GrnValue label="Project Name" value={receipt?.locationId?.projectId?.title || receipt?.locationId?.name || "-"} />
           <GrnValue label="Received by" value={`${receipt?.receivedBy?.name || "-"} | ${formatDate(receipt?.receivedDate)}`} />
@@ -184,10 +182,8 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
           <GrnValue label="Delivery Challan Number" value={receipt?.deliveryChallanNumber || "-"} />
           <GrnValue label="Invoice Date" value={formatDate(receipt?.invoiceDate)} />
         </div>
-      </Paper>
-      <Paper className="site-grn-items" elevation={0}>
-        <button type="button" className="site-grn-section-title site-grn-section-toggle" aria-expanded={materialsExpanded} onClick={() => setMaterialsExpanded((value) => !value)}>Ordered Materials <KeyboardArrowDownIcon className={materialsExpanded ? "expanded" : ""} /></button>
-        {materialsExpanded && <>
+      </DetailSection>
+      <DetailSection collapsible flush title="Ordered Materials">
         {receiptItems.map((line, index) => {
           const material = materialById.get(String(idOf(line.materialId)));
           return <div className="site-grn-item-row" key={`${line.materialId}-${index}`}>
@@ -197,12 +193,10 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0 }) {
         })}
         {!receiptItems.length && <Typography className="site-grn-muted">No received items were returned.</Typography>}
         <Tooltip title="Under development" arrow><button type="button" className="site-grn-return" aria-disabled="true"><span aria-hidden="true">&#x21B6;</span> Return Material</button></Tooltip>
-        </>}
-      </Paper>
-      <Paper className="site-grn-linked-order" elevation={0}>
-        <button type="button" className="site-grn-section-title site-grn-section-toggle" aria-expanded={ordersExpanded} onClick={() => setOrdersExpanded((value) => !value)}>Linked Purchase Orders <KeyboardArrowDownIcon className={ordersExpanded ? "expanded" : ""} /></button>
-        {ordersExpanded && <div className="site-grn-linked-row"><CheckCircleOutlineIcon /><div><strong>{orderLabel}</strong><small>Expected delivery : {formatDate(order.deliveryDate || order.expectedDeliveryDate)}</small></div><span className="site-grn-order-badge">{order.status === "closed" ? "Closed" : order.status === "cancelled" ? "Cancelled" : "Open"}</span><span className="site-grn-order-badge">{PO_DELIVERY_LABELS[order.deliveryStatus] || "Pending"}</span><KeyboardArrowDownIcon className="site-grn-order-expand" /></div>}
-      </Paper>
+      </DetailSection>
+      <DetailSection collapsible flush title="Linked Purchase Orders">
+        <div className="site-grn-linked-row"><CheckCircleOutlineIcon /><div><strong>{orderLabel}</strong><small>Expected delivery : {formatDate(order.deliveryDate || order.expectedDeliveryDate)}</small></div><span className="site-grn-order-badge">{order.status === "closed" ? "Closed" : order.status === "cancelled" ? "Cancelled" : "Open"}</span><span className="site-grn-order-badge">{PO_DELIVERY_LABELS[order.deliveryStatus] || "Pending"}</span><Icon variant="collapse" gradient={null} className="site-grn-order-expand" /></div>
+      </DetailSection>
     </Box>;
   }
 

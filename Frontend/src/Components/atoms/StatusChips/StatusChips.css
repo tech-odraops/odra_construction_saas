@@ -20,6 +20,54 @@
   background-color: currentColor;
 }
 
+.status-chip.status-chip--compact {
+  justify-content: center;
+  gap: 0;
+  height: var(--status-chip-compact-height);
+  min-width: var(--status-chip-compact-min-width);
+  padding: 0 var(--status-chip-compact-padding-inline);
+  border: 1px solid var(--status-chip-compact-border);
+  border-radius: var(--status-chip-compact-radius);
+  color: var(--status-chip-compact-text);
+  background-color: var(--status-chip-compact-background);
+  font-size: var(--status-chip-compact-font-size);
+  line-height: var(--status-chip-compact-line-height);
+}
+
+.status-chip--compact .status-chip__dot {
+  display: none;
+}
+
+.status-chip--compact.status-chip--orange {
+  --status-chip-compact-text: var(--status-chip-compact-orange-text);
+  --status-chip-compact-background: var(--status-chip-compact-orange-background);
+  --status-chip-compact-border: var(--status-chip-compact-orange-border);
+}
+
+.status-chip--compact.status-chip--blue {
+  --status-chip-compact-text: var(--status-chip-compact-blue-text);
+  --status-chip-compact-background: var(--status-chip-compact-blue-background);
+  --status-chip-compact-border: var(--status-chip-compact-blue-border);
+}
+
+.status-chip--compact.status-chip--red {
+  --status-chip-compact-text: var(--status-chip-compact-red-text);
+  --status-chip-compact-background: var(--status-chip-compact-red-background);
+  --status-chip-compact-border: var(--status-chip-compact-red-border);
+}
+
+.status-chip--compact.status-chip--gray {
+  --status-chip-compact-text: var(--status-chip-compact-gray-text);
+  --status-chip-compact-background: var(--status-chip-compact-gray-background);
+  --status-chip-compact-border: var(--status-chip-compact-gray-border);
+}
+
+.status-chip--compact.status-chip--green {
+  --status-chip-compact-text: var(--status-chip-compact-green-text);
+  --status-chip-compact-background: var(--status-chip-compact-green-background);
+  --status-chip-compact-border: var(--status-chip-compact-green-border);
+}
+
 .status-chip--orange {
   color: var(--status-chip-orange-text);
   background-color: var(--status-chip-orange-background);

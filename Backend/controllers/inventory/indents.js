@@ -206,7 +206,7 @@ exports.listIndents = async (req, res) => {
     }
     const indents = await InventoryIndent.find(filter)
       .select("-revisions -attachments")
-      .populate("locationId", "name type projectId")
+      .populate("locationId", "name type projectId address")
       .populate("requestedBy", "name")
       .populate("assignedTo", "name")
       .sort({ createdAt: -1 });

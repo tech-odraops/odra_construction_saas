@@ -1,0 +1,40 @@
+.skeleton-atom {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  background: var(--color-skeleton-base);
+}
+
+.skeleton-atom::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--color-skeleton-highlight), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-atom-wave var(--motion-skeleton-wave-duration) var(--motion-linear-easing) infinite;
+}
+
+.skeleton-atom--text {
+  height: var(--skeleton-text-height);
+  border-radius: var(--skeleton-radius);
+}
+
+.skeleton-atom--rounded {
+  border-radius: var(--skeleton-radius);
+}
+
+.skeleton-atom--circle {
+  border-radius: 50%;
+}
+
+@keyframes skeleton-atom-wave {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-atom::after {
+    animation: none;
+    display: none;
+  }
+}

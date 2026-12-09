@@ -1,41 +1,209 @@
-import { Box, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
+import React from "react";
+import { IconButton, Tooltip } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Button from "../../Components/atoms/Button/Button";
+import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
+import Dialog from "../../Components/atoms/Dialog/Dialog";
+import Input from "../../Components/atoms/Input/Input";
+import RadioButton from "../../Components/atoms/RadioButton/RadioButton";
+import { IndentStatusChip } from "./CreatePurchaseOrderStep1";
+import "./CreatePurchaseOrder.css";
 
-const surfaceSx = { bgcolor: "var(--color-dashboard-surface)", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--dashboard-container-radius)", boxShadow: "none" };
+const NEW_OPTION = "__new__";
+const money = (value) => `\u20b9${value.toFixed(2)}`;
+const MAX_ATTACHMENTS = 10;
+const ATTACHMENT_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/webm,video/quicktime,application/pdf";
+const emptyVendor = { name: "", contactName: "", email: "", phone: "", address: "" };
+const emptyBilling = { label: "", address: "", gstin: "" };
 
-export default function CreatePurchaseOrderStep2({ item, orderAmount, vendor, setVendor, deliveryMode, setDeliveryMode, deliveryDate, setDeliveryDate, deliveryAddress, setDeliveryAddress, billingAddress, setBillingAddress, remarks, setRemarks, agreed, setAgreed, attachment, setAttachment, notice, setNotice, onBack }) {
-  const fieldSx = { "& .MuiOutlinedInput-root": { borderRadius: "var(--input-border-radius)", minHeight: 48 }, "& .MuiInputLabel-root": { color: "var(--color-dashboard-muted-text)" } };
-  const panelSx = { ...surfaceSx, overflow: "hidden" };
-  const titleSx = { px: 1.75, py: 1, bgcolor: "var(--gray-100)", fontWeight: "var(--font-weight-bold)", color: "var(--color-organization-profile-text)" };
-  const poNumber = `PO-${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-000007`;
+export default function CreatePurchaseOrderStep2({ embedded = false, item, firstItem, quantity, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, financialYear, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryMode, setDeliveryMode, deliveryDate, setDeliveryDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
+  const fileInputRef = React.useRef(null);
+  const selectedVendor = vendors.find((entry) => entry._id === vendor);
+  const [vendorDialogOpen, setVendorDialogOpen] = React.useState(false);
+  const [vendorSaving, setVendorSaving] = React.useState(false);
+  const [vendorForm, setVendorForm] = React.useState(emptyVendor);
+  const [billingDialogOpen, setBillingDialogOpen] = React.useState(false);
+  const [billingSaving, setBillingSaving] = React.useState(false);
+  const [billingForm, setBillingForm] = React.useState(emptyBilling);
+  const canSubmit = !saving && !optionsLoading && poNumber.trim() && vendor && deliveryDate && deliveryAddress.trim() && billingAddressId && agreed;
+
+  const changeDeliveryMode = (mode) => {
+    setDeliveryMode(mode);
+    setDeliveryAddress(mode === "vendor" ? selectedVendor?.address || "" : item.locationId?.address || "");
+  };
+  const changeVendor = (vendorId) => {
+    setVendor(vendorId);
+    if (deliveryMode === "vendor") setDeliveryAddress(vendors.find((entry) => entry._id === vendorId)?.address || "");
+  };
+
+  const createVendor = async () => {
+    if (!vendorForm.name.trim() || vendorSaving) return;
+    setVendorSaving(true);
+    try {
+      const created = await onCreateVendor({ ...vendorForm, name: vendorForm.name.trim() });
+      if (created) {
+        setVendor(created._id);
+        if (deliveryMode === "vendor") setDeliveryAddress(created.address || "");
+        setVendorForm(emptyVendor);
+        setVendorDialogOpen(false);
+      }
+    } finally {
+      setVendorSaving(false);
+    }
+  };
+
+  const createBillingAddress = async () => {
+    if (!billingForm.label.trim() || !billingForm.address.trim() || billingSaving) return;
+    setBillingSaving(true);
+    try {
+      const created = await onCreateBillingAddress({
+        label: billingForm.label.trim(),
+        address: billingForm.address.trim(),
+        ...(billingForm.gstin.trim() ? { gstin: billingForm.gstin.trim().toUpperCase() } : {})
+      });
+      if (created) {
+        setBillingAddressId(created._id);
+        setBillingForm(emptyBilling);
+        setBillingDialogOpen(false);
+      }
+    } finally {
+      setBillingSaving(false);
+    }
+  };
+
+  const addFiles = (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    setAttachments((current) => [...current, ...files].slice(0, MAX_ATTACHMENTS));
+  };
+
   return (
-    <Box sx={{ height: "calc(100dvh - var(--dashboard-header-height))", boxSizing: "border-box", p: { xs: 1, md: 1.5 }, bgcolor: "var(--color-dashboard-canvas)", overflow: "hidden" }}>
-      <Box sx={{ width: "100%", maxWidth: 1440, height: "100%", mx: "auto", display: "flex", flexDirection: "column" }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, flexShrink: 0 }}><IconButton aria-label="Back to purchase order details" onClick={onBack} size="small"><ArrowBackIcon /></IconButton><Box><Typography sx={{ color: "var(--palette-primary-main)", fontSize: 10, fontWeight: "var(--font-weight-bold)" }}>CREATE PURCHASE ORDER / STEP 2 OF 2</Typography><Typography variant="h5" sx={{ lineHeight: 1.2, fontWeight: "var(--font-weight-bold)" }}>Add details of Order</Typography></Box></Box>
-        <Paper sx={{ ...panelSx, px: 1.75, py: 1, mb: 1.25, display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", flexShrink: 0 }}><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>Linked Indent</Typography><Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>{item.id}</Typography><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)", ml: 1 }}>Bibhuti Complex</Typography><Box sx={{ flex: 1 }} /><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>DRAFT PO&nbsp; {"\u00b7"} &nbsp;FY {new Date().getFullYear()}-{String(new Date().getFullYear() + 1).slice(-2)}</Typography></Paper>
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1.8fr) minmax(300px, .95fr)" }, gap: 1.5, flex: 1, minHeight: 0, alignItems: "stretch" }}>
-          <Paper sx={{ ...panelSx, display: "flex", flexDirection: "column", minHeight: 0 }}><Typography sx={titleSx}>Order &amp; delivery details</Typography><Box sx={{ p: { xs: 1.5, md: 2 }, display: "flex", flexDirection: "column", gap: 1.25, flex: 1, minHeight: 0, overflowY: "auto" }}>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}><TextField label="Purchase Order ID *" value={poNumber} InputProps={{ readOnly: true }} sx={fieldSx} /><Box><TextField select fullWidth label="Vendor *" value={vendor} onChange={(e) => setVendor(e.target.value)} sx={fieldSx}><MenuItem value="vendor-1">Shree Ganesh Suppliers</MenuItem><MenuItem value="vendor-2">BuildMart Materials</MenuItem><MenuItem value="vendor-3">Odisha Cement &amp; Steel</MenuItem></TextField><Typography sx={{ mt: 0.35, fontSize: 10, color: "var(--color-dashboard-muted-text)" }}>Choose a registered supplier for this order</Typography></Box></Box>
-            <Box><Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)", mb: 0.5 }}>Deliver to</Typography><Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}><label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13 }}><input className="delivery-mode-radio" type="radio" name="delivery-mode" checked={deliveryMode === "site"} onChange={() => setDeliveryMode("site")} />Direct to site</label><label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 13 }}><input className="delivery-mode-radio" type="radio" name="delivery-mode" checked={deliveryMode === "vendor"} onChange={() => setDeliveryMode("vendor")} />Vendor address</label></Box></Box>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}><TextField select fullWidth label="Expected Delivery *" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} sx={fieldSx}><MenuItem value="2026-11-30">30 Nov 2026</MenuItem><MenuItem value="2026-12-07">7 Dec 2026</MenuItem><MenuItem value="2026-12-14">14 Dec 2026</MenuItem></TextField><TextField select fullWidth label="Delivery Address *" value={deliveryAddress} onChange={(e) => setDeliveryAddress(e.target.value)} sx={fieldSx}><MenuItem value="Bibhuti Nagar">Bibhuti Nagar</MenuItem><MenuItem value="Bibhuti Complex Site">Bibhuti Complex Site</MenuItem><MenuItem value="Vendor address">Vendor address</MenuItem></TextField></Box>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}><TextField select fullWidth label="Billing Address *" value={billingAddress} onChange={(e) => setBillingAddress(e.target.value)} sx={fieldSx}><MenuItem value="">Select billing address</MenuItem><MenuItem value="Bibhuti Complex Office">Bibhuti Complex Office</MenuItem><MenuItem value="Registered Office">Registered Office</MenuItem></TextField><TextField fullWidth label="Remarks" placeholder="Enter notes for vendor" value={remarks} onChange={(e) => setRemarks(e.target.value)} sx={fieldSx} /></Box>
-            <Box><Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)", mb: 0.5 }}>Attachment</Typography><Button component="label" variant="outlined" style={{ width: "100%", minHeight: 32, justifyContent: "center", padding: "4px 10px", border: "1px solid var(--color-dashboard-border)", borderRadius: 5, backgroundColor: "var(--color-dashboard-canvas)", color: "var(--palette-primary-main)", fontSize: "var(--font-caption-font-size)", fontWeight: "var(--font-weight-medium)", textTransform: "none", boxShadow: "none" }}>{attachment || <><span style={{ fontWeight: "var(--font-weight-bold)", marginRight: 4 }}>+</span>Add attachments</>}<input hidden type="file" multiple onChange={(e) => setAttachment(Array.from(e.target.files || []).map((file) => file.name).join(", "))} /></Button></Box>
-          </Box></Paper>
-          <Paper sx={{ ...panelSx, display: "flex", flexDirection: "column" }}><Typography sx={titleSx}>Purchase summary</Typography><Box sx={{ p: { xs: 1.5, md: 2 }, display: "grid", gap: 1, alignContent: "start", flex: 1 }}><SummaryValue label="Vendor" value={vendor ? (vendor === "vendor-1" ? "Shree Ganesh Suppliers" : vendor === "vendor-2" ? "BuildMart Materials" : "Odisha Cement & Steel") : "Not selected"} /><Box sx={{ borderTop: "1px solid var(--color-dashboard-border)", pt: 1 }}><SummaryValue label="Requested material" value={`${item.material || "Brick"} \u00b7 1 set`} strong /></Box><FinancialRow label="Subtotal" value={`\u20b9${orderAmount.toFixed(2)}`} /><FinancialRow label="CGST + SGST" value={"\u20b9" + "0.00"} /><FinancialRow label="Discount" value={"\u20b9" + "0.00"} /><Box sx={{ borderTop: "1px solid var(--color-dashboard-border)", pt: 1, display: "flex", alignItems: "center", justifyContent: "space-between" }}><Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>Order amount</Typography><Typography sx={{ color: "var(--palette-primary-main)", fontWeight: "var(--font-weight-bold)", fontSize: "var(--font-body-font-size)" }}>{"\u20b9"}{orderAmount.toFixed(2)}</Typography></Box><label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--color-dashboard-muted-text)" }}><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />I agree to the terms &amp; conditions</label><Typography sx={{ fontSize: 10, color: "var(--color-dashboard-muted-text)" }}>Add or review vendor terms before creating the PO.</Typography></Box></Paper>
-        </Box>
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mt: 1.25, pt: 1.25, flexShrink: 0, borderTop: "1px solid var(--color-dashboard-border)" }}><Typography sx={{ color: "var(--palette-success-main)", fontSize: "var(--font-caption-font-size)" }}>{notice === "Draft saved" ? "" : notice}</Typography><Box sx={{ display: "flex", gap: 1 }}><Button variant="outlined" onClick={() => { setNotice(""); }} style={{ minWidth: "8rem", color: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)" }}>Save to draft</Button><Button variant="contained" onClick={() => { setNotice("Purchase order created"); }} disabled={!vendor || !deliveryDate || !billingAddress || !agreed} style={{ minWidth: "12rem", backgroundColor: "var(--palette-primary-main)", color: "var(--button-primary-hover-text-color)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)" }}>Create Purchase Order</Button></Box></Box>
-      </Box>
-    </Box>
+    <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
+      <div className="po-step__inner">
+        <header className="po-step__header">
+          <IconButton aria-label="Back to purchase order details" onClick={onBack} disabled={saving} size="small"><ArrowBackIcon /></IconButton>
+          <div>
+            <p className="po-step__eyebrow">Create purchase order / Step 2 of 2</p>
+            <h1 className="po-step__title">Add details of Order</h1>
+          </div>
+        </header>
+
+        <div className="po-step__indent-bar">
+          <span className="po-step__muted">Linked Indent</span>
+          <strong className="po-step__indent-id">{item.id}</strong>
+          <IndentStatusChip status={item.status} />
+          <span>{item.locationId?.name || ""}</span>
+          <span className="po-step__draft">{financialYear ? `Draft PO · FY ${financialYear}` : "Draft PO"}</span>
+        </div>
+
+        <div className="po-step__grid">
+          <DetailSection title="Order & delivery details" className="po-step__card">
+            <div className="po-step__form">
+              <Input size="free" required label="Purchase Order ID" value={poNumber} maxLength={40} placeholder={optionsLoading ? "Loading…" : "Enter purchase order ID"} onChange={(event) => setPoNumber(event.target.value)} />
+              <Input size="free" select required label="Vendor" value={vendor} onChange={(event) => (event.target.value === NEW_OPTION ? setVendorDialogOpen(true) : changeVendor(event.target.value))} disabled={optionsLoading} validationMessage={optionsLoading ? "Loading registered vendors…" : !vendors.length ? "No vendors yet. Choose “Add new vendor”." : vendor ? undefined : "Choose a registered supplier for this order"}>
+                <option value="" disabled>Select vendor</option>
+                {vendors.map((entry) => <option key={entry._id} value={entry._id}>{entry.name}</option>)}
+                <option value={NEW_OPTION}>+ Add new vendor</option>
+              </Input>
+
+              <fieldset className="po-step__deliver-to">
+                <legend className="po-step__label">Deliver to</legend>
+                <div className="po-step__radios">
+                  <RadioButton name="po-deliver-to" value="site" checked={deliveryMode === "site"} onChange={() => changeDeliveryMode("site")} label="Direct to site" />
+                  <RadioButton name="po-deliver-to" value="vendor" checked={deliveryMode === "vendor"} onChange={() => changeDeliveryMode("vendor")} label="Vendor address" />
+                </div>
+              </fieldset>
+
+              <Input size="free" type="date" required label="Expected Delivery" value={deliveryDate} onChange={(event) => setDeliveryDate(event.target.value)} />
+              <Input size="free" required label="Delivery Address" placeholder={deliveryMode === "vendor" ? "Vendor delivery address" : "Enter site delivery address"} value={deliveryAddress} maxLength={1000} onChange={(event) => setDeliveryAddress(event.target.value)} />
+
+              <Input size="free" select required label="Billing Address" value={billingAddressId} onChange={(event) => (event.target.value === NEW_OPTION ? setBillingDialogOpen(true) : setBillingAddressId(event.target.value))} disabled={optionsLoading} validationMessage={!optionsLoading && !billingAddresses.length ? "No billing addresses yet. Choose “Add new billing address”." : undefined}>
+                <option value="" disabled>Select billing address</option>
+                {billingAddresses.map((entry) => <option key={entry._id} value={entry._id}>{`${entry.label} — ${entry.address}`}</option>)}
+                <option value={NEW_OPTION}>+ Add new billing address</option>
+              </Input>
+              <Input size="free" type="textarea" label="Remarks" placeholder="Enter notes for vendor" value={remarks} maxLength={5000} onChange={(event) => setRemarks(event.target.value)} />
+
+              <div className="po-step__attachments">
+                <span className="po-step__label" id="po-step-attachments-label">Attachment</span>
+                <input ref={fileInputRef} hidden type="file" multiple accept={ATTACHMENT_TYPES} onChange={addFiles} />
+                <Button variant="outlined" fullWidth border={false} bgColor="var(--gray-100)" aria-describedby="po-step-attachments-label" disabled={saving || attachments.length >= MAX_ATTACHMENTS} onClick={() => fileInputRef.current?.click()}>+ Add quotation</Button>
+                {attachments.length > 0 && <ul className="po-step__files">
+                  {attachments.map((file, index) => (
+                    <li key={`${file.name}-${index}`}>
+                      <span>{file.name}</span>
+                      <Button variant="outlined" border={false} iconOnly icon="multiply" aria-label={`Remove ${file.name}`} disabled={saving} onClick={() => setAttachments((current) => current.filter((_, fileIndex) => fileIndex !== index))} />
+                    </li>
+                  ))}
+                </ul>}
+              </div>
+            </div>
+          </DetailSection>
+
+          <DetailSection title="Purchase summary" className="po-step__card">
+            <div className="po-step__summary">
+              <div className="po-step__summary-block">
+                <span className="po-step__muted">Vendor</span>
+                <span className={selectedVendor ? "po-step__summary-value" : "po-step__summary-empty"}>{selectedVendor?.name || "Not selected"}</span>
+              </div>
+              <div className="po-step__summary-block">
+                <span className="po-step__muted">Requested material</span>
+                <strong className="po-step__summary-value">{firstItem ? `${firstItem.materialName} · ${quantity} ${firstItem.unit}` : "—"}</strong>
+              </div>
+              <div className="po-step__rows">
+                <SummaryRow label="Subtotal" value={money(subtotal)} />
+                <SummaryRow label="CGST + SGST" value={money(tax)} />
+                <SummaryRow label="Discount" value={money(discountAmount)} />
+              </div>
+              <div className="po-step__total">
+                <strong>Order amount</strong>
+                <strong className="po-step__amount">{money(orderAmount)}</strong>
+              </div>
+              <label className="po-step__agree"><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I agree to the terms &amp; conditions</label>
+              <span className="po-step__muted">Add or review vendor terms before creating the PO.</span>
+            </div>
+          </DetailSection>
+        </div>
+
+        <footer className="po-step__footer">
+          <Tooltip title="Under development" arrow><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
+          <Button variant="contained" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
+        </footer>
+      </div>
+
+      <Dialog
+        open={vendorDialogOpen}
+        onClose={() => !vendorSaving && setVendorDialogOpen(false)}
+        title="Add vendor"
+        actions={<>
+          <Button variant="outlined" disabled={vendorSaving} onClick={() => setVendorDialogOpen(false)}>Cancel</Button>
+          <Button variant="contained" disabled={vendorSaving || !vendorForm.name.trim()} state={vendorSaving ? "running" : undefined} onClick={createVendor}>Save vendor</Button>
+        </>}
+      >
+        <Input size="free" autoFocus required label="Vendor name" value={vendorForm.name} onChange={(event) => setVendorForm((current) => ({ ...current, name: event.target.value }))} />
+        <Input size="free" label="Contact name" value={vendorForm.contactName} onChange={(event) => setVendorForm((current) => ({ ...current, contactName: event.target.value }))} />
+        <Input size="free" type="email" label="Email" value={vendorForm.email} onChange={(event) => setVendorForm((current) => ({ ...current, email: event.target.value }))} />
+        <Input size="free" type="tel" label="Phone" value={vendorForm.phone} onChange={(event) => setVendorForm((current) => ({ ...current, phone: event.target.value }))} />
+        <Input size="free" type="textarea" label="Address" value={vendorForm.address} onChange={(event) => setVendorForm((current) => ({ ...current, address: event.target.value }))} />
+      </Dialog>
+
+      <Dialog
+        open={billingDialogOpen}
+        onClose={() => !billingSaving && setBillingDialogOpen(false)}
+        title="Add billing address"
+        actions={<>
+          <Button variant="outlined" disabled={billingSaving} onClick={() => setBillingDialogOpen(false)}>Cancel</Button>
+          <Button variant="contained" disabled={billingSaving || !billingForm.label.trim() || !billingForm.address.trim()} state={billingSaving ? "running" : undefined} onClick={createBillingAddress}>Save address</Button>
+        </>}
+      >
+        <Input size="free" autoFocus required label="Label" placeholder="e.g. Registered office" maxLength={100} value={billingForm.label} onChange={(event) => setBillingForm((current) => ({ ...current, label: event.target.value }))} />
+        <Input size="free" type="textarea" required label="Address" maxLength={1000} value={billingForm.address} onChange={(event) => setBillingForm((current) => ({ ...current, address: event.target.value }))} />
+        <Input size="free" label="GSTIN" maxLength={15} value={billingForm.gstin} onChange={(event) => setBillingForm((current) => ({ ...current, gstin: event.target.value }))} />
+      </Dialog>
+    </div>
   );
 }
 
-
-function SummaryValue({ label, value, strong = false }) {
-  return <Box><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)", mb: 0.3 }}>{label}</Typography><Typography sx={{ fontWeight: strong ? "var(--font-weight-bold)" : "var(--font-weight-medium)" }}>{value}</Typography></Box>;
-}
-
-
-function FinancialRow({ label, value }) {
-  return <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>{label}</Typography><Typography sx={{ fontWeight: "var(--font-weight-semibold)", fontSize: "var(--font-caption-font-size)" }}>{value}</Typography></Box>;
+function SummaryRow({ label, value }) {
+  return <div className="po-step__row"><span className="po-step__muted">{label}</span><span>{value}</span></div>;
 }
