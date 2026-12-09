@@ -11,6 +11,8 @@ import PermMediaOutlinedIcon from "@mui/icons-material/PermMediaOutlined";
 import Button from "./atoms/Button/Button";
 import AppNavbar from "./AppNavbar";
 import PageLoader from "./PageLoader";
+import BottomActionBarSlot from "./molecules/BottomActionBar/BottomActionBarSlot";
+import BottomActionBarSlotContext from "./molecules/BottomActionBar/BottomActionBarSlotContext";
 import { logoutUser } from "../services/authService";
 
 const contractorMenuItems = [
@@ -27,6 +29,7 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
+  const [bottomBarSlot, setBottomBarSlot] = React.useState(null);
   const isSiteEngineer = pathname.startsWith("/site-engineer");
   const isProjectDetails = pathname.startsWith("/founder/project/");
   const isGalleryPage = pathname.endsWith("/assets");
@@ -85,7 +88,7 @@ export default function AppLayout() {
           );
         })}
       </Box>
-      <Box sx={{ flexShrink: 0, p: 1.5, borderTop: "1px solid var(--color-dashboard-border)" }}>
+      <Box sx={{ flexShrink: 0, display: "flex", alignItems: "center", height: "var(--bottom-bar-height)", boxSizing: "border-box", px: 1.5, borderTop: "var(--dashboard-border-width) solid var(--color-dashboard-border)" }}>
         <Button
           variant="contained"
           fullWidth
@@ -104,6 +107,7 @@ export default function AppLayout() {
   return (
     <Box sx={{ height: "100dvh", minHeight: 0, overflow: "hidden", bgcolor: "var(--color-dashboard-canvas)", color: "var(--color-organization-profile-text)" }}>
       <Box sx={{ display: "flex", alignItems: "stretch", height: "100%", minHeight: 0 }}>
+
         <Box
           component="aside"
           sx={{
@@ -122,20 +126,24 @@ export default function AppLayout() {
           {sidebar}
         </Box>
 
-        <Box sx={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0, height: "100%", overflow: "hidden" }}>
-          <AppNavbar
-            dashboard
-            siteEngineer={isSiteEngineer}
-            sticky={isProjectDetails}
-            onMobileMenuClick={() => setMobileSidebarOpen(true)}
-            showMobileDrawer={false}
-          />
-          <Box component="main" className="dashboard-content-scroll" sx={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", borderLeft: "1px solid var(--color-dashboard-border)", boxSizing: "border-box", p: isGalleryPage ? "22px" : 0 }}>
-            <Suspense fallback={<PageLoader />}>
-              <Outlet />
-            </Suspense>
+        <BottomActionBarSlotContext.Provider value={bottomBarSlot}>
+          <Box sx={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0, height: "100%", overflow: "hidden" }}>
+            <AppNavbar
+              dashboard
+              siteEngineer={isSiteEngineer}
+              sticky={isProjectDetails}
+              onMobileMenuClick={() => setMobileSidebarOpen(true)}
+              showMobileDrawer={false}
+            />
+            <Box component="main" className="dashboard-content-scroll" sx={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", borderLeft: "1px solid var(--color-dashboard-border)", boxSizing: "border-box", p: isGalleryPage ? "22px" : 0 }}>
+              <Suspense fallback={<PageLoader />}>
+                <Outlet />
+              </Suspense>
+            </Box>
+            <BottomActionBarSlot slotRef={setBottomBarSlot} />
           </Box>
-        </Box>
+        </BottomActionBarSlotContext.Provider>
+
       </Box>
       <Drawer
         anchor="left"

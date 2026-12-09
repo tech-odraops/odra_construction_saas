@@ -13,6 +13,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import Button from "../../Components/atoms/Button/Button";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { Icon } from "../../Components/atoms/Icon/Icon";
 import CreatePurchaseOrder from "./CreatePurchaseOrder";
 import IndentActionsModal from "./IndentActionsModal";
@@ -337,7 +338,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
           <ToggleButtonGroup exclusive value={area} onChange={(_e, value) => value && setArea(value)} aria-label="Material section" sx={{ p: 0.5, bgcolor: "var(--gray-100)", borderRadius: "var(--input-border-radius)", "& .MuiToggleButton-root": { border: 0, borderRadius: "var(--input-border-radius) !important", px: { xs: 2, sm: 5 }, py: 0.75, color: "var(--color-dashboard-muted-text)", fontWeight: "var(--font-weight-semibold)", textTransform: "none" }, "& .Mui-selected": { bgcolor: "var(--palette-background-paper) !important", color: "var(--color-organization-profile-text) !important", boxShadow: "var(--palette-base-shadow)" } }}>
             <ToggleButton value="Procurement">Procurement</ToggleButton><ToggleButton value="Inventory">Inventory</ToggleButton>
           </ToggleButtonGroup>
-          {area === "Procurement" && <Button variant="contained" startIcon={<AddIcon />} onClick={tab === 2 ? () => setGrnCreateTrigger((value) => value + 1) : () => { setEditingIndent(null); setForm(emptyIndentForm()); setAddingMaterial(false); setIndentIntro(true); setDialogOpen(true); }} disabled={tab === 2 && (!selectedLocationId || loading)} style={{ backgroundColor: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)", borderRadius: "var(--dashboard-button-radius)", paddingInline: "var(--button-padding-inline)", height: "var(--button-height)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)", whiteSpace: "nowrap" }}>{tab === 2 ? "New GRN" : "Create Indent"}</Button>}
         </Box>
 
         {!projectId && area === "Procurement" && (
@@ -360,7 +360,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
           <Tabs value={tab} onChange={(_e, value) => { setTab(value); if (value !== 2) setGrnCreateTrigger(0); }} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
             <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
           </Tabs>
-          {tab === 0 ? <Box sx={{ display: "grid", gap: 1 }}>
+          {tab === 0 ? <><Box sx={{ display: "grid", gap: 1 }}>
             {indentsLoading && Array.from({ length: 4 }, (_, index) => <IndentRowSkeleton key={`indent-skeleton-${index}`} />)}
             {indents.map((item) => <Paper key={item._id}component="div" role="button" tabIndex={0} onClick={() => setSelectedIndent(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedIndent(item); } }} sx={{ ...surfaceSx, display: "grid", gridTemplateColumns: { xs: "1fr auto", md: "minmax(190px, 1.35fr) repeat(3, minmax(125px, .8fr)) auto" }, alignItems: "center", gap: { xs: 1.25, md: 2 }, px: { xs: 1.25, sm: 1.75 }, py: 1.25, cursor: "pointer", transition: "background-color 120ms ease, border-color 120ms ease", "&:hover": { bgcolor: "var(--color-dashboard-canvas)", borderColor: "var(--color-dashboard-nav-active-border)" }, "&:focus-visible": { outline: "2px solid var(--palette-primary-main)", outlineOffset: 2 } }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
@@ -372,7 +372,13 @@ export default function Material({ embedded = false, projectId, projectName, soc
               <Info label="Material" value={item.material} />
               <IconButton aria-label={`More actions for ${item.id}`} onClick={(event) => { event.stopPropagation(); setActionsIndent(item); }} onKeyDown={(event) => event.stopPropagation()} sx={{ justifySelf: "end", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 36, height: 36, color: "var(--color-organization-profile-text)" }}><MoreHorizIcon /></IconButton>
             </Paper>)}
-          </Box> : tab === 1 ? <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>Delivery records will appear here.</Paper> : <SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} />}
+          </Box>
+          <BottomActionBar aria-label="Indent actions">
+            <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => { setEditingIndent(null); setForm(emptyIndentForm()); setAddingMaterial(false); setIndentIntro(true); setDialogOpen(true); }}>Create Indent</Button>
+          </BottomActionBar></> : tab === 1 ? <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>Delivery records will appear here.</Paper> : <><SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} />
+          <BottomActionBar aria-label="Site GRN actions">
+            <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setGrnCreateTrigger((value) => value + 1)} disabled={!selectedLocationId || loading}>New GRN</Button>
+          </BottomActionBar></>}
         </> : <InventoryList
           locations={inventoryLocations}
           selectedLocationId={inventoryLocationId}
@@ -591,10 +597,10 @@ function IndentDetail({ item, projectName, busy, onBack, onCreatePO, onMarkClose
           </Box>
         </Paper>
 
-        <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, flexWrap: "wrap", pt: 0.5 }}>
-          <Button variant="outlined" onClick={openFulfil} disabled={!canFulfil || detailLoading} style={{ width: "auto", minWidth: "10rem", color: "var(--palette-primary-main)" }}>Fulfill From Stock</Button>
-          <Button variant="contained" onClick={onCreatePO} disabled={!canFulfil || detailLoading} style={{ width: "auto", minWidth: "10rem", backgroundColor: "var(--palette-primary-main)", color: "var(--button-primary-hover-text-color)" }}>Create PO</Button>
-        </Box>
+        <BottomActionBar aria-label="Indent actions">
+          <Button variant="outlined" size="compact" onClick={openFulfil} disabled={!canFulfil || detailLoading}>Fulfill From Stock</Button>
+          <Button variant="contained" size="compact" onClick={onCreatePO} disabled={!canFulfil || detailLoading}>Create PO</Button>
+        </BottomActionBar>
       </Paper>
       <IndentActionsModal
         open={actionsOpen}

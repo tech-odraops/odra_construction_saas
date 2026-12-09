@@ -6,6 +6,7 @@ import WageModal from "../../Components/WageModal";
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import Button from '../../Components/atoms/Button/Button';
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import ChatModal from '../../Components/ChatModal';
 import axiosInstance from '../../utils/axiosInstance';
@@ -748,46 +749,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         ))}
       </Box>
 
-      <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 2, mt: 2.25, flexWrap: "wrap" }}>
-        <Box
-          component="button"
-          type="button"
-          aria-label="Add task"
-          onClick={() => setShowCreateTask(true)}
-          sx={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 1.1,
-            border: 0,
-            background: "transparent",
-            color: "#ff642d",
-            p: 0,
-            fontFamily: "inherit",
-            fontWeight: 600,
-            fontSize: 14,
-            cursor: "pointer",
-          }}
-        >
-          <Box
-            component="span"
-            sx={{
-              width: 45,
-              height: 45,
-              display: "grid",
-              placeItems: "center",
-              borderRadius: "11px",
-              background: "linear-gradient(180deg, #ff7040 0%, #ff572b 100%)",
-              boxShadow: "0 4px 10px rgba(255, 87, 43, 0.18)",
-              transition: "transform 0.16s ease, box-shadow 0.16s ease",
-              "button:hover &": { transform: "translateY(-1px)", boxShadow: "0 6px 13px rgba(255, 87, 43, 0.25)" },
-            }}
-          >
-            <AddOutlinedIcon sx={{ fontSize: 22, color: "#ffffff" }} />
-          </Box>
-          <Box component="span">Add Task</Box>
-        </Box>
-      </Box>
+      <BottomActionBar aria-label="Task actions">
+        <Button variant="contained" size="compact" startIcon={<AddOutlinedIcon />} onClick={() => setShowCreateTask(true)}>Add Task</Button>
+      </BottomActionBar>
     </Box>
   );
 

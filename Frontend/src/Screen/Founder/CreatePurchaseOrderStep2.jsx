@@ -1,6 +1,7 @@
 import { Box, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Button from "../../Components/atoms/Button/Button";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 
 const surfaceSx = { bgcolor: "var(--color-dashboard-surface)", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--dashboard-container-radius)", boxShadow: "none" };
 
@@ -24,7 +25,13 @@ export default function CreatePurchaseOrderStep2({ item, orderAmount, vendor, se
           </Box></Paper>
           <Paper sx={{ ...panelSx, display: "flex", flexDirection: "column" }}><Typography sx={titleSx}>Purchase summary</Typography><Box sx={{ p: { xs: 1.5, md: 2 }, display: "grid", gap: 1, alignContent: "start", flex: 1 }}><SummaryValue label="Vendor" value={vendor ? (vendor === "vendor-1" ? "Shree Ganesh Suppliers" : vendor === "vendor-2" ? "BuildMart Materials" : "Odisha Cement & Steel") : "Not selected"} /><Box sx={{ borderTop: "1px solid var(--color-dashboard-border)", pt: 1 }}><SummaryValue label="Requested material" value={`${item.material || "Brick"} \u00b7 1 set`} strong /></Box><FinancialRow label="Subtotal" value={`\u20b9${orderAmount.toFixed(2)}`} /><FinancialRow label="CGST + SGST" value={"\u20b9" + "0.00"} /><FinancialRow label="Discount" value={"\u20b9" + "0.00"} /><Box sx={{ borderTop: "1px solid var(--color-dashboard-border)", pt: 1, display: "flex", alignItems: "center", justifyContent: "space-between" }}><Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>Order amount</Typography><Typography sx={{ color: "var(--palette-primary-main)", fontWeight: "var(--font-weight-bold)", fontSize: "var(--font-body-font-size)" }}>{"\u20b9"}{orderAmount.toFixed(2)}</Typography></Box><label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--color-dashboard-muted-text)" }}><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />I agree to the terms &amp; conditions</label><Typography sx={{ fontSize: 10, color: "var(--color-dashboard-muted-text)" }}>Add or review vendor terms before creating the PO.</Typography></Box></Paper>
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mt: 1.25, pt: 1.25, flexShrink: 0, borderTop: "1px solid var(--color-dashboard-border)" }}><Typography sx={{ color: "var(--palette-success-main)", fontSize: "var(--font-caption-font-size)" }}>{notice === "Draft saved" ? "" : notice}</Typography><Box sx={{ display: "flex", gap: 1 }}><Button variant="outlined" onClick={() => { setNotice(""); }} style={{ minWidth: "8rem", color: "var(--palette-primary-main)", borderColor: "var(--palette-primary-main)" }}>Save to draft</Button><Button variant="contained" onClick={() => { setNotice("Purchase order created"); }} disabled={!vendor || !deliveryDate || !billingAddress || !agreed} style={{ minWidth: "12rem", backgroundColor: "var(--palette-primary-main)", color: "var(--button-primary-hover-text-color)", fontWeight: "var(--font-weight-bold)", opacity: "var(--effect-visible-opacity)" }}>Create Purchase Order</Button></Box></Box>
+        <BottomActionBar align="between" aria-label="Purchase order actions">
+          <Typography sx={{ color: "var(--palette-success-main)", fontSize: "var(--font-caption-font-size)" }}>{notice === "Draft saved" ? "" : notice}</Typography>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: "var(--bottom-bar-gap)" }}>
+            <Button variant="outlined" size="compact" onClick={() => { setNotice(""); }}>Save to draft</Button>
+            <Button variant="contained" size="compact" onClick={() => { setNotice("Purchase order created"); }} disabled={!vendor || !deliveryDate || !billingAddress || !agreed}>Create Purchase Order</Button>
+          </Box>
+        </BottomActionBar>
       </Box>
     </Box>
   );

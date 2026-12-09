@@ -1918,23 +1918,6 @@ main,
   gap: 8px;
 }
 
-.create-task-form__done {
-  min-height: 3rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: linear-gradient(90deg, #ff642d, #ff5a2b);
-  color: #fff;
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 5px 12px rgba(255, 91, 43, 0.16);
-}
-
-.create-task-form__done:hover {
-  background: #ec5125;
-}
-
 .task-progress-page {
   display: flex;
   min-height: 100%;

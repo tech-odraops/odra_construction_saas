@@ -1,6 +1,7 @@
 import { Avatar, Box, IconButton, MenuItem, Paper, TextField, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Button from "../../Components/atoms/Button/Button";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { Icon } from "../../Components/atoms/Icon/Icon";
 
 const surfaceSx = { bgcolor: "var(--color-dashboard-surface)", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--dashboard-container-radius)", boxShadow: "none" };
@@ -52,7 +53,10 @@ export default function CreatePurchaseOrderStep1({ item, quantity, setQuantity, 
             </Box>
           </Paper>
         </Box>
-        <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 1.25, pt: 1.25, flexShrink: 0, borderTop: "1px solid var(--color-dashboard-border)" }}><Button variant="outlined" onClick={onBack} style={{ minWidth: "7.5rem", color: "var(--color-dashboard-muted-text)" }}>Back</Button><Button variant="contained" onClick={onNext} style={{ minWidth: "11rem", backgroundColor: "var(--palette-primary-main)", color: "var(--button-primary-hover-text-color)" }}>Next</Button></Box>
+        <BottomActionBar aria-label="Purchase order actions">
+          <Button variant="outlined" size="compact" onClick={onBack}>Back</Button>
+          <Button variant="contained" size="compact" onClick={onNext}>Next</Button>
+        </BottomActionBar>
       </Box>
     </Box>
   );
