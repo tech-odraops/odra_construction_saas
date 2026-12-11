@@ -1,0 +1,36 @@
+.bottom-action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--bottom-bar-gap);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--bottom-bar-height);
+  padding: var(--bottom-bar-padding-block) var(--bottom-bar-padding-inline);
+  background-color: var(--color-dashboard-surface);
+  border-top: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.bottom-action-bar--start {
+  justify-content: flex-start;
+}
+
+.bottom-action-bar--between {
+  justify-content: space-between;
+}
+
+/* Layout slot: mirrors the sidebar's left/bottom borders so the bar lines up with the Logout row. */
+.bottom-action-bar-slot {
+  flex-shrink: 0;
+  min-width: 0;
+  border-left: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-bottom: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.bottom-action-bar-slot:empty {
+  display: none;
+}

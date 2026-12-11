@@ -1,5 +1,6 @@
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Input from "../../Components/atoms/Input/Input";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
@@ -7,7 +8,7 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import { INDENT_STATUS_TONES } from "./indentStatus";
 import "./CreatePurchaseOrder.css";
 
-const money = (value) => `\u20b9${value.toFixed(2)}`;
+const money = (value) => `₹${value.toFixed(2)}`;
 
 
 export function IndentStatusChip({ status }) {
@@ -76,10 +77,10 @@ export default function CreatePurchaseOrderStep1({ embedded = false, item, first
           </DetailSection>
         </div>
 
-        <footer className="po-step__footer">
-          <Button variant="outlined" onClick={onBack}>Back</Button>
-          <Button variant="contained" onClick={onNext} disabled={!canContinue}>Next</Button>
-        </footer>
+        <BottomActionBar aria-label="Purchase order actions">
+          <Button variant="outlined" size="compact" onClick={onBack}>Back</Button>
+          <Button variant="contained" size="compact" onClick={onNext} disabled={!canContinue}>Next</Button>
+        </BottomActionBar>
       </div>
     </div>
   );

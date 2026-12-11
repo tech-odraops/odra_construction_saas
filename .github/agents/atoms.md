@@ -298,6 +298,29 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   />
   ```
 
+### BottomActionBar (molecule)
+
+- Source: `Frontend/src/Components/molecules/BottomActionBar/BottomActionBar.jsx`
+- Styles: `Frontend/src/Components/molecules/BottomActionBar/BottomActionBar.css`
+- Import:
+
+  ```jsx
+  import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
+  ```
+
+- Page-level footer for primary actions (for example Save to draft / Create Purchase Order). The page renders its own buttons as children.
+- Renders only on project module routes (`/founder/project/:id`, `/founder/projects/:id/*`, `/site-engineer/projects/:id/*`); returns `null` elsewhere.
+- Inside `AppLayout` it is portalled into a slot under the scrolling content area, so it stays at the bottom of the viewport, right of the sidebar, level with the Logout row. Both use `--bottom-bar-height`. Outside `AppLayout` (e.g. Storybook) it renders inline as a sticky footer.
+- Props: `children`, `align` (`end` default, `between`, `start`), `className`, `aria-label` (default "Page actions").
+- Render at most one per page. The scroll area shrinks automatically, so no extra bottom padding is needed.
+
+  ```jsx
+  <BottomActionBar>
+    <Button variant="outlined" size="compact" onClick={saveDraft}>Save to draft</Button>
+    <Button variant="contained" size="compact" onClick={submit} disabled={!canSubmit}>Create Purchase Order</Button>
+  </BottomActionBar>
+  ```
+
 ### Popup notifications
 
 - Atom source: `Frontend/src/Components/atoms/Popup/Popup.jsx`

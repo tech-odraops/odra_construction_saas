@@ -2,6 +2,7 @@ import React from "react";
 import { Tooltip } from "@mui/material";
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
 import Input from "../../Components/atoms/Input/Input";
@@ -165,10 +166,10 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
           </DetailSection>
         </div>
 
-        <footer className="po-step__footer">
+        <BottomActionBar align="between" aria-label="Purchase order actions">
           <Tooltip title="Under development" arrow><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
           <Button variant="contained" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
-        </footer>
+        </BottomActionBar>
       </div>
 
       <Dialog

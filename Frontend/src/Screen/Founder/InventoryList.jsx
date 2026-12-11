@@ -29,6 +29,8 @@ import { getId, stockRowView } from "../../utils/inventoryApi";
 import InventoryStockUpdate from "./InventoryStockUpdate";
 import MaterialDetail from "./MaterialDetail";
 import InventorySelectorModal from "./InventorySelectorModal";
+import ActionButton from "../../Components/atoms/Button/Button";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 
 const surfaceSx = {
   bgcolor: "var(--color-dashboard-surface)",
@@ -272,25 +274,21 @@ export default function InventoryList({
         >
           <FilterListIcon />
         </IconButton>
-        {tab === 0 && (
-          <Button
+      </Box>
+
+      {tab === 0 && (
+        <BottomActionBar aria-label="Inventory actions">
+          <ActionButton
             variant="contained"
+            size="compact"
             startIcon={<AddIcon />}
             onClick={openMaterialDialog}
             disabled={!selectedLocation || locationsLoading}
-            sx={{
-              bgcolor: "var(--palette-primary-main)",
-              borderRadius: "var(--dashboard-button-radius)",
-              fontWeight: "var(--font-weight-bold)",
-              px: 2.5,
-              height: 40,
-              "&:hover": { bgcolor: "var(--palette-primary-dark)" }
-            }}
           >
             Add Material
-          </Button>
-        )}
-      </Box>
+          </ActionButton>
+        </BottomActionBar>
+      )}
 
       <Button
         onClick={() => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Box, Dialog, IconButton, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -14,6 +14,7 @@ import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import usePopup from "../../contexts/usePopup";
 import TaskUnitsManager from "./TaskUnitsManager";
 import Button from "../../Components/atoms/Button/Button";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import CameraCapture from "../../Components/atoms/CameraCapture/CameraCapture";
 import ImageCropDialog from "../../Components/atoms/ImageCropDialog/ImageCropDialog";
 import { getAssets } from "../../services/assetService";
@@ -47,6 +48,7 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
   const [nameError, setNameError] = useState(false);
   const [dateRangeError, setDateRangeError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const formId = useId();
   const [unitsManagerOpen, setUnitsManagerOpen] = useState(false);
 
   const activeCategories = categories.filter((category) => category.isActive !== false);
@@ -242,7 +244,7 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
         <Typography component="h1">Create Task</Typography>
       </Box>
 
-      <Box component="form" className="create-task-form" onSubmit={handleSubmit}>
+      <Box component="form" id={formId} className="create-task-form" onSubmit={handleSubmit}>
         <TextField
           value={name}
           onChange={(event) => {
@@ -411,11 +413,12 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
             helperText={dateRangeError ? "End date must be greater than or equal to the start date." : null}
           />
         </Box>
-
-        <button type="submit" className="create-task-form__done" disabled={submitting || loading || !categories.length || !units.some((unit) => unit.isActive !== false)}>
-          {loading ? "Loading options…" : submitting ? "Creating…" : "Done"}
-        </button>
       </Box>
+      <BottomActionBar aria-label="Create task actions">
+        <Button type="submit" form={formId} variant="contained" size="compact" disabled={submitting || loading || !categories.length || !units.some((unit) => unit.isActive !== false)}>
+          {loading ? "Loading options…" : submitting ? "Creating…" : "Done"}
+        </Button>
+      </BottomActionBar>
       <TaskUnitsManager open={unitsManagerOpen} onClose={() => setUnitsManagerOpen(false)} onUnitsChange={onUnitsChange} />
       <Dialog
         open={categoryPickerOpen}
