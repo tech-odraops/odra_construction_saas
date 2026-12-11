@@ -243,6 +243,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     const matchesQuick = quickFilters.every((filter) => (
       filter === "In Progress" ? task.status === "In Progress"
         : filter === "Delayed" ? isTaskDelayed(task)
+          : filter === "Task open issue" ? task.openIssueCount > 0
           : true
     ));
     const matchesSchedule = !scheduleFilter.length
@@ -276,9 +277,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         getTasks(id).then(setTasks).catch((error) => toast.error(error.response?.data?.message || "Could not refresh tasks."));
       }
     };
-    ["task:created", "task:updated", "task:deleted", "task:assignee-added", "task:assignee-removed", "task:progress-updated", "task:attachment-added", "task:attachment-removed"].forEach((eventName) => socket.on(eventName, refreshIfProjectTask));
+    ["task:created", "task:updated", "task:deleted", "task:assignee-added", "task:assignee-removed", "task:progress-updated", "task:attachment-added", "task:attachment-removed", "task:issue-created", "task:issue-status-updated"].forEach((eventName) => socket.on(eventName, refreshIfProjectTask));
     return () => {
-      ["task:created", "task:updated", "task:deleted", "task:assignee-added", "task:assignee-removed", "task:progress-updated", "task:attachment-added", "task:attachment-removed"].forEach((eventName) => socket.off(eventName, refreshIfProjectTask));
+      ["task:created", "task:updated", "task:deleted", "task:assignee-added", "task:assignee-removed", "task:progress-updated", "task:attachment-added", "task:attachment-removed", "task:issue-created", "task:issue-status-updated"].forEach((eventName) => socket.off(eventName, refreshIfProjectTask));
     };
   }, [socket, id, tasks]);
 
@@ -429,8 +430,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap", mb: 2.5 }}>
         {["In Progress", "Task with Work order", "Delayed", "Task open issue"].map((filter) => {
-          // Work order and open issue have no data to filter on yet, so they stay display-only.
-          const isToggle = filter === "In Progress" || filter === "Delayed";
+          // Work order has no data to filter on yet, so it stays display-only.
+          const isToggle = filter !== "Task with Work order";
           const isActive = quickFilters.includes(filter);
           return (
           <Box
