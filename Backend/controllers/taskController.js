@@ -9,6 +9,7 @@ const TaskCategory = require("../models/TaskCategory");
 const TaskUnit = require("../models/TaskUnit");
 const TaskActivity = require("../models/TaskActivity");
 const TaskProgress = require("../models/TaskProgress");
+const TaskIssue = require("../models/TaskIssue");
 const Asset = require("../models/Asset");
 const { GetObjectCommand } = require("@aws-sdk/client-s3");
 const { s3Client, bucketName } = require("../utils/awsS3");
@@ -530,6 +531,30 @@ exports.getTasks = async (req, res) => {
             Task.countDocuments(filter)
         ]);
 
+        // 11. Count unresolved issues per task (Open or In Progress)
+        const openIssueCounts = tasks.length
+            ? await TaskIssue.aggregate([
+                {
+                    $match: {
+                        organizationId: new mongoose.Types.ObjectId(organizationId),
+                        projectId: project._id,
+                        taskId: { $in: tasks.map(task => task._id) },
+                        status: { $in: ["Open", "In Progress"] }
+                    }
+                },
+                { $group: { _id: "$taskId", count: { $sum: 1 } } }
+            ])
+            : [];
+
+        const openIssueCountByTask = new Map(
+            openIssueCounts.map(item => [item._id.toString(), item.count])
+        );
+
+        const tasksWithIssueCounts = tasks.map(task => ({
+            ...task.toJSON(),
+            openIssueCount: openIssueCountByTask.get(task._id.toString()) || 0
+        }));
+
         return res.status(200).json({
             success: true,
             pagination: {
@@ -541,7 +566,7 @@ exports.getTasks = async (req, res) => {
                 hasPreviousPage: currentPage > 1
             },
             count: tasks.length,
-            tasks
+            tasks: tasksWithIssueCounts
         });
 
     } catch (error) {
