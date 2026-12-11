@@ -294,9 +294,9 @@ export default function TaskProgressDetails({
       });
       getTaskActivity(taskId).then(setActivities).catch(() => {});
       setEditNameOpen(false);
-      toast.success("Task name updated.");
+      toast.success("Task details updated.");
     } catch (error) {
-      toast.error(error.response?.data?.message || "Could not update task name.");
+      toast.error(error.response?.data?.message || "Could not update task details.");
     } finally {
       setSavingName(false);
     }
