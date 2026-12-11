@@ -152,6 +152,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [scheduleAnchor, setScheduleAnchor] = useState(null);
   const [scheduleDraft, setScheduleDraft] = useState([]);
   const [scheduleFilter, setScheduleFilter] = useState([]);
+  const [quickFilters, setQuickFilters] = useState([]);
   const [statusAnchor, setStatusAnchor] = useState(null);
   const [statusDraft, setStatusDraft] = useState([]);
   const [statusFilter, setStatusFilter] = useState([]);
@@ -225,12 +226,32 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     progress: task.totalQuantity > 0 ? Math.min(100, Math.round((task.progressQuantity / task.totalQuantity) * 100)) : 0,
     category: typeof task.categoryId === "object" ? task.categoryId?.name : "",
   }));
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // Same rule as the backend overdue job: past endDate and not completed.
+  const isTaskDelayed = (task) => Boolean(task.endDate) && new Date(task.endDate) < now && task.status !== "Completed";
+  // Schedule windows are based on the task's end (due) date, counted in whole days from today.
+  const isDueWithinDays = (task, days) => {
+    if (!task.endDate) return false;
+    const due = new Date(task.endDate);
+    const windowEnd = new Date(startOfToday);
+    windowEnd.setDate(windowEnd.getDate() + days);
+    return due >= startOfToday && due < windowEnd;
+  };
+  const scheduleDays = { today: 1, next3: 3, next7: 7 };
   const visibleTasks = allTasks.filter((task) => {
+    const matchesQuick = quickFilters.every((filter) => (
+      filter === "In Progress" ? task.status === "In Progress"
+        : filter === "Delayed" ? isTaskDelayed(task)
+          : true
+    ));
+    const matchesSchedule = !scheduleFilter.length
+      || scheduleFilter.some((option) => isDueWithinDays(task, scheduleDays[option]));
     const matchesStatus = !statusFilter.length || statusFilter.includes(task.status);
     const matchesCategory = !categoryFilter.length || categoryFilter.includes(task.category);
     const query = taskSearch.trim().toLowerCase();
     const matchesSearch = !query || `${task.taskNumber} ${task.title}`.toLowerCase().includes(query);
-    return matchesStatus && matchesCategory && matchesSearch;
+    return matchesQuick && matchesSchedule && matchesStatus && matchesCategory && matchesSearch;
   });
 
   useEffect(() => {
@@ -407,9 +428,22 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       </Box>
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap", mb: 2.5 }}>
-        {["In Progress", "Task with Work order", "Delayed", "Task open issue"].map((filter) => (
+        {["In Progress", "Task with Work order", "Delayed", "Task open issue"].map((filter) => {
+          // Work order and open issue have no data to filter on yet, so they stay display-only.
+          const isToggle = filter === "In Progress" || filter === "Delayed";
+          const isActive = quickFilters.includes(filter);
+          return (
           <Box
             key={filter}
+            {...(isToggle ? {
+              component: "button",
+              type: "button",
+              "aria-pressed": isActive,
+              className: isActive ? "task-quick-filter task-quick-filter--active" : "task-quick-filter",
+              onClick: () => setQuickFilters((current) => (current.includes(filter)
+                ? current.filter((value) => value !== filter)
+                : [...current, filter])),
+            } : {})}
             sx={{
               display: "inline-flex",
               alignItems: "center",
@@ -435,7 +469,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               {filter}
             </Box>
           </Box>
-        ))}
+          );
+        })}
         {["Schedule", "Status", "Category"].map((filter) => (
           <Box
             key={filter}
