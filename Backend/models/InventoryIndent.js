@@ -26,6 +26,8 @@ const indentLineSchema = new mongoose.Schema({
 
 const inventoryIndentSchema = new mongoose.Schema(
   {
+    indentId: { type: String, trim: true, default: "" },
+    assignedToName: { type: String, trim: true, default: "" },
     organizationId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Organization",

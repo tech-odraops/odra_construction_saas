@@ -24,6 +24,7 @@ import IndentActionsModal from "./IndentActionsModal";
 import InventoryDeliveries from "./InventoryDeliveries";
 import InventoryList from "./InventoryList";
 import SiteGrnPanel from "./SiteGrnPanel";
+import CreateIndentWorkflow from "./CreateIndentWorkflow";
 import axios from "../../utils/axiosInstance";
 import usePopup from "../../contexts/usePopup";
 
@@ -106,10 +107,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
       const locationUrl = projectId
         ? `/inventory/locations?projectId=${encodeURIComponent(projectId)}`
         : "/inventory/locations";
-      const [locationResponse, materialResponse] = await Promise.all([
-        axios.get(locationUrl),
-        axios.get("/inventory/materials")
-      ]);
+      const locationResponse = await axios.get(locationUrl);
       const projectSites = (locationResponse.data.locations || [])
         .filter((location) => location.type === "project_site");
       const projectLocation = projectSites.find((location) =>
@@ -128,7 +126,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
           ? current
           : projectLocation._id
       );
-      setMaterials(materialResponse.data.materials || []);
     } catch (error) {
       showPopup({
         variant: "error",
