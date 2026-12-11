@@ -36,6 +36,7 @@ const {
     getTaskProgress,
     uploadTaskProgressAttachments,
     uploadTaskAttachments,
+    uploadTaskGalleryAttachments,
     removeTaskAttachment,
     getTaskActivity
 } = require("../controllers/taskController");
@@ -443,6 +444,9 @@ router.delete(
  *               completedQuantity:
  *                 type: number
  *                 example: 25
+ *               noProgress:
+ *                 type: boolean
+ *                 description: Set to true with completedQuantity 0 to record a no-progress day.
  *               description:
  *                 type: string
  *                 example: Completed 25 units of foundation excavation.
@@ -622,6 +626,14 @@ router.post(
     ensureTaskEditable,
     upload.array("images", 10),
     uploadTaskAttachments
+);
+
+router.post(
+    "/:id/attachments/gallery",
+    authen,
+    validateRoles(["Founder", "Site Engineer"]),
+    ensureTaskEditable,
+    uploadTaskGalleryAttachments
 );
 
 /**

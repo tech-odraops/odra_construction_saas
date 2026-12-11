@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useSelector } from "react-redux";
 import { selectUserId } from "../../redux/slices/authSlice";
 import Footer from '../../Components/Footer';
@@ -6,9 +6,11 @@ import WageModal from "../../Components/WageModal";
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import Button from '../../Components/atoms/Button/Button';
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import ChatModal from '../../Components/ChatModal';
 import axiosInstance from '../../utils/axiosInstance';
+import { addProjectStockByName } from "../../utils/inventoryApi";
 import { useTranslation } from "react-i18next";
 import MiscExpenseModal from "../../Components/MiscExpenseModal";
 import AddMiscExpenseModal from "../../Components/AddMiscExpenseModal";
@@ -48,6 +50,7 @@ import {
   getTaskUnits,
   updateTask,
   uploadTaskAttachments,
+  uploadTaskGalleryAttachments,
 } from "../../services/taskService";
 
 function getAssignedSiteEngineers(project) {
@@ -122,6 +125,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [taskMetaLoading, setTaskMetaLoading] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [openInventoryModal, setOpenInventoryModal] = useState(false);
+  const [inventorySaving, setInventorySaving] = useState(false);
   const [inventoryForm, setInventoryForm] = useState({
     name: "",
     unit: "",
@@ -149,6 +153,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [scheduleAnchor, setScheduleAnchor] = useState(null);
   const [scheduleDraft, setScheduleDraft] = useState([]);
   const [scheduleFilter, setScheduleFilter] = useState([]);
+  const [quickFilters, setQuickFilters] = useState([]);
   const [statusAnchor, setStatusAnchor] = useState(null);
   const [statusDraft, setStatusDraft] = useState([]);
   const [statusFilter, setStatusFilter] = useState([]);
@@ -222,12 +227,33 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     progress: task.totalQuantity > 0 ? Math.min(100, Math.round((task.progressQuantity / task.totalQuantity) * 100)) : 0,
     category: typeof task.categoryId === "object" ? task.categoryId?.name : "",
   }));
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // Same rule as the backend overdue job: past endDate and not completed.
+  const isTaskDelayed = (task) => Boolean(task.endDate) && new Date(task.endDate) < now && task.status !== "Completed";
+  // Schedule windows are based on the task's end (due) date, counted in whole days from today.
+  const isDueWithinDays = (task, days) => {
+    if (!task.endDate) return false;
+    const due = new Date(task.endDate);
+    const windowEnd = new Date(startOfToday);
+    windowEnd.setDate(windowEnd.getDate() + days);
+    return due >= startOfToday && due < windowEnd;
+  };
+  const scheduleDays = { today: 1, next3: 3, next7: 7 };
   const visibleTasks = allTasks.filter((task) => {
+    const matchesQuick = quickFilters.every((filter) => (
+      filter === "In Progress" ? task.status === "In Progress"
+        : filter === "Delayed" ? isTaskDelayed(task)
+          : filter === "Task open issue" ? task.openIssueCount > 0
+          : true
+    ));
+    const matchesSchedule = !scheduleFilter.length
+      || scheduleFilter.some((option) => isDueWithinDays(task, scheduleDays[option]));
     const matchesStatus = !statusFilter.length || statusFilter.includes(task.status);
     const matchesCategory = !categoryFilter.length || categoryFilter.includes(task.category);
     const query = taskSearch.trim().toLowerCase();
     const matchesSearch = !query || `${task.taskNumber} ${task.title}`.toLowerCase().includes(query);
-    return matchesStatus && matchesCategory && matchesSearch;
+    return matchesQuick && matchesSchedule && matchesStatus && matchesCategory && matchesSearch;
   });
 
   useEffect(() => {
@@ -252,9 +278,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         getTasks(id).then(setTasks).catch((error) => toast.error(error.response?.data?.message || "Could not refresh tasks."));
       }
     };
-    ["task:created", "task:updated", "task:deleted", "task:assignee-added", "task:assignee-removed", "task:progress-updated", "task:attachment-added", "task:attachment-removed"].forEach((eventName) => socket.on(eventName, refreshIfProjectTask));
+    ["task:created", "task:updated", "task:deleted", "task:assignee-added", "task:assignee-removed", "task:progress-updated", "task:attachment-added", "task:attachment-removed", "task:issue-created", "task:issue-status-updated"].forEach((eventName) => socket.on(eventName, refreshIfProjectTask));
     return () => {
-      ["task:created", "task:updated", "task:deleted", "task:assignee-added", "task:assignee-removed", "task:progress-updated", "task:attachment-added", "task:attachment-removed"].forEach((eventName) => socket.off(eventName, refreshIfProjectTask));
+      ["task:created", "task:updated", "task:deleted", "task:assignee-added", "task:assignee-removed", "task:progress-updated", "task:attachment-added", "task:attachment-removed", "task:issue-created", "task:issue-status-updated"].forEach((eventName) => socket.off(eventName, refreshIfProjectTask));
     };
   }, [socket, id, tasks]);
 
@@ -404,9 +430,22 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       </Box>
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap", mb: 2.5 }}>
-        {["In Progress", "Task with Work order", "Delayed", "Task open issue"].map((filter) => (
+        {["In Progress", "Task with Work order", "Delayed", "Task open issue"].map((filter) => {
+          // Work order has no data to filter on yet, so it stays display-only.
+          const isToggle = filter !== "Task with Work order";
+          const isActive = quickFilters.includes(filter);
+          return (
           <Box
             key={filter}
+            {...(isToggle ? {
+              component: "button",
+              type: "button",
+              "aria-pressed": isActive,
+              className: isActive ? "task-quick-filter task-quick-filter--active" : "task-quick-filter",
+              onClick: () => setQuickFilters((current) => (current.includes(filter)
+                ? current.filter((value) => value !== filter)
+                : [...current, filter])),
+            } : {})}
             sx={{
               display: "inline-flex",
               alignItems: "center",
@@ -432,7 +471,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               {filter}
             </Box>
           </Box>
-        ))}
+          );
+        })}
         {["Schedule", "Status", "Category"].map((filter) => (
           <Box
             key={filter}
@@ -745,46 +785,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         ))}
       </Box>
 
-      <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 2, mt: 2.25, flexWrap: "wrap" }}>
-        <Box
-          component="button"
-          type="button"
-          aria-label="Add task"
-          onClick={() => setShowCreateTask(true)}
-          sx={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 1.1,
-            border: 0,
-            background: "transparent",
-            color: "#ff642d",
-            p: 0,
-            fontFamily: "inherit",
-            fontWeight: 600,
-            fontSize: 14,
-            cursor: "pointer",
-          }}
-        >
-          <Box
-            component="span"
-            sx={{
-              width: 45,
-              height: 45,
-              display: "grid",
-              placeItems: "center",
-              borderRadius: "11px",
-              background: "linear-gradient(180deg, #ff7040 0%, #ff572b 100%)",
-              boxShadow: "0 4px 10px rgba(255, 87, 43, 0.18)",
-              transition: "transform 0.16s ease, box-shadow 0.16s ease",
-              "button:hover &": { transform: "translateY(-1px)", boxShadow: "0 6px 13px rgba(255, 87, 43, 0.25)" },
-            }}
-          >
-            <AddOutlinedIcon sx={{ fontSize: 22, color: "#ffffff" }} />
-          </Box>
-          <Box component="span">Add Task</Box>
-        </Box>
-      </Box>
+      <BottomActionBar aria-label="Task actions">
+        <Button variant="contained" size="compact" startIcon={<AddOutlinedIcon />} onClick={() => setShowCreateTask(true)}>Add Task</Button>
+      </BottomActionBar>
     </Box>
   );
 
@@ -840,8 +843,17 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   };
 
   const handleAddInventory = async () => {
+    if (inventorySaving) return;
+    const quantity = Number(inventoryForm.quantity);
+    const unitPrice = Number(inventoryForm.pricePerUnit);
+    if (!inventoryForm.name.trim() || !inventoryForm.unit.trim() || !(quantity > 0)
+      || inventoryForm.pricePerUnit === "" || !(unitPrice >= 0)) {
+      toast.error("Enter the material name, unit, a quantity above zero and a unit price.");
+      return;
+    }
+    setInventorySaving(true);
     try {
-      await axiosInstance.post(`/inventory/${id}`, inventoryForm);
+      await addProjectStockByName({ projectId: id, ...inventoryForm, quantity, unitPrice });
       toast.success("Inventory added");
       setOpenInventoryModal(false);
       setInventoryForm({
@@ -854,8 +866,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         purchaseDate: new Date().toISOString().split("T")[0],
       });
     } catch (error) {
-      console.error("Add inventory error:", error);
-      toast.error(error.response?.data?.message || "Failed to add inventory");
+      toast.error(error.response?.data?.message || error.message || "Failed to add inventory");
+    } finally {
+      setInventorySaving(false);
     }
   };
 
@@ -949,7 +962,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     }
   };
 
-  const fetchProject = async () => {
+  const fetchProject = useCallback(async () => {
     try {
       const res = await axiosInstance.get(`/projects/${id}`);
       console.log(res);
@@ -963,7 +976,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       toast.error("Error fetching project");
       setLoading(false);
     }
-  };
+  }, [id]);
 
   // handle open edit modal function
   const handleOpenEdit = () => {
@@ -974,7 +987,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   // update title function
   const updateProjectTitle = async () => {
     try {
-      const response = await axiosInstance.patch(
+      await axiosInstance.patch(
         `/projects/${id}/title`,
         {
           title: newTitle
@@ -1088,7 +1101,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       authenticatedSocket.disconnect();
       socketRef.current = null;
     };
-  }, [id, isSiteEngineer, navigate, projectListPath]);
+  }, [id, isSiteEngineer, navigate, projectListPath, fetchProject]);
 
   console.log(project)
 
@@ -1177,7 +1190,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             </Box>
 
             {/* MANAGE SITE MEMBERS */}
-            {!isSiteEngineer && <Box
+            {!isSiteEngineer && project.status !== "Completed" && <Box
               sx={{
                 backgroundColor: "#fff",
                 borderRadius: "16px",
@@ -1293,9 +1306,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               className="project-overview-grid"
               sx={{
                 display: "grid",
-                gridTemplateColumns: { xs: "1fr", md: "2fr 1fr" },
-                gap: 4,
-                mb: 5,
+                gridTemplateColumns: "1fr",
+                gap: 2,
+                mb: 1.5,
               }}
             >
               {/* LEFT: DETAILS */}
@@ -1304,7 +1317,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 sx={{
                   backgroundColor: "#fff",
                   borderRadius: "16px",
-                  p: 4,
+                  p: 2,
                   boxShadow: "0 12px 30px rgba(0,0,0,0.08)",
                 }}
               >
@@ -1325,6 +1338,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                     </div>
                     <Typography variant="body2" className="project-details-description">{project.description}</Typography>
                   </Box>
+                  {project.status === "Completed" && (
+                    <Typography className="project-locked-note" variant="caption">
+                      {t("project.project_locked")}
+                    </Typography>
+                  )}
                 </Box>
                 <Box className="project-metadata-list">
                   <div className="project-metadata-row"><OverviewFlagIcon /><strong>{t("project.status")}:</strong>
@@ -1351,187 +1369,96 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 </Box>
               </Box>
 
-              {/* RIGHT: ACTIONS */}
-              <Box
-                className="project-actions-card"
-                sx={{
-                  backgroundColor: "#fff",
-                  borderRadius: "16px",
-                  p: 4,
-                  boxShadow: "0 12px 30px rgba(0,0,0,0.08)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 2,
-                  height: "fit-content",
-                }}
-              >
-                <Typography variant="h4" className="project-actions-title">
-                  {t("project.actions")}
-                </Typography>
+              <Box className="project-actions-card" sx={{
+                backgroundColor: "#fff",
+                borderRadius: "16px",
+                p: 4,
+                boxShadow: "0 12px 30px rgba(0,0,0,0.08)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 2,
+                height: "fit-content",
+              }}>
+                <Typography variant="h4" className="project-actions-title">{t("project.actions")}</Typography>
 
-                {!isSiteEngineer && <Button
-                  className="overview-action primary-action"
-                  startIcon={<VisibilityOutlinedIcon />}
-                  variant="contained"
-                  onClick={() => {
-                    navigate(`/founder/projects/${id}/attendance`);
-                  }}
-                  sx={{
-                    position: "relative",
-                    opacity: 1,
-                    backgroundColor: "primary.main",
-                    color: "#000",
-                    fontWeight: 600,
-                    "&:hover": {
-                      backgroundColor: "white",
-                    },
-                  }}
-                >
-                  {t("project.view_attendance")}
-
-                  {false && (
-                    <LockIcon
-                      fontSize="small"
-                      sx={{
-                        ml: 1,
-                        fontSize: 18,
-                        color: "#ff9800"
-                      }}
-                    />
-                  )}
-                </Button>}
-
-                {!isSiteEngineer && <Button
-                  className="overview-action"
-                  startIcon={<Groups2OutlinedIcon />}
-                  variant="outlined"
-                  onClick={() => {
-                    setOpenWageModal(true)
-                  }}
-                  sx={{
-                    position: "relative",
-                    opacity: 1,
-                    color: "#F97316",
-                    borderColor: "#F97316",
-                    backgroundColor: "#fff",
-                    fontWeight: 600,
-                    "&:hover": {
-                      borderColor: "#e9650e",
-                      backgroundColor: "#fff7f2",
-                      color: "#F97316",
-                    },
-                  }}
-                >
-                  View Worker Wages
-                  {false && (
-                    <LockIcon
-                      fontSize="small"
-                      sx={{
-                        ml: 1,
-                        fontSize: 18,
-                        color: "#ff9800"
-                      }}
-                    />
-                  )}
-                </Button>}
+                {!isSiteEngineer && <>
+                  <Button className="overview-action primary-action" startIcon={<VisibilityOutlinedIcon />} variant="contained" onClick={() => navigate(`/founder/projects/${id}/attendance`)}>
+                    {t("project.view_attendance")}
+                  </Button>
+                  <Button className="overview-action" startIcon={<Groups2OutlinedIcon />} variant="outlined" onClick={() => setOpenWageModal(true)}>
+                    View Worker Wages
+                  </Button>
+                </>}
 
                 {isSiteEngineer ? (
-                  project.status !== "Completed" ? (
-                    <>
-                      <Button
-                        className="overview-action primary-action"
-                        component={Link}
-                        to={`/site-engineer/projects/${id}/report`}
-                        variant="contained"
-                      >
-                        {t("project.submit_report_btn")}
-                      </Button>
-                      <Button
-                        className="overview-action"
-                        component={Link}
-                        to={`/site-engineer/projects/${id}/attendance`}
-                        variant="outlined"
-                      >
-                        {t("project.mark_attendance")}
-                      </Button>
-                      <Button
-                        className="overview-action"
-                        component={Link}
-                        to={`/site-engineer/projects/${id}/inventory`}
-                        variant="outlined"
-                      >
-                        {t("project.log_inventory")}
-                      </Button>
-                      <Button
-                        className="overview-action"
-                        variant="outlined"
-                        onClick={() => setOpenInventoryModal(true)}
-                      >
-                        ADD INVENTORY
-                      </Button>
-                      <Button
-                        className="overview-action"
-                        variant="outlined"
-                        onClick={() => setOpenMiscModal(true)}
-                      >
-                        Add Misc Expense
-                      </Button>
-                    </>
-                  ) : (
-                    <Typography color="error">
-                      {t("project.project_completed_locked")}
-                    </Typography>
-                  )
-                ) : (
-                  <>
-                    {project.status === "Ongoing" && (
-                      <>
-                        <Button
-                          className="overview-action"
-                          startIcon={<Groups2OutlinedIcon />}
-                          variant="contained"
-                          color="secondary"
-                          onClick={() => navigate(`/founder/projects/${id}/assign-workers`)}
-                        >
-                          {t("project.assign_workers")}
-                        </Button>
-                        <Button
-                          className="overview-action"
-                          variant="contained"
-                          color="error"
-                          onClick={handleCompleteProject}
-                        >
-                          {t("project.mark_completed")}
-                        </Button>
-                      </>
-                    )}
-                    <Button
-                      className="overview-action"
-                      startIcon={<InventoryCubeIcon />}
-                      variant="outlined"
-                      onClick={() => navigate(`/founder/projects/${id}/inventory`)}
-                    >
-                      {t("project.view_inventory")}
+                  project.status !== "Completed" ? <>
+                    <Button className="overview-action primary-action" component={Link} to={`/site-engineer/projects/${id}/report`} variant="contained">
+                      {t("project.submit_report_btn")}
                     </Button>
-                    <Button
-                      className="overview-action misc-action"
-                      startIcon={<MonetizationOnOutlinedIcon />}
-                      variant="contained"
-                      color="warning"
-                      onClick={() => setOpenMiscModal(true)}
-                    >
-                      View Misc Expenses
+                    <Button className="overview-action" component={Link} to={`/site-engineer/projects/${id}/attendance`} variant="outlined">
+                      {t("project.mark_attendance")}
                     </Button>
-                  </>
-                )}
+                    <Button className="overview-action" component={Link} to={`/site-engineer/projects/${id}/inventory`} variant="outlined">
+                      {t("project.log_inventory")}
+                    </Button>
+                    <Button className="overview-action" variant="outlined" onClick={() => setOpenInventoryModal(true)}>
+                      ADD INVENTORY
+                    </Button>
+                    <Button className="overview-action" variant="outlined" onClick={() => setOpenMiscModal(true)}>
+                      Add Misc Expense
+                    </Button>
+                  </> : <Typography color="error">{t("project.project_completed_locked")}</Typography>
+                ) : <>
+                  {project.status === "Ongoing" && <>
+                    <Button className="overview-action" startIcon={<Groups2OutlinedIcon />} variant="contained" color="secondary" onClick={() => navigate(`/founder/projects/${id}/assign-workers`)}>
+                      {t("project.assign_workers")}
+                    </Button>
+                    <Button className="overview-action" variant="contained" color="error" onClick={handleCompleteProject}>
+                      {t("project.mark_completed")}
+                    </Button>
+                  </>}
+                  <Button className="overview-action" startIcon={<InventoryCubeIcon />} variant="outlined" onClick={() => navigate(`/founder/projects/${id}/inventory`)}>
+                    {t("project.view_inventory")}
+                  </Button>
+                  <Button className="overview-action misc-action" startIcon={<MonetizationOnOutlinedIcon />} variant="contained" color="warning" onClick={() => setOpenMiscModal(true)}>
+                    View Misc Expenses
+                  </Button>
+                </>}
 
-                {project.status === "Completed" && (
-                  <Typography className="project-locked-note" color="error" variant="body2">
-                    {t("project.project_locked")}
-                  </Typography>
-                )}
-
+                {project.status === "Completed" && !isSiteEngineer && <Typography className="project-locked-note" color="error" variant="body2">{t("project.project_locked")}</Typography>}
               </Box>
+            </Box>
+
+            <Box className="project-reports-section">
+              <Typography variant="h5">{t("project.reports")}</Typography>
+              {Array.isArray(project.reports) && project.reports.length ? (
+                <Box>
+                  {[...project.reports].reverse().map((report) => (
+                    <Box key={report._id}>
+                      <Box className="project-report-icon"><DescriptionOutlinedIcon /></Box>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                        {t("project.report_by", { name: report.siteEngineerId?.name || "Site Engineer" })}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        <strong>{t("project.work_done")}:</strong> {report.workDone || "—"}<br />
+                        <strong>{t("project.issues")}:</strong> {report.issuesFound || "—"}
+                      </Typography>
+                      <Box className={`badge ${report.contractorStatus === "Approved" ? "is-approved" : "is-pending"}`}>
+                        {report.contractorStatus === "Approved" ? "Approved" : "Pending"}
+                      </Box>
+                      <Button
+                        className="view-report-button"
+                        variant="contained"
+                        onClick={() => navigate(`/founder/view-report/${report._id}`)}
+                      >
+                        {t("project.view_report")}
+                      </Button>
+                    </Box>
+                  ))}
+                </Box>
+              ) : (
+                <Typography variant="body2" color="text.secondary">{t("project.no_reports")}</Typography>
+              )}
             </Box>
           </>
         )}
@@ -1541,6 +1468,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         {activeTab === "Task" ? (
           showCreateTask ? (
             <CreateTaskForm
+              projectId={id}
               siteEngineers={assignedSiteEngineers}
               categories={taskCategories}
               units={taskUnits}
@@ -1549,13 +1477,20 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               loading={taskMetaLoading}
               allowAssignment={!isSiteEngineer}
               onBack={() => setShowCreateTask(false)}
-              onDone={async ({ attachments, ...taskData }) => {
+              onDone={async ({ attachments, galleryAssetIds, ...taskData }) => {
                 const createdTask = await createTask({ ...taskData, projectId: id });
                 if (attachments.length) {
                   try {
                     await uploadTaskAttachments(createdTask._id, attachments);
                   } catch (error) {
                     toast.error(error.response?.data?.message || "Task created, but photo upload failed.");
+                  }
+                }
+                if (galleryAssetIds.length) {
+                  try {
+                    await uploadTaskGalleryAttachments(createdTask._id, galleryAssetIds);
+                  } catch (error) {
+                    toast.error(error.response?.data?.message || "Task created, but gallery photo upload failed.");
                   }
                 }
                 setTasks(await getTasks(id));
@@ -1568,8 +1503,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           ) : selectedTask ? (
             <TaskProgressDetails
               task={selectedTask}
-              projectId={id}
-              projectName={project?.title}
               assignees={getAssignedSiteEngineers(project)}
               categories={taskCategories}
               units={taskUnits}
@@ -1579,8 +1512,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               socket={socket}
               onBack={() => setSelectedTask(null)}
               onTaskUpdated={async (changes) => {
-                if (changes && Object.keys(changes).length) await updateTask(selectedTask._id, changes);
-                const refreshedTask = await getTask(selectedTask._id);
+                const hasTaskIdentity = String(changes?._id || changes?.id || "") === String(selectedTask._id);
+                const isFullTaskSnapshot = hasTaskIdentity && Boolean(changes.title) && Boolean(changes.projectId);
+                const isProgressSnapshot = hasTaskIdentity && changes.progressQuantity !== undefined && changes.totalQuantity !== undefined && !changes.title;
+                if (changes && Object.keys(changes).length && !isFullTaskSnapshot && !isProgressSnapshot) await updateTask(selectedTask._id, changes);
+                const refreshedTask = isFullTaskSnapshot ? changes : await getTask(selectedTask._id);
                 setSelectedTask(refreshedTask);
                 setTasks((current) => current.map((task) => task._id === refreshedTask._id ? refreshedTask : task));
               }}
@@ -1648,7 +1584,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setOpenInventoryModal(false)}>Cancel</Button>
-            <Button variant="contained" onClick={handleAddInventory}>Add</Button>
+            <Button variant="contained" onClick={handleAddInventory} disabled={inventorySaving} state={inventorySaving ? "running" : undefined}>Add</Button>
           </DialogActions>
         </Dialog>
       )}

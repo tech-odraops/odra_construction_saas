@@ -12,6 +12,7 @@ import CardContent from '@mui/material/CardContent';
 import { popupToast as toast } from "../../utils/popupToast.js";
 import ChatModal from '../../Components/ChatModal';
 import axiosInstance from "../../utils/axiosInstance";
+import { addProjectStockByName } from "../../utils/inventoryApi";
 import { useTranslation } from "react-i18next";
 import LockIcon from "@mui/icons-material/Lock";
 import { TextField } from "@mui/material";
@@ -26,6 +27,7 @@ import { createAuthenticatedSocket, joinProjectRoom } from "../../utils/socket";
 
 export default function ProjectWork() {
   const [openInventoryModal, setOpenInventoryModal] = useState(false);
+  const [inventorySaving, setInventorySaving] = useState(false);
   const [inventoryForm, setInventoryForm] = useState({
     name: "",
     unit: "",
@@ -141,17 +143,19 @@ export default function ProjectWork() {
   };
 
   const handleAddInventory = async () => {
-
+    if (inventorySaving) return;
+    const quantity = Number(inventoryForm.quantity);
+    const unitPrice = Number(inventoryForm.pricePerUnit);
+    if (!inventoryForm.name.trim() || !inventoryForm.unit.trim() || !(quantity > 0)
+      || inventoryForm.pricePerUnit === "" || !(unitPrice >= 0)) {
+      toast.error("Enter the material name, unit, a quantity above zero and a unit price.");
+      return;
+    }
+    setInventorySaving(true);
     try {
-      // let projectId = id;
-      await axiosInstance.post(
-        `/inventory/${id}`,
-        inventoryForm
-      );
-
+      await addProjectStockByName({ projectId: id, ...inventoryForm, quantity, unitPrice });
       toast.success("Inventory added");
       setOpenInventoryModal(false);
-
       setInventoryForm({
         name: "",
         unit: "",
@@ -161,17 +165,11 @@ export default function ProjectWork() {
         pricePerUnit: "",
         purchaseDate: new Date().toISOString().split("T")[0]
       });
-
     } catch (error) {
-
-      console.log(error);
-
-      toast.error(
-        error?.response?.data?.message || "Failed to add inventory"
-      );
-
+      toast.error(error?.response?.data?.message || error.message || "Failed to add inventory");
+    } finally {
+      setInventorySaving(false);
     }
-
   };
 
   const fetchProject = async () => {
@@ -624,6 +622,8 @@ export default function ProjectWork() {
           <Button
             variant="contained"
             onClick={handleAddInventory}
+            disabled={inventorySaving}
+            state={inventorySaving ? "running" : undefined}
           >
             Add
           </Button>

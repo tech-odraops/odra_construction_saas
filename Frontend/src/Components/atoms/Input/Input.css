@@ -228,7 +228,7 @@
 
 .input-atom--textarea textarea.input-atom__control {
   height: auto;
-  min-height: var(--input-height);
+  min-height: calc(var(--input-height) - 2 * var(--input-border-width));
   resize: vertical;
 }
 

@@ -813,6 +813,10 @@ main,
   padding: 0 0 30px;
 }
 
+.founder-project-page .projects-main {
+  padding: var(--project-page-padding-block) var(--project-page-padding-inline);
+}
+
 .projects-main::before,
 .projects-main::after {
   display: none;
@@ -1914,23 +1918,6 @@ main,
   gap: 8px;
 }
 
-.create-task-form__done {
-  min-height: 3rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: linear-gradient(90deg, #ff642d, #ff5a2b);
-  color: #fff;
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 5px 12px rgba(255, 91, 43, 0.16);
-}
-
-.create-task-form__done:hover {
-  background: #ec5125;
-}
-
 .task-progress-page {
   display: flex;
   min-height: 100%;
@@ -2074,7 +2061,6 @@ main,
 .task-progress-summary {
   padding: 10px 12px 7px;
 }
-
 .task-progress-summary__heading {
   display: flex;
   align-items: flex-start;
@@ -2329,6 +2315,31 @@ main,
   cursor: pointer;
 }
 
+.task-progress-attachments > .task-progress-record-button.MuiButton-root {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #ff572d;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root:hover {
+  background: #e94b24;
+}
+
+.task-progress-attachments > .task-progress-record-button.MuiButton-root:disabled {
+  background: #ff572d;
+  color: #fff;
+  opacity: 0.55;
+}
+
 .task-progress-attachments > button svg {
   padding: 3px;
   border-radius: 50%;
@@ -2518,27 +2529,12 @@ main,
   gap: 3px;
 }
 
-.task-progress-footer {
-  display: grid;
-  grid-template-columns: 0.75fr 1fr;
-  gap: 14px;
-  margin-top: auto;
-  padding: 0 4px;
-}
-
-.task-progress-chat,
 .task-progress-submit {
   min-height: 34px;
   border-radius: 5px;
   font: inherit;
   font-size: 10px;
   cursor: pointer;
-}
-
-.task-progress-chat {
-  border: 1px solid #ff642d;
-  background: #fff;
-  color: #ff572d;
 }
 
 .task-progress-submit {
@@ -2710,6 +2706,20 @@ main,
   display: flex;
   gap: 20px !important;
   margin-bottom: 4px;
+}
+
+.project-details-title-row .project-locked-note.MuiTypography-root {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  color: #69727a;
+  font-size: .62rem;
+  white-space: nowrap;
+}
+
+.project-details-title-row .project-locked-note.MuiTypography-root::before {
+  content: "🔒";
 }
 
 .project-details-building {
@@ -3867,6 +3877,10 @@ main,
     padding: 28px 16px 38px;
   }
 
+  .founder-project-page .projects-main {
+    padding: var(--dashboard-gap);
+  }
+
   .projects-header {
     align-items: flex-start;
   }
@@ -4256,5 +4270,21 @@ main,
 
 .delivery-mode-radio:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--palette-primary-main) 30%, transparent);
+  outline-offset: 2px;
+}
+
+.task-quick-filter {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.task-quick-filter.task-quick-filter--active {
+  border-color: var(--color-status-chip-compact-orange-border);
+  background: var(--color-status-chip-compact-orange-background);
+  color: var(--color-status-chip-compact-orange-text);
+}
+
+.task-quick-filter:focus-visible {
+  outline: 2px solid var(--palette-primary-main);
   outline-offset: 2px;
 }

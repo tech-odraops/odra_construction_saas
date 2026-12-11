@@ -11,10 +11,10 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
 import Button from "../../Components/atoms/Button/Button";
+import { Icon } from "../../Components/atoms/Icon/Icon";
 import axios from "../../utils/axiosInstance";
 
 const surfaceSx = {
@@ -24,14 +24,12 @@ const surfaceSx = {
   boxShadow: "none"
 };
 
-const getId = (value) => (value && typeof value === "object" ? value._id : value);
 const displayQuantity = (value) =>
   Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export default function InventoryStockUpdate({
   item,
-  isSample,
-  projectId,
+  locationId,
   onBack,
   onSaved
 }) {
@@ -39,22 +37,17 @@ export default function InventoryStockUpdate({
   const [quantity, setQuantity] = useState("");
   const [comment, setComment] = useState("");
   const [commentOpen, setCommentOpen] = useState(false);
-  const [supplierName, setSupplierName] = useState(item.supplierName || "");
-  const [companyName, setCompanyName] = useState(item.companyName || "");
-  const [pricePerUnit, setPricePerUnit] = useState(item.pricePerUnit ?? "");
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [pricePerUnit, setPricePerUnit] = useState(item.pricePerUnit || "");
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const amount = Number(quantity) || 0;
   const currentStock = Number(item.availableQuantity || 0);
   const updatedStock = currentStock + (mode === "used" ? -amount : amount);
-  const materialId = getId(item.materialId);
-  const itemCode = item.materialId?.code || String(materialId || item._id).slice(-6).toUpperCase();
-  const needsSupplierDetails = !supplierName || !companyName;
 
   const submit = async (event) => {
     event.preventDefault();
+    if (saving) return;
     if (!Number.isFinite(amount) || amount <= 0) {
       setErrorMessage("Enter a quantity greater than zero.");
       return;
@@ -63,56 +56,19 @@ export default function InventoryStockUpdate({
       setErrorMessage("Used quantity cannot exceed the available stock.");
       return;
     }
-    if (mode === "add" && (
-      !supplierName.trim()
-      || !companyName.trim()
-      || pricePerUnit === ""
-      || !Number.isFinite(Number(pricePerUnit))
-      || Number(pricePerUnit) < 0
-      || !purchaseDate
-    )) {
-      setErrorMessage("Enter the supplier, company, unit price, and purchase date to add stock.");
+    if (mode === "add" && (pricePerUnit === "" || !Number.isFinite(Number(pricePerUnit)) || Number(pricePerUnit) < 0)) {
+      setErrorMessage("Enter a unit price of zero or more to add stock.");
       return;
     }
 
     setSaving(true);
     setErrorMessage("");
     try {
-      if (isSample) {
-        await onSaved({
-          ...item,
-          availableQuantity: updatedStock,
-          totalQuantity: mode === "add"
-            ? Number(item.totalQuantity || 0) + amount
-            : Number(item.totalQuantity || 0)
-        });
-        return;
-      }
-
-      if (!projectId) {
-        setErrorMessage("This inventory location is not linked to a project.");
-        return;
-      }
-
+      const payload = { materialId: item.materialKey, quantity: amount, comment: comment.trim() };
       if (mode === "used") {
-        await axios.post("/inventory/usage", {
-          projectId,
-          inventoryItemId: item._id,
-          usedQty: amount,
-          date: new Date().toISOString().slice(0, 10),
-          comment: comment.trim()
-        });
+        await axios.post(`/inventory/locations/${locationId}/stock/use`, payload);
       } else {
-        await axios.post(`/inventory/${projectId}`, {
-          name: item.name,
-          unit: item.unit,
-          quantity: amount,
-          pricePerUnit: Number(pricePerUnit),
-          supplierName: supplierName.trim(),
-          companyName: companyName.trim(),
-          purchaseDate,
-          comment: comment.trim()
-        });
+        await axios.post(`/inventory/locations/${locationId}/stock/add`, { ...payload, unitPrice: Number(pricePerUnit) });
       }
       await onSaved();
     } catch (error) {
@@ -141,7 +97,7 @@ export default function InventoryStockUpdate({
           color: "var(--color-organization-profile-text)"
         }}
       >
-        <ArrowBackIcon fontSize="small" />
+        <Icon variant="arrow-back" size="md" gradient={null} />
         <Typography component="span" sx={{ fontWeight: "var(--font-weight-bold)" }}>
           Update Stock
         </Typography>
@@ -173,12 +129,12 @@ export default function InventoryStockUpdate({
                 {item.name}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {item.materialId?.category || item.category || ""}
+                {[item.brand, item.category].filter(Boolean).join(" · ")}
               </Typography>
             </Box>
           </Box>
           <Box sx={{ borderLeft: { sm: "1px solid var(--color-dashboard-border)" }, pl: { sm: 2.5 } }}>
-            <Typography color="text.secondary">Item code: {itemCode}</Typography>
+            <Typography color="text.secondary">Item code: {item.itemCode || "—"}</Typography>
             <Typography color="text.secondary">UOM: {item.unit || "-"}</Typography>
           </Box>
           <Typography sx={{
@@ -190,7 +146,7 @@ export default function InventoryStockUpdate({
             color: "var(--palette-primary-main)",
             fontWeight: "var(--font-weight-bold)"
           }}>
-            In stock: {displayQuantity(currentStock)} {item.stockUnit || item.unit || ""}
+            In stock: {displayQuantity(currentStock)} {item.unit || ""}
           </Typography>
         </Box>
 
@@ -213,14 +169,6 @@ export default function InventoryStockUpdate({
               <Typography sx={{ fontWeight: "var(--font-weight-semibold)" }}>Add to Stock</Typography>
             </Box>
           </RadioGroup>
-
-          {mode === "add" && needsSupplierDetails && (
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" }, gap: 1.5, mb: 2 }}>
-              <TextField required size="small" label="Supplier" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
-              <TextField required size="small" label="Company" value={companyName} onChange={(event) => setCompanyName(event.target.value)} />
-              <TextField required size="small" label="Purchase date" type="date" InputLabelProps={{ shrink: true }} value={purchaseDate} onChange={(event) => setPurchaseDate(event.target.value)} />
-            </Box>
-          )}
 
           <TextField
             fullWidth
@@ -246,7 +194,7 @@ export default function InventoryStockUpdate({
             }}
           />
           <Typography color="text.secondary" sx={{ mt: 1 }}>
-            Updated in stock: {displayQuantity(Math.max(0, updatedStock))} {item.stockUnit || item.unit || ""}
+            Updated in stock: {displayQuantity(Math.max(0, updatedStock))} {item.unit || ""}
           </Typography>
 
           {mode === "add" && (
@@ -297,8 +245,8 @@ export default function InventoryStockUpdate({
           {errorMessage && <Alert severity="error" sx={{ mt: 1.5 }}>{errorMessage}</Alert>}
           <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 2 }}>
             <Button variant="outlined" onClick={onBack} disabled={saving}>Cancel</Button>
-            <Button type="submit" variant="contained" disabled={saving}>
-              {saving ? "Updating..." : "Update Stock"}
+            <Button type="submit" variant="contained" disabled={saving} state={saving ? "running" : undefined}>
+              Update Stock
             </Button>
           </Box>
         </Box>

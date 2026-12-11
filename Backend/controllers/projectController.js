@@ -12,8 +12,10 @@ const {
     projectRoom,
     clearRoom
 } = require("../utils/socketRooms");
-const InventoryItem = require("../models/inventoryItem");
-const InventoryUsage = require("../models/InventoryUsage");
+const InventoryLocation = require("../models/InventoryLocation");
+const { ensureProjectLocation } = require("../utils/inventoryWorkflow");
+const { deleteProjectInventory } = require("./inventory/projectCleanup");
+const { deleteImage } = require("../services/s3Service");
 const Attendance = require("../models/Attendance");
 const { Resend } = require('resend');
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -165,6 +167,9 @@ exports.createProject = async (req, res) => {
 
             newProject = createdProjects[0];
 
+            // Every project gets its inventory site location up front.
+            await ensureProjectLocation(newProject, { session, userId: creatorId });
+
             // Every project is recorded under the organization's Founder.
             const updatedFounder = await User.findOneAndUpdate(
                 {
@@ -261,11 +266,16 @@ exports.getProject = async (req, res) => {
             organizationId: req.user.organizationId
         };
 
+        if (search.length > 100) {
+            return res.status(400).json({ success: false, message: "Search must be 100 characters or fewer." });
+        }
+
         if (search) {
+            const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             filter.$or = [
-                { title: { $regex: search, $options: "i" } },
-                { description: { $regex: search, $options: "i" } },
-                { location: { $regex: search, $options: "i" } }
+                { title: { $regex: safeSearch, $options: "i" } },
+                { description: { $regex: safeSearch, $options: "i" } },
+                { location: { $regex: safeSearch, $options: "i" } }
             ];
         }
 
@@ -313,13 +323,27 @@ exports.getProject = async (req, res) => {
 exports.getProjectSE = async (req, res) => {
     try {
         const siteEngineerId = req.user.User_id;
+        const search = String(req.query.search || "").trim();
+        if (search.length > 100) {
+            return res.status(400).json({ success: false, message: "Search must be 100 characters or fewer." });
+        }
+
+        const filter = {
+            organizationId: req.user.organizationId,
+            siteEngineers: siteEngineerId
+        };
+        if (search) {
+            const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            filter.$or = [
+                { title: { $regex: safeSearch, $options: "i" } },
+                { description: { $regex: safeSearch, $options: "i" } },
+                { location: { $regex: safeSearch, $options: "i" } }
+            ];
+        }
 
         // The .lean() method in Mongoose tells the query to return plain JavaScript objects instead of full Mongoose documents.
         // This makes queries faster and uses less memory when you only need to read data (not use Mongoose document methods).
-        const allProject = await Project.find({
-            organizationId: req.user.organizationId,
-            siteEngineers: siteEngineerId
-        })
+        const allProject = await Project.find(filter)
             .select("title status contractor")
             .populate('contractor', 'name')
             .lean();
@@ -536,6 +560,7 @@ exports.deleteProject = async (req, res) => {
         let projectName;
         let projectOwnerId;
         let uniqueSiteEngineerIds = [];
+        let inventoryAttachmentKeys = [];
 
         await session.withTransaction(async () => {
 
@@ -634,23 +659,13 @@ exports.deleteProject = async (req, res) => {
                 { session }
             );
 
-            // 8. Delete inventory usage logs.
-            await InventoryUsage.deleteMany(
-                {
-                    projectId: project._id,
-                    organizationId
-                },
-                { session }
-            );
-
-            // 9. Delete inventory items.
-            await InventoryItem.deleteMany(
-                {
-                    projectId: project._id,
-                    organizationId
-                },
-                { session }
-            );
+            // 8-9. Delete inventory and procurement data (locations, stock, ledger, indents, POs, GRNs, transfers).
+            inventoryAttachmentKeys = await deleteProjectInventory({
+                projectId: project._id,
+                organizationId,
+                userId: req.user.User_id,
+                session
+            });
 
             // 10. Delete attendance records.
             await Attendance.deleteMany(
@@ -678,6 +693,10 @@ exports.deleteProject = async (req, res) => {
         });
 
         // Transaction committed successfully.
+        await Promise.all(inventoryAttachmentKeys.map((key) =>
+            deleteImage(key).catch((s3Error) => console.error("Attachment cleanup failed", key, s3Error.message))
+        ));
+
         // Notify connected clients after the commit.
         const io = req.app.get("io");
 
@@ -1120,6 +1139,12 @@ exports.updateProjectTitle = async (req, res) => {
         project.title = title.trim();
 
         await project.save();
+
+        // Keep the project's inventory site name in step.
+        await InventoryLocation.updateOne(
+            { organizationId: project.organizationId, projectId: project._id, type: "project_site" },
+            { $set: { name: project.title } }
+        );
 
         // Notify connected clients.
         const io = req.app.get("io");

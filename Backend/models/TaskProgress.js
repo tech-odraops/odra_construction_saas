@@ -38,6 +38,12 @@ const taskProgressSchema = new Schema(
             required: true
         },
 
+        // Explicitly distinguishes a no-progress day from a zero-quantity update.
+        noProgress: {
+            type: Boolean,
+            default: false
+        },
+
         // Additional quantity completed in this update
         // Uses the unit selected in the parent Task
         completedQuantity: {

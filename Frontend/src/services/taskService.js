@@ -73,6 +73,11 @@ export const uploadTaskAttachments = async (taskId, files) => {
   return uploadImages(`/tasks/${taskId}/attachments`, files);
 };
 
+export const uploadTaskGalleryAttachments = async (taskId, assetIds) => {
+  const { data } = await axiosInstance.post(`/tasks/${taskId}/attachments/gallery`, { assetIds });
+  return data.attachments || [];
+};
+
 export const removeTaskAttachment = async (taskId, attachmentId) => {
   const { data } = await axiosInstance.delete(`/tasks/${taskId}/attachments/${attachmentId}`);
   return data;

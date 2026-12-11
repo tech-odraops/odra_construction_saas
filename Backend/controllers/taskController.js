@@ -9,6 +9,10 @@ const TaskCategory = require("../models/TaskCategory");
 const TaskUnit = require("../models/TaskUnit");
 const TaskActivity = require("../models/TaskActivity");
 const TaskProgress = require("../models/TaskProgress");
+const TaskIssue = require("../models/TaskIssue");
+const Asset = require("../models/Asset");
+const { GetObjectCommand } = require("@aws-sdk/client-s3");
+const { s3Client, bucketName } = require("../utils/awsS3");
 
 const {
     uploadImage,
@@ -41,6 +45,13 @@ exports.createTask = async (req, res) => {
             endDate,
             assignees = []
         } = req.body;
+
+        if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+            return res.status(400).json({
+                success: false,
+                message: "Start date cannot be greater than the end date."
+            });
+        }
 
         const creatorId = req.user?.User_id;
         const organizationId = req.user?.organizationId;
@@ -520,6 +531,30 @@ exports.getTasks = async (req, res) => {
             Task.countDocuments(filter)
         ]);
 
+        // 11. Count unresolved issues per task (Open or In Progress)
+        const openIssueCounts = tasks.length
+            ? await TaskIssue.aggregate([
+                {
+                    $match: {
+                        organizationId: new mongoose.Types.ObjectId(organizationId),
+                        projectId: project._id,
+                        taskId: { $in: tasks.map(task => task._id) },
+                        status: { $in: ["Open", "In Progress"] }
+                    }
+                },
+                { $group: { _id: "$taskId", count: { $sum: 1 } } }
+            ])
+            : [];
+
+        const openIssueCountByTask = new Map(
+            openIssueCounts.map(item => [item._id.toString(), item.count])
+        );
+
+        const tasksWithIssueCounts = tasks.map(task => ({
+            ...task.toJSON(),
+            openIssueCount: openIssueCountByTask.get(task._id.toString()) || 0
+        }));
+
         return res.status(200).json({
             success: true,
             pagination: {
@@ -531,7 +566,7 @@ exports.getTasks = async (req, res) => {
                 hasPreviousPage: currentPage > 1
             },
             count: tasks.length,
-            tasks
+            tasks: tasksWithIssueCounts
         });
 
     } catch (error) {
@@ -1716,7 +1751,7 @@ exports.createTaskProgress = async (req, res) => {
 
     try {
         const { id } = req.params;
-        const { completedQuantity, description } = req.body;
+        const { completedQuantity, description, noProgress = false } = req.body;
 
         const creatorId = req.user?.User_id;
         const organizationId = req.user?.organizationId;
@@ -1845,9 +1880,16 @@ exports.createTaskProgress = async (req, res) => {
             const currentProgress = task.progressQuantity || 0;
             const totalQuantity = task.totalQuantity;
 
+            if (!Number.isFinite(totalQuantity) || totalQuantity <= 0) {
+                throw Object.assign(
+                    new Error("Task total quantity must be greater than zero before recording progress."),
+                    { statusCode: 400 }
+                );
+            }
+
             const newProgress = currentProgress + completedQuantity;
 
-            if (newProgress > totalQuantity) {
+            if (!noProgress && newProgress > totalQuantity) {
                 throw Object.assign(
                     new Error(
                         `Progress cannot exceed the total task quantity of ${totalQuantity}.`
@@ -1866,7 +1908,8 @@ exports.createTaskProgress = async (req, res) => {
                         updatedBy: creatorId,
                         updatedByRole: creatorRole,
                         completedQuantity,
-                        description: description?.trim() || "",
+                        noProgress,
+                        description: description?.trim() || (noProgress ? "No progress today." : ""),
                         attachments: []
                     }
                 ],
@@ -1876,9 +1919,12 @@ exports.createTaskProgress = async (req, res) => {
             createdProgress = progressRecords[0];
 
             // 10. Determine updated task status
-            const isCompleted = newProgress >= totalQuantity;
+            const isCompleted = !noProgress && newProgress >= totalQuantity;
 
-            const updateFields = {
+            const updateFields = noProgress ? {
+                progressQuantity: currentProgress,
+                status: task.status
+            } : {
                 progressQuantity: newProgress,
                 status: isCompleted ? "Completed" : "In Progress"
             };
@@ -1922,9 +1968,12 @@ exports.createTaskProgress = async (req, res) => {
                         performedBy: creatorId,
                         performedByRole: creatorRole,
                         action: "PROGRESS_UPDATED",
-                        description: `Progress updated by ${completedQuantity} units for task ${task.taskNumber}.`,
+                        description: noProgress
+                            ? `No progress reported for task ${task.taskNumber}.`
+                            : `Progress updated by ${completedQuantity} units for task ${task.taskNumber}.`,
                         metadata: {
                             completedQuantity,
+                            noProgress,
                             previousProgress: currentProgress,
                             currentProgress: newProgress,
                             totalQuantity,
@@ -2713,6 +2762,40 @@ exports.uploadTaskAttachments = async (req, res) => {
 };
 
 // Remove an individual photo from a task
+exports.uploadTaskGalleryAttachments = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const assetIds = Array.isArray(req.body?.assetIds) ? req.body.assetIds : [];
+        if (!assetIds.length || assetIds.length > 10 || assetIds.some((assetId) => !mongoose.isValidObjectId(assetId))) {
+            return res.status(400).json({ success: false, message: "Choose between 1 and 10 valid gallery photos." });
+        }
+        const task = await Task.findOne({ _id: id, organizationId: req.user.organizationId }).select("projectId").lean();
+        if (!task) return res.status(404).json({ success: false, message: "Task not found." });
+        const assets = await Asset.find({
+            _id: { $in: assetIds }, projectId: task.projectId,
+            organizationId: req.user.organizationId, assetType: "image"
+        }).lean();
+        if (assets.length !== assetIds.length) {
+            return res.status(404).json({ success: false, message: "One or more project gallery photos could not be found." });
+        }
+        const mimeByExtension = { ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+        const files = await Promise.all(assets.map(async (asset) => {
+            const extension = require("path").extname(asset.originalName || "").toLowerCase();
+            const mimeType = mimeByExtension[extension];
+            if (!mimeType) throw new Error("A gallery photo has an unsupported image type.");
+            const storedObject = await s3Client.send(new GetObjectCommand({ Bucket: bucketName, Key: asset.imageKey }));
+            const buffer = Buffer.from(await storedObject.Body.transformToByteArray());
+            if (buffer.length > 5 * 1024 * 1024) throw new Error(`${asset.originalName || "A gallery photo"} exceeds the 5 MB task attachment limit.`);
+            return { buffer, size: buffer.length, mimetype: mimeType, originalname: asset.originalName || `gallery-photo${extension}` };
+        }));
+        req.files = files;
+        return exports.uploadTaskAttachments(req, res);
+    } catch (error) {
+        console.error("Upload Task Gallery Attachments Error:", error);
+        return res.status(400).json({ success: false, message: error.message || "Could not attach gallery photos to this task." });
+    }
+};
+
 exports.removeTaskAttachment = async (req, res) => {
     let session;
 
@@ -3091,3 +3174,4 @@ exports.getTaskActivity = async (req, res) => {
         });
     }
 };
+

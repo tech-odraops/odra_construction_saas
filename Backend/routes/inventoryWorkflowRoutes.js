@@ -1,6 +1,7 @@
 const express = require("express");
 const { authen } = require("../middleware/tokenValidatorsMiddleware");
 const { validateRoles } = require("../middleware/roles");
+const attachments = require("../middleware/inventoryAttachmentUpload");
 const controller = require("../controllers/inventoryWorkflowController");
 
 const router = express.Router();
@@ -8,238 +9,727 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
 
 /**
  * @openapi
+ * components:
+ *   parameters:
+ *     inventoryMaterialId: { name: materialId, in: path, required: true, schema: { type: string } }
+ *     inventoryLocationId: { name: locationId, in: path, required: true, schema: { type: string } }
+ *     inventoryIndentId: { name: indentId, in: path, required: true, schema: { type: string } }
+ *     inventoryTransferId: { name: transferId, in: path, required: true, schema: { type: string } }
+ *     inventoryVendorId: { name: vendorId, in: path, required: true, schema: { type: string } }
+ *     inventoryPurchaseOrderId: { name: purchaseOrderId, in: path, required: true, schema: { type: string } }
+ *     inventoryReceiptId: { name: receiptId, in: path, required: true, schema: { type: string } }
+ *     inventoryAddressId: { name: addressId, in: path, required: true, schema: { type: string } }
+ *   schemas:
+ *     InventoryQuantityLine:
+ *       type: object
+ *       required: [materialId, quantity]
+ *       properties:
+ *         materialId: { type: string }
+ *         quantity: { type: number, minimum: 0, exclusiveMinimum: true }
+ *
  * /inventory/materials:
  *   get:
  *     tags: [Inventory]
  *     summary: List organization materials
+ *     parameters:
+ *       - { name: search, in: query, schema: { type: string }, description: Matches name, item code or brand. }
+ *       - { name: category, in: query, schema: { type: string } }
+ *       - { name: brand, in: query, schema: { type: string } }
+ *       - { name: color, in: query, schema: { type: string } }
+ *       - { name: itemCode, in: query, schema: { type: string } }
+ *       - { name: includeInactive, in: query, schema: { type: boolean } }
  *     responses:
- *       "200":
- *         description: Organization-scoped material catalog.
+ *       "200": { description: Organization-scoped material catalogue. }
  *   post:
  *     tags: [Inventory]
- *     summary: Create a material catalog entry
+ *     summary: Create a material, optionally with opening stock at one location
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required: [name, category, unit]
- *             properties:
- *               name: { type: string }
- *               category: { type: string }
- *               unit: { type: string }
- *               specifications: { type: object, additionalProperties: true }
+ *             allOf:
+ *               - $ref: "#/components/schemas/InventoryMaterial"
+ *               - type: object
+ *                 required: [name]
+ *                 properties:
+ *                   stock:
+ *                     type: object
+ *                     properties:
+ *                       locationId: { type: string }
+ *                       openingQuantity: { type: number, minimum: 0 }
+ *                       unitPrice: { type: number, minimum: 0, description: Required with an opening quantity. }
+ *                       minStockLevel: { type: number, minimum: 0 }
+ *                       estimatedQuantity: { type: number, minimum: 0 }
  *     responses:
- *       "201": { description: Material created. }
- *       "409": { description: Material name and unit already exist. }
+ *       "201": { description: Material created; stockItem is set when stock details were sent. }
+ *       "409": { description: Name + unit or item code already exists. }
+ * /inventory/materials/categories:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Default categories merged with categories already used in the organization
+ *     responses:
+ *       "200": { description: Category names. }
  * /inventory/materials/{materialId}:
  *   get:
  *     tags: [Inventory]
  *     summary: Get a material
- *     parameters:
- *       - name: materialId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
  *     responses:
  *       "200": { description: Material details. }
  *   patch:
  *     tags: [Inventory]
  *     summary: Update or deactivate a material
- *     parameters:
- *       - name: materialId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
- *           schema:
- *             $ref: "#/components/schemas/InventoryMaterial"
+ *           schema: { $ref: "#/components/schemas/InventoryMaterial" }
  *     responses:
  *       "200": { description: Material updated. }
+ * /inventory/materials/{materialId}/price-history:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Last 20 purchase order lines for a material, newest first
+ *     parameters:
+ *       - $ref: "#/components/parameters/inventoryMaterialId"
+ *       - { name: vendorId, in: query, schema: { type: string } }
+ *     responses:
+ *       "200": { description: "PO number, date, vendor, unit price, discount % and GST % per line." }
+ *
+ * /inventory/availability:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Stock of the given materials at every active project site and warehouse
+ *     description: Everyone sees every location here; canAct says whether the user may act on it.
+ *     parameters:
+ *       - { name: materialIds, in: query, required: true, schema: { type: string }, description: Comma-separated material IDs. }
+ *       - { name: excludeLocationId, in: query, schema: { type: string } }
+ *       - { name: type, in: query, schema: { type: string, enum: [project_site, warehouse] } }
+ *     responses:
+ *       "200": { description: "Per location: location, canAct, materials[{ materialId, availableQuantity }]." }
+ *
  * /inventory/locations:
  *   get:
  *     tags: [Inventory]
- *     summary: List accessible project sites and warehouses
+ *     summary: List locations the user can reach
+ *     description: Founder sees the whole organization; a Site Engineer sees their projects' sites and holders plus all warehouses. Read-only.
  *     parameters:
- *       - name: projectId
- *         in: query
- *         schema: { type: string }
+ *       - { name: projectId, in: query, schema: { type: string }, description: The project's site and its holders ("Other inventories"). }
+ *       - { name: type, in: query, schema: { type: string, enum: [project_site, warehouse, holder] } }
+ *       - { name: includeInactive, in: query, schema: { type: boolean } }
  *     responses:
- *       "200": { description: Accessible inventory locations. }
+ *       "200": { description: Locations. }
  *   post:
  *     tags: [Inventory]
- *     summary: Create a warehouse location
+ *     summary: Create a warehouse, or a holder (team member) under a project
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name]
+ *             properties:
+ *               type: { type: string, enum: [warehouse, holder], default: warehouse }
+ *               name: { type: string, description: Warehouse only. }
+ *               code: { type: string }
+ *               address: { type: string }
+ *               projectId: { type: string, description: Holder only. }
+ *               holderUserId: { type: string, description: Holder only; a Founder or Site Engineer on the project. }
+ *     responses:
+ *       "201": { description: Location created (or the existing holder returned). }
+ * /inventory/locations/{locationId}:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Get a location
+ *     parameters: [{ $ref: "#/components/parameters/inventoryLocationId" }]
+ *     responses:
+ *       "200": { description: Location. }
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Update a warehouse or holder
+ *     parameters: [{ $ref: "#/components/parameters/inventoryLocationId" }]
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
  *             properties:
  *               name: { type: string }
  *               code: { type: string }
  *               address: { type: string }
+ *               isActive: { type: boolean, description: Can't deactivate while stock remains. }
  *     responses:
- *       "201": { description: Warehouse created. }
+ *       "200": { description: Location updated. }
  * /inventory/locations/{locationId}/inventory:
  *   get:
  *     tags: [Inventory]
- *     summary: Get stock and value summary for a location
+ *     summary: Stock at a location (read-only)
+ *     description: Every active material appears, with zero stock when the location never held it (holders list only stocked materials unless stockedOnly=false).
  *     parameters:
- *       - name: locationId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *       - $ref: "#/components/parameters/inventoryLocationId"
+ *       - { name: search, in: query, schema: { type: string } }
+ *       - { name: category, in: query, schema: { type: string } }
+ *       - { name: brand, in: query, schema: { type: string } }
+ *       - { name: color, in: query, schema: { type: string } }
+ *       - { name: lowStock, in: query, schema: { type: boolean } }
+ *       - { name: stockedOnly, in: query, schema: { type: boolean } }
  *     responses:
- *       "200": { description: Location inventory and cost totals. }
- * /inventory/indents:
- *   get:
+ *       "200":
+ *         description: Location, items and a value summary (addedValue, usedValue, transferredValue, issuedValue, stockWorth).
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 items: { type: array, items: { $ref: "#/components/schemas/InventoryStockItem" } }
+ * /inventory/locations/{locationId}/stock/{materialId}:
+ *   patch:
  *     tags: [Inventory]
- *     summary: List indents
+ *     summary: Set the minimum stock alert level and estimated quantity
  *     parameters:
- *       - name: locationId
- *         in: query
- *         schema: { type: string }
- *       - name: status
- *         in: query
- *         schema: { type: string }
+ *       - $ref: "#/components/parameters/inventoryLocationId"
+ *       - $ref: "#/components/parameters/inventoryMaterialId"
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               minStockLevel: { type: number, nullable: true }
+ *               estimatedQuantity: { type: number, nullable: true }
  *     responses:
- *       "200": { description: Accessible material indents. }
+ *       "200": { description: Updated stock row. }
+ * /inventory/locations/{locationId}/stock/add:
  *   post:
  *     tags: [Inventory]
- *     summary: Create a site material indent
+ *     summary: Add to stock manually (re-averages the running unit price)
+ *     parameters: [{ $ref: "#/components/parameters/inventoryLocationId" }]
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [materialId, quantity, unitPrice]
+ *             properties:
+ *               materialId: { type: string }
+ *               quantity: { type: number }
+ *               unitPrice: { type: number, minimum: 0 }
+ *               comment: { type: string }
+ *     responses:
+ *       "200": { description: New stock row. }
+ * /inventory/locations/{locationId}/stock/use:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Record stock used
+ *     parameters: [{ $ref: "#/components/parameters/inventoryLocationId" }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [materialId, quantity]
+ *             properties:
+ *               materialId: { type: string }
+ *               quantity: { type: number }
+ *               comment: { type: string }
+ *     responses:
+ *       "200": { description: New stock row. }
+ *       "409": { description: Not enough stock. }
+ * /inventory/locations/{locationId}/stock/issue:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Issue stock from a project site to a team member
+ *     description: Creates the holder location on first issue.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryLocationId" }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [materialId, quantity, holderUserId]
+ *             properties:
+ *               materialId: { type: string }
+ *               quantity: { type: number }
+ *               holderUserId: { type: string }
+ *               comment: { type: string }
+ *     responses:
+ *       "200": { description: Site stock row, holder location and holder stock row. }
+ * /inventory/locations/{locationId}/stock/return:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: A holder returns stock to its project site
+ *     parameters: [{ $ref: "#/components/parameters/inventoryLocationId" }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [materialId, quantity]
+ *             properties:
+ *               materialId: { type: string }
+ *               quantity: { type: number }
+ *               comment: { type: string }
+ *     responses:
+ *       "200": { description: Holder and site stock rows. }
+ * /inventory/locations/{locationId}/movements:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Stock ledger for a location, newest first
+ *     parameters:
+ *       - $ref: "#/components/parameters/inventoryLocationId"
+ *       - { name: materialId, in: query, schema: { type: string } }
+ *       - { name: type, in: query, schema: { type: string }, description: Comma-separated movement types. }
+ *       - { name: page, in: query, schema: { type: integer, default: 1 } }
+ *       - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+ *     responses:
+ *       "200":
+ *         description: Movements and pagination.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 movements: { type: array, items: { $ref: "#/components/schemas/InventoryStockMovement" } }
+ *
+ * /inventory/indents:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: List indents (excludes deleted), newest first
+ *     parameters:
+ *       - { name: locationId, in: query, schema: { type: string } }
+ *       - { name: status, in: query, schema: { type: string, enum: [open, closed] } }
+ *       - { name: deliveryStatus, in: query, schema: { type: string } }
+ *       - { name: fulfilmentStatus, in: query, schema: { type: string } }
+ *     responses:
+ *       "200": { description: "Indents with tags (ordered, transfer_requested)." }
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Create an indent for a project site
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
  *           schema:
  *             type: object
  *             required: [locationId, items]
  *             properties:
  *               locationId: { type: string }
- *               items:
- *                 type: array
- *                 items:
- *                   type: object
- *                   required: [materialId, quantity]
- *                   properties:
- *                     materialId: { type: string }
- *                     quantity: { type: number, exclusiveMinimum: 0 }
+ *               items: { type: string, description: 'JSON array of { materialId, quantity, remarks }.' }
+ *               indentNumber: { type: string, description: Defaults to the next number, e.g. AB012. }
+ *               assignedTo: { type: string, description: Defaults to the creator. }
  *               requiredDate: { type: string, format: date }
  *               notes: { type: string }
+ *               attachments: { type: array, items: { type: string, format: binary }, maxItems: 10 }
+ *         application/json:
+ *           schema: { type: object }
  *     responses:
- *       "201": { description: Indent submitted. }
+ *       "201": { description: Indent created. }
+ * /inventory/indents/next-number:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Preview the next indent ID (does not consume it)
+ *     responses:
+ *       "200": { description: "{ indentNumber }" }
  * /inventory/indents/{indentId}:
  *   get:
  *     tags: [Inventory]
- *     summary: Get an indent
- *     parameters:
- *       - name: indentId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *     summary: Indent detail with linked purchase orders and transfers
+ *     parameters: [{ $ref: "#/components/parameters/inventoryIndentId" }]
  *     responses:
- *       "200": { description: Indent details. }
+ *       "200": { description: Indent, purchaseOrders, transfers. }
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Edit and create revision
+ *     description: A line can't go below its allocated + delivered quantity, and a line with any allocation or delivery can't be removed.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryIndentId" }]
+ *     requestBody:
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               items: { type: string, description: 'JSON array of { materialId, quantity, remarks }; replaces the lines.' }
+ *               assignedTo: { type: string }
+ *               requiredDate: { type: string, format: date }
+ *               notes: { type: string }
+ *               removeAttachmentIds: { type: string, description: JSON array of attachment IDs. }
+ *               attachments: { type: array, items: { type: string, format: binary } }
+ *     responses:
+ *       "200": { description: Revised indent. }
+ *   delete:
+ *     tags: [Inventory]
+ *     summary: Soft-delete an open indent with no PO or transfer in progress
+ *     parameters: [{ $ref: "#/components/parameters/inventoryIndentId" }]
+ *     responses:
+ *       "200": { description: Deleted; linked draft POs are removed. }
+ * /inventory/indents/{indentId}/close:
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Mark as closed
+ *     parameters: [{ $ref: "#/components/parameters/inventoryIndentId" }]
+ *     responses:
+ *       "200": { description: Indent closed. }
  * /inventory/indents/{indentId}/fulfillment:
  *   patch:
  *     tags: [Inventory]
- *     summary: Fulfill an indent from another location or by purchase
- *     parameters:
- *       - name: indentId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *     summary: Fulfil an indent from stock (transfer request) or by purchase order
+ *     parameters: [{ $ref: "#/components/parameters/inventoryIndentId" }]
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required: [method]
- *             properties:
- *               method: { type: string, enum: [transfer, purchase] }
- *               sourceLocationId: { type: string }
- *               vendorId: { type: string }
- *               items: { type: array, items: { type: object, additionalProperties: true } }
- *               deliveryDate: { type: string, format: date }
- *               shippingCost: { type: number, minimum: 0 }
+ *             oneOf:
+ *               - type: object
+ *                 required: [method, sourceLocationId]
+ *                 properties:
+ *                   method: { type: string, enum: [transfer] }
+ *                   sourceLocationId: { type: string }
+ *                   items: { type: array, items: { $ref: "#/components/schemas/InventoryQuantityLine" }, description: Defaults to every unallocated quantity. }
+ *                   notes: { type: string }
+ *               - allOf:
+ *                   - $ref: "#/components/schemas/InventoryPurchaseOrderInput"
+ *                   - type: object
+ *                     required: [method]
+ *                     properties:
+ *                       method: { type: string, enum: [purchase] }
  *     responses:
- *       "201": { description: Transfer request or purchase order created. }
+ *       "201": { description: Transfer or purchase order created. }
+ *
  * /inventory/transfers:
  *   get:
  *     tags: [Inventory]
- *     summary: List internal transfer requests and orders
+ *     summary: List transfers the user can reach
  *     parameters:
- *       - name: locationId
- *         in: query
- *         schema: { type: string }
+ *       - { name: locationId, in: query, schema: { type: string }, description: Adds direction to each transfer. }
+ *       - { name: kind, in: query, schema: { type: string, enum: [request, order] } }
+ *       - { name: status, in: query, schema: { type: string }, description: Comma-separated. }
+ *       - { name: direction, in: query, schema: { type: string, enum: [incoming, outgoing] } }
+ *       - { name: indentId, in: query, schema: { type: string } }
  *     responses:
- *       "200": { description: Accessible transfers. }
+ *       "200": { description: Transfers. }
  *   post:
  *     tags: [Inventory]
- *     summary: Request an internal stock transfer
+ *     summary: Create a transfer request (pull) or transfer order (push)
+ *     description: A request needs access to the destination and starts as requested. An order needs access to the source and starts as approved.
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required: [sourceLocationId, destinationLocationId, items]
+ *             required: [sourceLocationId, destinationLocationId]
  *             properties:
+ *               kind: { type: string, enum: [request, order], default: request }
  *               sourceLocationId: { type: string }
  *               destinationLocationId: { type: string }
  *               indentId: { type: string }
- *               items: { type: array, items: { type: object, additionalProperties: true } }
+ *               items: { type: array, items: { $ref: "#/components/schemas/InventoryQuantityLine" } }
  *               notes: { type: string }
  *     responses:
- *       "201": { description: Transfer requested. }
+ *       "201": { description: Transfer created. }
+ * /inventory/transfers/{transferId}:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Get a transfer
+ *     parameters: [{ $ref: "#/components/parameters/inventoryTransferId" }]
+ *     responses:
+ *       "200": { description: Transfer and which sides the user may act on. }
  * /inventory/transfers/{transferId}/approve:
  *   patch:
  *     tags: [Inventory]
- *     summary: Approve a transfer at its source location
- *     parameters:
- *       - name: transferId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *     summary: Approve a transfer request (source)
+ *     parameters: [{ $ref: "#/components/parameters/inventoryTransferId" }]
  *     responses:
- *       "200": { description: Transfer approved. }
+ *       "200": { description: Approved. }
  * /inventory/transfers/{transferId}/reject:
  *   patch:
  *     tags: [Inventory]
- *     summary: Reject a pending transfer
- *     parameters:
- *       - name: transferId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *     summary: Reject a transfer request (source)
+ *     parameters: [{ $ref: "#/components/parameters/inventoryTransferId" }]
  *     responses:
- *       "200": { description: Transfer rejected. }
+ *       "200": { description: Rejected. }
+ * /inventory/transfers/{transferId}/cancel:
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Cancel a transfer before anything is dispatched (either side)
+ *     parameters: [{ $ref: "#/components/parameters/inventoryTransferId" }]
+ *     responses:
+ *       "200": { description: Cancelled. }
  * /inventory/transfers/{transferId}/dispatch:
  *   post:
  *     tags: [Inventory]
- *     summary: Dispatch stock and deduct it from source inventory
- *     parameters:
- *       - name: transferId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *     summary: Dispatch stock (source); partial dispatch allowed
+ *     parameters: [{ $ref: "#/components/parameters/inventoryTransferId" }]
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               items: { type: array, items: { $ref: "#/components/schemas/InventoryQuantityLine" }, description: Defaults to everything pending. }
  *     responses:
- *       "200": { description: Transfer dispatched. }
+ *       "200": { description: Dispatched. }
+ *       "409": { description: Not enough stock at the source. }
  * /inventory/transfers/{transferId}/receive:
  *   post:
  *     tags: [Inventory]
- *     summary: Receive all or part of a dispatched transfer
+ *     summary: Receive dispatched stock (destination); partial receipt allowed
+ *     parameters: [{ $ref: "#/components/parameters/inventoryTransferId" }]
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               items: { type: array, items: { $ref: "#/components/schemas/InventoryQuantityLine" }, description: Defaults to everything dispatched and not yet received. }
+ *               notes: { type: string }
+ *     responses:
+ *       "200": { description: Received. }
+ *
+ * /inventory/vendors:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: List vendors
+ *     parameters: [{ name: includeInactive, in: query, schema: { type: boolean } }]
+ *     responses:
+ *       "200": { description: Vendors. }
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Create a vendor
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { $ref: "#/components/schemas/InventoryVendor" }
+ *     responses:
+ *       "201": { description: Vendor created. }
+ * /inventory/vendors/{vendorId}:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Get a vendor
+ *     parameters: [{ $ref: "#/components/parameters/inventoryVendorId" }]
+ *     responses:
+ *       "200": { description: Vendor. }
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Update or deactivate a vendor
+ *     parameters: [{ $ref: "#/components/parameters/inventoryVendorId" }]
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema: { $ref: "#/components/schemas/InventoryVendor" }
+ *     responses:
+ *       "200": { description: Vendor updated. }
+ *
+ * /inventory/billing-addresses:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Organization billing addresses (picked on purchase orders)
+ *     responses:
+ *       "200": { description: Billing addresses. }
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Add a billing address
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { $ref: "#/components/schemas/BillingAddress" }
+ *     responses:
+ *       "201": { description: Billing address added. }
+ * /inventory/billing-addresses/{addressId}:
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Update a billing address
+ *     parameters: [{ $ref: "#/components/parameters/inventoryAddressId" }]
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema: { $ref: "#/components/schemas/BillingAddress" }
+ *     responses:
+ *       "200": { description: Billing address updated. }
+ *   delete:
+ *     tags: [Inventory]
+ *     summary: Remove a billing address (existing POs keep their copy)
+ *     parameters: [{ $ref: "#/components/parameters/inventoryAddressId" }]
+ *     responses:
+ *       "200": { description: Removed. }
+ *
+ * /inventory/purchase-orders:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: List purchase orders, newest first
  *     parameters:
- *       - name: transferId
- *         in: path
- *         required: true
- *         schema: { type: string }
+ *       - { name: locationId, in: query, schema: { type: string } }
+ *       - { name: indentId, in: query, schema: { type: string } }
+ *       - { name: vendorId, in: query, schema: { type: string } }
+ *       - { name: status, in: query, schema: { type: string }, description: Comma-separated. }
+ *       - { name: deliveryStatus, in: query, schema: { type: string } }
+ *       - { name: vendorStatus, in: query, schema: { type: string } }
+ *     responses:
+ *       "200": { description: Purchase orders. }
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Create a purchase order (draft or issued), with or without an indent
+ *     description: Totals are always computed on the server.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             $ref: "#/components/schemas/InventoryPurchaseOrderInput"
+ *         application/json:
+ *           schema:
+ *             $ref: "#/components/schemas/InventoryPurchaseOrderInput"
+ *     responses:
+ *       "201": { description: Purchase order created. }
+ * /inventory/purchase-orders/next-number:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Preview the next PO number for the current financial year
+ *     responses:
+ *       "200": { description: "{ poNumber, financialYear }" }
+ * /inventory/purchase-orders/{purchaseOrderId}:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Purchase order detail with its GRNs
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     responses:
+ *       "200": { description: Purchase order and goodsReceipts. }
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Edit a draft, or only header text fields of an open PO
+ *     description: "Open POs accept termsAndConditions, paymentTerms, sitePOC, officePOC, notes and deliveryDate, plus attachment changes."
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     requestBody:
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             allOf:
+ *               - $ref: "#/components/schemas/InventoryPurchaseOrderInput"
+ *               - type: object
+ *                 properties:
+ *                   removeAttachmentIds: { type: string, description: JSON array of attachment IDs. }
+ *     responses:
+ *       "200": { description: Purchase order updated. }
+ *   delete:
+ *     tags: [Inventory]
+ *     summary: Delete a draft
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     responses:
+ *       "200": { description: Deleted. }
+ * /inventory/purchase-orders/{purchaseOrderId}/issue:
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Issue a draft (draft -> open); reserves indent quantity
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [termsAccepted]
+ *             properties:
+ *               termsAccepted: { type: boolean }
+ *     responses:
+ *       "200": { description: Issued. }
+ * /inventory/purchase-orders/{purchaseOrderId}/sent:
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Mark as sent to vendor
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     responses:
+ *       "200": { description: Marked as sent. }
+ * /inventory/purchase-orders/{purchaseOrderId}/cancel:
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Cancel an open PO that has no GRN; releases indent quantity
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     responses:
+ *       "200": { description: Cancelled. }
+ * /inventory/purchase-orders/{purchaseOrderId}/close:
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Short close an open PO that has at least one GRN
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     responses:
+ *       "200": { description: Closed; undelivered quantity goes back to the indent. }
+ *
+ * /inventory/goods-receipts:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: List Site GRNs, newest first
+ *     parameters:
+ *       - { name: locationId, in: query, schema: { type: string } }
+ *       - { name: purchaseOrderId, in: query, schema: { type: string } }
+ *     responses:
+ *       "200": { description: Goods receipts. }
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Create a GRN against an open PO; adds stock immediately (no approval)
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [purchaseOrderId, receivedDate, items]
+ *             properties:
+ *               purchaseOrderId: { type: string }
+ *               receivedDate: { type: string, format: date }
+ *               items: { type: string, description: 'JSON array of { materialId, receivedQuantity }.' }
+ *               receivedBy: { type: string, description: Defaults to the creator. }
+ *               invoiceNumber: { type: string }
+ *               invoiceDate: { type: string, format: date }
+ *               deliveryChallanNumber: { type: string }
+ *               totalInvoiceAmount: { type: number }
+ *               notes: { type: string }
+ *               attachments: { type: array, items: { type: string, format: binary } }
+ *     responses:
+ *       "201": { description: GRN created; stock, PO and indent updated. }
+ *       "409": { description: Quantity exceeds what is still to be received. }
+ * /inventory/goods-receipts/{receiptId}:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: GRN detail
+ *     parameters: [{ $ref: "#/components/parameters/inventoryReceiptId" }]
+ *     responses:
+ *       "200": { description: Goods receipt. }
+ *   patch:
+ *     tags: [Inventory]
+ *     summary: Edit GRN header fields (quantities are fixed with Return Material)
+ *     parameters: [{ $ref: "#/components/parameters/inventoryReceiptId" }]
+ *     requestBody:
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               invoiceNumber: { type: string }
+ *               invoiceDate: { type: string, format: date }
+ *               deliveryChallanNumber: { type: string }
+ *               totalInvoiceAmount: { type: number }
+ *               receivedBy: { type: string }
+ *               receivedDate: { type: string, format: date }
+ *               notes: { type: string }
+ *               removeAttachmentIds: { type: string }
+ *               attachments: { type: array, items: { type: string, format: binary } }
+ *     responses:
+ *       "200": { description: GRN updated. }
+ * /inventory/goods-receipts/{receiptId}/returns:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Return Material to the vendor
+ *     description: Stock goes down; the PO line can be re-delivered and an auto-closed PO reopens.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryReceiptId" }]
  *     requestBody:
  *       required: true
  *       content:
@@ -248,233 +738,61 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *             type: object
  *             required: [items]
  *             properties:
- *               items: { type: array, items: { type: object, additionalProperties: true } }
- *               notes: { type: string }
+ *               items: { type: array, items: { $ref: "#/components/schemas/InventoryQuantityLine" } }
+ *               reason: { type: string }
  *     responses:
- *       "200": { description: Received quantities added to destination inventory. }
- * /inventory/vendors:
- *   get:
- *     tags: [Inventory]
- *     summary: List vendors
- *     responses:
- *       "200": { description: Active organization vendors. }
- *   post:
- *     tags: [Inventory]
- *     summary: Create a vendor
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name]
- *             properties:
- *               name: { type: string }
- *               contactName: { type: string }
- *               email: { type: string }
- *               phone: { type: string }
- *               taxId: { type: string }
- *               address: { type: string }
- *     responses:
- *       "201": { description: Vendor created. }
- * /inventory/purchase-orders:
- *   get:
- *     tags: [Inventory]
- *     summary: List purchase orders
- *     parameters:
- *       - name: locationId
- *         in: query
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Accessible purchase orders. }
- *   post:
- *     tags: [Inventory]
- *     summary: Create a purchase order from an indent
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [indentId, vendorId, items]
- *             properties:
- *               indentId: { type: string }
- *               vendorId: { type: string }
- *               deliveryDate: { type: string, format: date }
- *               shippingCost: { type: number, minimum: 0 }
- *               items: { type: array, items: { type: object, additionalProperties: true } }
- *     responses:
- *       "201": { description: Purchase order issued. }
- * /inventory/goods-receipts:
- *   get:
- *     tags: [Inventory]
- *     summary: List goods receipts
- *     parameters:
- *       - name: purchaseOrderId
- *         in: query
- *         schema: { type: string }
- *       - name: locationId
- *         in: query
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Goods receipt history. }
- *   post:
- *     tags: [Inventory]
- *     summary: Record an actual or partial delivery against a purchase order
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [purchaseOrderId, receivedDate, items]
- *             properties:
- *               purchaseOrderId: { type: string }
- *               receivedDate: { type: string, format: date }
- *               items: { type: array, items: { type: object, additionalProperties: true } }
- *               notes: { type: string }
- *     responses:
- *       "201": { description: Receipt recorded and stock updated. }
- * /inventory/locations/{locationId}:
- *   get:
- *     tags: [Inventory]
- *     summary: Get a project site or warehouse
- *     parameters:
- *       - name: locationId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Location details. }
- *   patch:
- *     tags: [Inventory]
- *     summary: Update or deactivate a warehouse
- *     parameters:
- *       - name: locationId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Warehouse updated. }
- * /inventory/indents/{indentId}/reject:
- *   patch:
- *     tags: [Inventory]
- *     summary: Reject an unallocated indent
- *     parameters:
- *       - name: indentId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Indent rejected. }
- * /inventory/indents/{indentId}/cancel:
- *   patch:
- *     tags: [Inventory]
- *     summary: Cancel an unallocated indent
- *     parameters:
- *       - name: indentId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Indent cancelled. }
- * /inventory/transfers/{transferId}:
- *   get:
- *     tags: [Inventory]
- *     summary: Get a transfer request and dispatch/receipt history
- *     parameters:
- *       - name: transferId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Transfer details. }
- * /inventory/vendors/{vendorId}:
- *   get:
- *     tags: [Inventory]
- *     summary: Get a vendor
- *     parameters:
- *       - name: vendorId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Vendor details. }
- *   patch:
- *     tags: [Inventory]
- *     summary: Update or deactivate a vendor
- *     parameters:
- *       - name: vendorId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Vendor updated. }
- * /inventory/purchase-orders/{purchaseOrderId}:
- *   get:
- *     tags: [Inventory]
- *     summary: Get a purchase order
- *     parameters:
- *       - name: purchaseOrderId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Purchase order details. }
- * /inventory/purchase-orders/{purchaseOrderId}/cancel:
- *   patch:
- *     tags: [Inventory]
- *     summary: Cancel a purchase order before any goods are received
- *     parameters:
- *       - name: purchaseOrderId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Purchase order cancelled. }
- * /inventory/goods-receipts/{receiptId}:
- *   get:
- *     tags: [Inventory]
- *     summary: Get a goods receipt
- *     parameters:
- *       - name: receiptId
- *         in: path
- *         required: true
- *         schema: { type: string }
- *     responses:
- *       "200": { description: Goods receipt details. }
+ *       "200": { description: Return recorded. }
  */
-router.use("/materials", ...requireInventoryRole);
-router.use("/locations", ...requireInventoryRole);
-router.use("/indents", ...requireInventoryRole);
-router.use("/transfers", ...requireInventoryRole);
-router.use("/vendors", ...requireInventoryRole);
-router.use("/purchase-orders", ...requireInventoryRole);
-router.use("/goods-receipts", ...requireInventoryRole);
+for (const path of [
+  "/materials",
+  "/availability",
+  "/locations",
+  "/indents",
+  "/transfers",
+  "/vendors",
+  "/billing-addresses",
+  "/purchase-orders",
+  "/goods-receipts"
+]) {
+  router.use(path, ...requireInventoryRole);
+}
 
 router.get("/materials", controller.listMaterials);
 router.post("/materials", controller.createMaterial);
+router.get("/materials/categories", controller.listCategories);
 router.get("/materials/:materialId", controller.getMaterial);
 router.patch("/materials/:materialId", controller.updateMaterial);
+router.get("/materials/:materialId/price-history", controller.getPriceHistory);
+
+router.get("/availability", controller.getAvailability);
 
 router.get("/locations", controller.listLocations);
-router.post("/locations", controller.createWarehouse);
+router.post("/locations", controller.createLocation);
 router.get("/locations/:locationId", controller.getLocation);
-router.patch("/locations/:locationId", controller.updateWarehouse);
+router.patch("/locations/:locationId", controller.updateLocation);
 router.get("/locations/:locationId/inventory", controller.getLocationInventory);
+router.get("/locations/:locationId/movements", controller.listMovements);
+router.post("/locations/:locationId/stock/add", controller.addStock);
+router.post("/locations/:locationId/stock/use", controller.useStock);
+router.post("/locations/:locationId/stock/issue", controller.issueStock);
+router.post("/locations/:locationId/stock/return", controller.returnStock);
+router.patch("/locations/:locationId/stock/:materialId", controller.updateStockSettings);
 
 router.get("/indents", controller.listIndents);
-router.post("/indents", controller.createIndent);
+router.post("/indents", attachments, controller.createIndent);
+router.get("/indents/next-number", controller.nextIndentNumber);
 router.get("/indents/:indentId", controller.getIndent);
-router.patch("/indents/:indentId/reject", controller.rejectIndent);
-router.patch("/indents/:indentId/cancel", controller.cancelIndent);
+router.patch("/indents/:indentId", attachments, controller.updateIndent);
+router.delete("/indents/:indentId", controller.deleteIndent);
+router.patch("/indents/:indentId/close", controller.closeIndent);
 router.patch("/indents/:indentId/fulfillment", controller.fulfillIndent);
 
 router.get("/transfers", controller.listTransfers);
-router.post("/transfers", controller.createTransferRequest);
+router.post("/transfers", controller.createTransfer);
 router.get("/transfers/:transferId", controller.getTransfer);
 router.patch("/transfers/:transferId/approve", controller.approveTransfer);
 router.patch("/transfers/:transferId/reject", controller.rejectTransfer);
+router.patch("/transfers/:transferId/cancel", controller.cancelTransfer);
 router.post("/transfers/:transferId/dispatch", controller.dispatchTransfer);
 router.post("/transfers/:transferId/receive", controller.receiveTransfer);
 
@@ -483,13 +801,26 @@ router.post("/vendors", controller.createVendor);
 router.get("/vendors/:vendorId", controller.getVendor);
 router.patch("/vendors/:vendorId", controller.updateVendor);
 
+router.get("/billing-addresses", controller.listBillingAddresses);
+router.post("/billing-addresses", controller.createBillingAddress);
+router.patch("/billing-addresses/:addressId", controller.updateBillingAddress);
+router.delete("/billing-addresses/:addressId", controller.deleteBillingAddress);
+
 router.get("/purchase-orders", controller.listPurchaseOrders);
-router.post("/purchase-orders", controller.createPurchaseOrder);
+router.post("/purchase-orders", attachments, controller.createPurchaseOrder);
+router.get("/purchase-orders/next-number", controller.nextPurchaseOrderNumber);
 router.get("/purchase-orders/:purchaseOrderId", controller.getPurchaseOrder);
+router.patch("/purchase-orders/:purchaseOrderId", attachments, controller.updatePurchaseOrder);
+router.delete("/purchase-orders/:purchaseOrderId", controller.deletePurchaseOrder);
+router.patch("/purchase-orders/:purchaseOrderId/issue", controller.issuePurchaseOrder);
+router.patch("/purchase-orders/:purchaseOrderId/sent", controller.markPurchaseOrderSent);
 router.patch("/purchase-orders/:purchaseOrderId/cancel", controller.cancelPurchaseOrder);
+router.patch("/purchase-orders/:purchaseOrderId/close", controller.closePurchaseOrder);
 
 router.get("/goods-receipts", controller.listGoodsReceipts);
-router.post("/goods-receipts", controller.createGoodsReceipt);
+router.post("/goods-receipts", attachments, controller.createGoodsReceipt);
 router.get("/goods-receipts/:receiptId", controller.getGoodsReceipt);
+router.patch("/goods-receipts/:receiptId", attachments, controller.updateGoodsReceipt);
+router.post("/goods-receipts/:receiptId/returns", controller.returnGoodsReceipt);
 
 module.exports = router;

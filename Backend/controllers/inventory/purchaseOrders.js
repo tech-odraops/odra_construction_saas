@@ -1,0 +1,616 @@
+const mongoose = require("mongoose");
+const Organization = require("../../models/Organization");
+const InventoryGoodsReceipt = require("../../models/InventoryGoodsReceipt");
+const InventoryIndent = require("../../models/InventoryIndent");
+const InventoryPurchaseOrder = require("../../models/InventoryPurchaseOrder");
+const InventoryVendor = require("../../models/InventoryVendor");
+const {
+  assignDocumentNumber,
+  fail,
+  getAccessibleLocation,
+  getLocationScope,
+  previewDocumentNumber,
+  requireLocation,
+  requireProjectMember,
+  runInTransaction
+} = require("../../utils/inventoryWorkflow");
+const {
+  EPSILON,
+  computePurchaseOrderTotals,
+  formatPoNumber,
+  getFinancialYear,
+  isDateOnly,
+  remainingIndentQuantity
+} = require("../../utils/inventoryWorkflowRules");
+const {
+  accessibleIndent,
+  emitIndentUpdate,
+  handleError,
+  idOf,
+  loadMaterialLines,
+  optionalNumber,
+  optionalString,
+  parseBoolean,
+  parseJsonField,
+  parseRemovedAttachmentIds,
+  removeAttachmentFiles,
+  sendError,
+  updateIndentProgress,
+  uploadAttachments,
+  withAttachmentUrls
+} = require("./shared");
+
+const OPEN_HEADER_FIELDS = ["termsAndConditions", "paymentTerms", "sitePOC", "officePOC", "notes", "deliveryDate"];
+const DRAFT_FIELDS = [
+  ...OPEN_HEADER_FIELDS,
+  "items", "vendorId", "deliverTo", "deliveryAddress", "billingAddressId",
+  "shippingCost", "additionalDiscount", "roundOff", "poNumber"
+];
+
+const counterKey = (financialYear) => `PO-${financialYear}`;
+
+const parseLines = (items) => {
+  const lines = parseJsonField(items, "items");
+  if (!Array.isArray(lines) || !lines.length) fail(400, "At least one purchase order line is required");
+  return lines.map((line) => {
+    const orderedQuantity = Number(line?.orderedQuantity ?? line?.quantity);
+    const unitPrice = optionalNumber(line?.unitPrice, "Unit price");
+    const discountPercent = optionalNumber(line?.discountPercent, "Discount %", { max: 100 }) ?? 0;
+    const gstRate = line?.gstRate === undefined || line?.gstRate === "" || line?.gstRate === null
+      ? undefined
+      : Number(line.gstRate);
+    if (gstRate !== undefined && !InventoryPurchaseOrder.GST_RATES.includes(gstRate)) {
+      fail(400, "GST rate must be 0, 5, 12, 18 or 28");
+    }
+    return { materialId: line?.materialId, quantity: orderedQuantity, unitPrice: unitPrice ?? null, discountPercent, gstRate };
+  });
+};
+
+// Turns client lines into PO lines; indent-linked lines must be on the indent.
+const buildLines = async ({ rawLines, indent, organizationId, session }) => {
+  const loaded = await loadMaterialLines(rawLines, organizationId, { session });
+  return loaded.map((line) => {
+    if (indent && !indent.items.some((item) => idOf(item.materialId) === idOf(line.material._id))) {
+      fail(400, `${line.material.name} is not on this indent`);
+    }
+    return {
+      materialId: line.material._id,
+      materialName: line.material.name,
+      unit: line.material.unit,
+      orderedQuantity: Number(line.quantity),
+      unitPrice: line.unitPrice,
+      discountPercent: line.discountPercent,
+      gstRate: line.gstRate ?? line.material.defaultGstRate ?? 0
+    };
+  });
+};
+
+const resolveVendor = async (vendorId, organizationId, session) => {
+  if (!mongoose.isValidObjectId(vendorId)) fail(400, "A valid vendor is required");
+  const vendor = await InventoryVendor.findOne({ _id: vendorId, organizationId, isActive: true }).session(session);
+  if (!vendor) fail(404, "Vendor not found or inactive");
+  return vendor;
+};
+
+const vendorSnapshot = (vendor) => ({
+  name: vendor.name,
+  contactName: vendor.contactName,
+  email: vendor.email,
+  phone: vendor.phone,
+  taxId: vendor.taxId,
+  address: vendor.address
+});
+
+const resolveBillingAddress = async (billingAddressId, organizationId, session) => {
+  if (!mongoose.isValidObjectId(billingAddressId)) fail(400, "A valid billing address is required");
+  const organization = await Organization.findOne({ _id: organizationId }).select("billingAddresses").session(session);
+  const address = organization?.billingAddresses?.id(billingAddressId);
+  if (!address) fail(404, "Billing address not found");
+  return { billingAddressId: address._id, label: address.label, address: address.address, gstin: address.gstin };
+};
+
+const applyTotals = (purchaseOrder) => {
+  const totals = computePurchaseOrderTotals(
+    purchaseOrder.items.map((item) => ({
+      orderedQuantity: item.orderedQuantity,
+      unitPrice: item.unitPrice,
+      discountPercent: item.discountPercent,
+      gstRate: item.gstRate
+    })),
+    {
+      additionalDiscount: purchaseOrder.additionalDiscount,
+      shippingCost: purchaseOrder.shippingCost,
+      roundOff: purchaseOrder.roundOff
+    }
+  );
+  if (purchaseOrder.additionalDiscount > totals.lineTotals + purchaseOrder.shippingCost + EPSILON) {
+    fail(400, "Additional discount cannot exceed the order value");
+  }
+  totals.items.forEach((computed, index) => {
+    const item = purchaseOrder.items[index];
+    item.discountAmount = computed.discountAmount;
+    item.taxableValue = computed.taxableValue;
+    item.cgstAmount = computed.cgstAmount;
+    item.sgstAmount = computed.sgstAmount;
+    item.lineTotal = computed.lineTotal;
+  });
+  for (const field of ["subtotal", "totalDiscount", "totalTaxableValue", "totalCgst", "totalSgst", "taxAmount", "roundOffAmount", "totalAmount"]) {
+    purchaseOrder[field] = totals[field];
+  }
+};
+
+// Applies body fields to a new or draft PO document (no quantity reservation).
+const applyDraftFields = async ({ purchaseOrder, body, indent, location, user, project, session }) => {
+  if (body.items !== undefined) {
+    purchaseOrder.items = await buildLines({
+      rawLines: parseLines(body.items),
+      indent,
+      organizationId: user.organizationId,
+      session
+    });
+  }
+  if (body.vendorId !== undefined) {
+    if (body.vendorId === null || body.vendorId === "") {
+      purchaseOrder.vendorId = undefined;
+      purchaseOrder.vendorSnapshot = {};
+    } else {
+      const vendor = await resolveVendor(body.vendorId, user.organizationId, session);
+      purchaseOrder.vendorId = vendor._id;
+      purchaseOrder.vendorSnapshot = vendorSnapshot(vendor);
+    }
+  }
+  if (body.deliverTo !== undefined) {
+    if (!["site", "vendor_address"].includes(body.deliverTo)) fail(400, "Deliver to must be site or vendor_address");
+    purchaseOrder.deliverTo = body.deliverTo;
+  }
+  const deliveryAddress = optionalString(body.deliveryAddress, "Delivery address", { max: 1000 });
+  if (deliveryAddress !== undefined) purchaseOrder.deliveryAddress = deliveryAddress;
+  if (!purchaseOrder.deliveryAddress) {
+    purchaseOrder.deliveryAddress = purchaseOrder.deliverTo === "vendor_address"
+      ? purchaseOrder.vendorSnapshot?.address || ""
+      : location.address || "";
+  }
+  if (body.billingAddressId !== undefined) {
+    purchaseOrder.billingAddress = body.billingAddressId
+      ? await resolveBillingAddress(body.billingAddressId, user.organizationId, session)
+      : {};
+  }
+  for (const field of ["shippingCost", "additionalDiscount"]) {
+    const value = optionalNumber(body[field], field === "shippingCost" ? "Shipping cost" : "Additional discount");
+    if (value !== undefined) purchaseOrder[field] = value || 0;
+  }
+  if (body.roundOff !== undefined) purchaseOrder.roundOff = parseBoolean(body.roundOff);
+  await applyHeaderFields({ purchaseOrder, body, user, project, session });
+  applyTotals(purchaseOrder);
+};
+
+// Header text fields, editable on drafts and open POs.
+const applyHeaderFields = async ({ purchaseOrder, body, user, project, session }) => {
+  for (const [field, label, max] of [
+    ["termsAndConditions", "Terms & conditions", 10000],
+    ["paymentTerms", "Payment terms", 5000],
+    ["notes", "Remarks", 5000]
+  ]) {
+    const value = optionalString(body[field], label, { max });
+    if (value !== undefined) purchaseOrder[field] = value;
+  }
+  if (body.deliveryDate !== undefined) {
+    if (body.deliveryDate === null || body.deliveryDate === "") purchaseOrder.deliveryDate = undefined;
+    else if (!isDateOnly(body.deliveryDate)) fail(400, "Expected delivery must be a valid YYYY-MM-DD date");
+    else purchaseOrder.deliveryDate = body.deliveryDate;
+  }
+  for (const [field, label] of [["sitePOC", "Site POC"], ["officePOC", "Office POC"]]) {
+    if (body[field] === undefined) continue;
+    if (body[field] === null || body[field] === "") {
+      purchaseOrder[field] = undefined;
+    } else {
+      const member = await requireProjectMember(body[field], project, user.organizationId, label, { session });
+      purchaseOrder[field] = member._id;
+    }
+  }
+};
+
+const assertReadyToIssue = (purchaseOrder) => {
+  if (!purchaseOrder.vendorId) fail(400, "Choose a vendor before creating the purchase order");
+  if (!purchaseOrder.deliveryDate) fail(400, "Expected delivery date is required");
+  if (!purchaseOrder.deliveryAddress) fail(400, "Delivery address is required");
+  if (!purchaseOrder.billingAddress?.address) fail(400, "Billing address is required");
+  if (!purchaseOrder.items.length) fail(400, "At least one purchase order line is required");
+  if (purchaseOrder.items.some((item) => item.unitPrice == null)) fail(400, "Every line needs a unit price");
+};
+
+// Draft -> open: re-checks indent quantities, then reserves them. The caller saves the indent.
+const issuePurchaseOrder = async ({ purchaseOrder, indent, user, body, session }) => {
+  assertReadyToIssue(purchaseOrder);
+  if (!parseBoolean(body.termsAccepted)) fail(400, "Accept the terms & conditions to create the purchase order");
+  if (indent) {
+    if (indent.status !== "open") fail(400, "Only open indents can be ordered against");
+    for (const line of purchaseOrder.items) {
+      const item = indent.items.find((candidate) => idOf(candidate.materialId) === idOf(line.materialId));
+      if (!item) fail(400, `${line.materialName} is no longer on this indent`);
+      if (line.orderedQuantity > remainingIndentQuantity(item) + EPSILON) {
+        fail(400, `${line.materialName}: quantity exceeds the ${Math.max(0, remainingIndentQuantity(item))} ${line.unit} still to fulfil`);
+      }
+    }
+    updateIndentProgress(
+      indent,
+      purchaseOrder.items.map((line) => ({ materialId: line.materialId, quantity: line.orderedQuantity })),
+      { allocated: 1, approved: 1 },
+      user.User_id
+    );
+  }
+  const now = new Date();
+  purchaseOrder.status = "open";
+  purchaseOrder.issuedBy = user.User_id;
+  purchaseOrder.issuedAt = now;
+  purchaseOrder.termsAcceptedBy = user.User_id;
+  purchaseOrder.termsAcceptedAt = now;
+  purchaseOrder.vendorStatus = "not_sent";
+  purchaseOrder.deliveryStatus = "not_delivered";
+  purchaseOrder.paymentStatus = "payable_pending";
+};
+
+/*
+ * Creates a PO inside the caller's transaction, from an indent or directly for a project site.
+ * status "draft" saves without reserving quantity; otherwise the PO is issued at once.
+ */
+const createPurchaseOrderInternal = async ({ user, body, attachments = [], indentId, session }) => {
+  const status = body.status || "open";
+  if (!["draft", "open"].includes(status)) fail(400, "status must be draft or open");
+
+  let indent = null;
+  let location;
+  let project;
+  if (indentId) {
+    const access = await accessibleIndent(indentId, user, { session });
+    if (access.indent.status !== "open") fail(400, "Only open indents can be ordered against");
+    ({ indent, location, project } = access);
+  } else {
+    ({ location, project } = await requireLocation(body.locationId, user, { session }));
+    if (location.type !== "project_site") fail(400, "Purchase orders are delivered to a project site");
+  }
+  if (project?.status === "Completed") fail(400, "Inventory is locked for completed projects");
+
+  const financialYear = getFinancialYear();
+  const providedNumber = optionalString(body.poNumber, "Purchase order ID", { max: 40 });
+  const poNumber = await assignDocumentNumber({
+    provided: providedNumber,
+    organizationId: user.organizationId,
+    key: counterKey(financialYear),
+    format: (sequence) => formatPoNumber(financialYear, sequence),
+    model: InventoryPurchaseOrder,
+    field: "poNumber",
+    session
+  });
+
+  const purchaseOrder = new InventoryPurchaseOrder({
+    organizationId: user.organizationId,
+    poNumber,
+    financialYear,
+    indentId: indent?._id,
+    locationId: location._id,
+    status: "draft",
+    attachments,
+    createdBy: user.User_id
+  });
+  if (body.items === undefined && indent) {
+    body.items = indent.items
+      .map((item) => ({ materialId: item.materialId, orderedQuantity: remainingIndentQuantity(item) }))
+      .filter((item) => item.orderedQuantity > EPSILON);
+  }
+  await applyDraftFields({ purchaseOrder, body, indent, location, user, project, session });
+  if (!purchaseOrder.items.length) fail(400, "At least one purchase order line is required");
+  if (status === "open") await issuePurchaseOrder({ purchaseOrder, indent, user, body, session });
+  await purchaseOrder.save({ session });
+
+  if (indent) {
+    if (!indent.purchaseOrderIds.some((id) => idOf(id) === idOf(purchaseOrder._id))) {
+      indent.purchaseOrderIds.push(purchaseOrder._id);
+    }
+    await indent.save({ session });
+  }
+  return { purchaseOrder, indent, location };
+};
+
+const loadPurchaseOrder = async (purchaseOrderId, user, session) => {
+  if (!mongoose.isValidObjectId(purchaseOrderId)) fail(400, "Invalid purchase order ID");
+  const purchaseOrder = await InventoryPurchaseOrder.findOne({
+    _id: purchaseOrderId,
+    organizationId: user.organizationId
+  }).session(session || null);
+  if (!purchaseOrder) fail(404, "Purchase order not found");
+  const access = await getAccessibleLocation(purchaseOrder.locationId, user, { session, includeInactive: true });
+  if (access.error) fail(access.error.status, access.error.message);
+  return { purchaseOrder, location: access.location, project: access.project };
+};
+
+const loadLinkedIndent = async (purchaseOrder, user, session) => {
+  if (!purchaseOrder.indentId) return null;
+  return InventoryIndent.findOne({
+    _id: purchaseOrder.indentId,
+    organizationId: user.organizationId,
+    status: { $ne: "deleted" }
+  }).session(session);
+};
+
+const emitPurchaseOrderIndent = (req, location, indent, action) => {
+  if (indent) emitIndentUpdate(req, location, indent, action);
+};
+
+exports.createPurchaseOrderInternal = createPurchaseOrderInternal;
+
+exports.nextPurchaseOrderNumber = async (req, res) => {
+  try {
+    const financialYear = getFinancialYear();
+    const poNumber = await previewDocumentNumber({
+      organizationId: req.user.organizationId,
+      key: counterKey(financialYear),
+      format: (sequence) => formatPoNumber(financialYear, sequence),
+      model: InventoryPurchaseOrder,
+      field: "poNumber"
+    });
+    return res.status(200).json({ success: true, poNumber, financialYear });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+exports.createPurchaseOrder = async (req, res) => {
+  let attachments = [];
+  try {
+    if (req.body.status !== undefined && !["draft", "open"].includes(req.body.status)) {
+      return sendError(res, 400, "status must be draft or open");
+    }
+    attachments = await uploadAttachments(req.files, {
+      organizationId: req.user.organizationId,
+      kind: "purchase-orders",
+      userId: req.user.User_id
+    });
+    const result = await runInTransaction((session) => createPurchaseOrderInternal({
+      user: req.user,
+      body: { ...req.body },
+      attachments,
+      indentId: req.body.indentId || undefined,
+      session
+    }));
+    emitPurchaseOrderIndent(req, result.location, result.indent, "purchase_order_created");
+    return res.status(201).json({ success: true, purchaseOrder: result.purchaseOrder });
+  } catch (error) {
+    await removeAttachmentFiles(attachments.map((item) => item.key));
+    return handleError(res, error);
+  }
+};
+
+exports.listPurchaseOrders = async (req, res) => {
+  try {
+    const filter = { organizationId: req.user.organizationId };
+    for (const [field, values] of [
+      ["status", InventoryPurchaseOrder.STATUSES],
+      ["deliveryStatus", ["not_delivered", "partially_delivered", "delivered"]],
+      ["vendorStatus", ["not_sent", "sent"]]
+    ]) {
+      if (!req.query[field]) continue;
+      const requested = String(req.query[field]).split(",");
+      if (!requested.every((value) => values.includes(value))) return sendError(res, 400, `Invalid ${field}`);
+      filter[field] = { $in: requested };
+    }
+    for (const field of ["indentId", "vendorId"]) {
+      if (!req.query[field]) continue;
+      if (!mongoose.isValidObjectId(req.query[field])) return sendError(res, 400, `Invalid ${field}`);
+      filter[field] = req.query[field];
+    }
+    if (req.query.locationId) {
+      const access = await getAccessibleLocation(req.query.locationId, req.user, { includeInactive: true });
+      if (access.error) return sendError(res, access.error.status, access.error.message);
+      filter.locationId = access.location._id;
+    } else {
+      const scope = await getLocationScope(req.user);
+      if (scope) filter.locationId = { $in: scope };
+    }
+    const purchaseOrders = await InventoryPurchaseOrder.find(filter)
+      .select("-attachments")
+      .populate("locationId", "name type projectId")
+      .populate("indentId", "indentNumber status")
+      .populate("createdBy", "name")
+      .sort({ createdAt: -1 });
+    return res.status(200).json({ success: true, purchaseOrders });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+exports.getPurchaseOrder = async (req, res) => {
+  try {
+    const { purchaseOrder } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user);
+    await purchaseOrder.populate([
+      { path: "locationId", select: "name type projectId address" },
+      { path: "vendorId", select: "name contactName email phone taxId address" },
+      { path: "indentId", select: "indentNumber status deliveryStatus" },
+      { path: "createdBy issuedBy sentBy closedBy cancelledBy termsAcceptedBy", select: "name" },
+      { path: "sitePOC officePOC", select: "name email phone role" }
+    ]);
+    const goodsReceipts = await InventoryGoodsReceipt.find({
+      organizationId: req.user.organizationId,
+      purchaseOrderId: purchaseOrder._id
+    })
+      .select("grnNumber receivedDate createdAt items invoiceNumber totalInvoiceAmount")
+      .sort({ createdAt: -1 });
+    return res.status(200).json({
+      success: true,
+      purchaseOrder: {
+        ...purchaseOrder.toObject(),
+        attachments: await withAttachmentUrls(purchaseOrder.attachments)
+      },
+      goodsReceipts
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+exports.updatePurchaseOrder = async (req, res) => {
+  let added = [];
+  let removedKeys = [];
+  try {
+    const removeIds = parseRemovedAttachmentIds(req.body.removeAttachmentIds);
+    added = await uploadAttachments(req.files, {
+      organizationId: req.user.organizationId,
+      kind: "purchase-orders",
+      userId: req.user.User_id
+    });
+    const result = await runInTransaction(async (session) => {
+      const { purchaseOrder, location, project } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user, session);
+      if (!["draft", "open"].includes(purchaseOrder.status)) fail(400, "Only draft or open purchase orders can be edited");
+      const allowed = purchaseOrder.status === "draft" ? DRAFT_FIELDS : OPEN_HEADER_FIELDS;
+      const blocked = DRAFT_FIELDS.filter((field) => req.body[field] !== undefined && !allowed.includes(field));
+      if (blocked.length) fail(400, `These fields can't change once the purchase order is created: ${blocked.join(", ")}`);
+      if (req.body.locationId !== undefined || req.body.indentId !== undefined) {
+        fail(400, "The project site and indent of a purchase order can't change");
+      }
+
+      if (purchaseOrder.status === "draft") {
+        const indent = await loadLinkedIndent(purchaseOrder, req.user, session);
+        if (req.body.poNumber !== undefined && req.body.poNumber !== purchaseOrder.poNumber) {
+          const poNumber = optionalString(req.body.poNumber, "Purchase order ID", { max: 40 });
+          if (!poNumber) fail(400, "Purchase order ID is required");
+          purchaseOrder.poNumber = poNumber;
+        }
+        await applyDraftFields({ purchaseOrder, body: req.body, indent, location, user: req.user, project, session });
+      } else {
+        await applyHeaderFields({ purchaseOrder, body: req.body, user: req.user, project, session });
+      }
+
+      const keep = purchaseOrder.attachments.filter((item) => !removeIds.includes(String(item._id)));
+      removedKeys = purchaseOrder.attachments.filter((item) => removeIds.includes(String(item._id))).map((item) => item.key);
+      if (keep.length + added.length > 10) fail(400, "Up to 10 attachments are allowed");
+      purchaseOrder.attachments = [...keep, ...added];
+      await purchaseOrder.save({ session });
+      return purchaseOrder;
+    });
+    await removeAttachmentFiles(removedKeys);
+    return res.status(200).json({ success: true, purchaseOrder: result });
+  } catch (error) {
+    await removeAttachmentFiles(added.map((item) => item.key));
+    return handleError(res, error);
+  }
+};
+
+exports.issuePurchaseOrder = async (req, res) => {
+  try {
+    const result = await runInTransaction(async (session) => {
+      const { purchaseOrder, location, project } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user, session);
+      if (purchaseOrder.status !== "draft") fail(400, "Only drafts can be issued");
+      if (project?.status === "Completed") fail(400, "Inventory is locked for completed projects");
+      const indent = await loadLinkedIndent(purchaseOrder, req.user, session);
+      if (purchaseOrder.indentId && !indent) fail(409, "The purchase order's indent no longer exists");
+      await issuePurchaseOrder({ purchaseOrder, indent, user: req.user, body: req.body, session });
+      await purchaseOrder.save({ session });
+      if (indent) await indent.save({ session });
+      return { purchaseOrder, indent, location };
+    });
+    emitPurchaseOrderIndent(req, result.location, result.indent, "purchase_order_created");
+    return res.status(200).json({ success: true, purchaseOrder: result.purchaseOrder });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+exports.markPurchaseOrderSent = async (req, res) => {
+  try {
+    const { purchaseOrder } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user);
+    if (purchaseOrder.status !== "open") return sendError(res, 400, "Only open purchase orders can be sent");
+    purchaseOrder.vendorStatus = "sent";
+    purchaseOrder.sentBy = req.user.User_id;
+    purchaseOrder.sentAt = new Date();
+    await purchaseOrder.save();
+    return res.status(200).json({ success: true, purchaseOrder });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+exports.cancelPurchaseOrder = async (req, res) => {
+  try {
+    const result = await runInTransaction(async (session) => {
+      const { purchaseOrder, location } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user, session);
+      if (purchaseOrder.status !== "open") fail(400, "Only open purchase orders can be cancelled");
+      const hasReceipt = await InventoryGoodsReceipt.exists({
+        organizationId: req.user.organizationId,
+        purchaseOrderId: purchaseOrder._id
+      }).session(session);
+      if (hasReceipt) fail(409, "This purchase order has a GRN; close it instead");
+      purchaseOrder.status = "cancelled";
+      purchaseOrder.cancelledBy = req.user.User_id;
+      purchaseOrder.cancelledAt = new Date();
+      await purchaseOrder.save({ session });
+      const indent = await loadLinkedIndent(purchaseOrder, req.user, session);
+      if (indent) {
+        updateIndentProgress(
+          indent,
+          purchaseOrder.items.map((line) => ({ materialId: line.materialId, quantity: line.orderedQuantity })),
+          { allocated: -1, approved: -1 },
+          req.user.User_id
+        );
+        await indent.save({ session });
+      }
+      return { purchaseOrder, indent, location };
+    });
+    emitPurchaseOrderIndent(req, result.location, result.indent, "purchase_order_cancelled");
+    return res.status(200).json({ success: true, purchaseOrder: result.purchaseOrder });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+// Short close: undelivered quantity goes back to the indent.
+exports.closePurchaseOrder = async (req, res) => {
+  try {
+    const result = await runInTransaction(async (session) => {
+      const { purchaseOrder, location } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user, session);
+      if (purchaseOrder.status !== "open") fail(400, "Only open purchase orders can be closed");
+      const hasReceipt = await InventoryGoodsReceipt.exists({
+        organizationId: req.user.organizationId,
+        purchaseOrderId: purchaseOrder._id
+      }).session(session);
+      if (!hasReceipt) fail(409, "A purchase order with no GRN should be cancelled instead");
+      const undelivered = purchaseOrder.items
+        .map((line) => ({ materialId: line.materialId, quantity: Math.max(0, line.orderedQuantity - line.receivedQuantity) }))
+        .filter((line) => line.quantity > EPSILON);
+      purchaseOrder.status = "closed";
+      purchaseOrder.closeReason = "short";
+      purchaseOrder.closedBy = req.user.User_id;
+      purchaseOrder.closedAt = new Date();
+      await purchaseOrder.save({ session });
+      const indent = await loadLinkedIndent(purchaseOrder, req.user, session);
+      if (indent && undelivered.length) {
+        updateIndentProgress(indent, undelivered, { allocated: -1, approved: -1 }, req.user.User_id);
+        await indent.save({ session });
+      }
+      return { purchaseOrder, indent, location };
+    });
+    emitPurchaseOrderIndent(req, result.location, result.indent, "purchase_order_closed");
+    return res.status(200).json({ success: true, purchaseOrder: result.purchaseOrder });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+exports.deletePurchaseOrder = async (req, res) => {
+  try {
+    const keys = await runInTransaction(async (session) => {
+      const { purchaseOrder } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user, session);
+      if (purchaseOrder.status !== "draft") fail(400, "Only drafts can be deleted");
+      const indent = await loadLinkedIndent(purchaseOrder, req.user, session);
+      if (indent) {
+        indent.purchaseOrderIds = indent.purchaseOrderIds.filter((id) => idOf(id) !== idOf(purchaseOrder._id));
+        await indent.save({ session });
+      }
+      await InventoryPurchaseOrder.deleteOne({ _id: purchaseOrder._id, organizationId: req.user.organizationId }, { session });
+      return purchaseOrder.attachments.map((item) => item.key);
+    });
+    await removeAttachmentFiles(keys);
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};

@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Tooltip, Typography } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -8,24 +9,21 @@ import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-import AttachFileOutlinedIcon from "@mui/icons-material/AttachFileOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import CategoryOutlinedIcon from "@mui/icons-material/CategoryOutlined";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import ChatModal from "../../Components/ChatModal";
 import TaskIssuesPanel from "./TaskIssuesPanel";
+import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import {
   addTaskAssignees,
   getTaskActivity,
   getTaskProgress,
-  recordTaskProgress,
   removeTaskAttachment,
   removeTaskAssignee,
-  uploadProgressAttachments,
   uploadTaskAttachments,
 } from "../../services/taskService";
 
@@ -68,8 +66,6 @@ function getInitials(name) {
 
 export default function TaskProgressDetails({
   task,
-  projectId,
-  projectName,
   assignees = [],
   categories = [],
   units = [],
@@ -81,7 +77,7 @@ export default function TaskProgressDetails({
   onTaskUpdated,
   onDeleteTask,
 }) {
-  const photoInputRef = useRef(null);
+  const { t } = useTranslation();
   const taskPhotoInputRef = useRef(null);
   const taskId = task?._id || task?.id;
   const [progressRecords, setProgressRecords] = useState([]);
@@ -89,16 +85,14 @@ export default function TaskProgressDetails({
   const [activities, setActivities] = useState([]);
   const [activityLoading, setActivityLoading] = useState(true);
   const [activityError, setActivityError] = useState("");
-  const [completedQuantity, setCompletedQuantity] = useState("");
-  const [progressDescription, setProgressDescription] = useState("");
-  const [photos, setPhotos] = useState([]);
   const [taskPhotos, setTaskPhotos] = useState([]);
   const [uploadingTaskPhotos, setUploadingTaskPhotos] = useState(false);
   const [removingPhotoId, setRemovingPhotoId] = useState("");
-  const [submittingProgress, setSubmittingProgress] = useState(false);
+  const [showProgressUpdate, setShowProgressUpdate] = useState(false);
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [savingAssignees, setSavingAssignees] = useState(false);
   const [editNameOpen, setEditNameOpen] = useState(false);
+  const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [taskForm, setTaskForm] = useState({
     title: task?.title || "",
@@ -205,43 +199,6 @@ export default function TaskProgressDetails({
     };
   });
 
-  async function handleRecordProgress(event) {
-    event.preventDefault();
-    if (!taskCanEdit) return;
-    const quantity = Number(completedQuantity);
-    if (!Number.isFinite(quantity) || quantity <= 0) {
-      toast.error("Enter a completed quantity greater than zero.");
-      return;
-    }
-    setSubmittingProgress(true);
-    try {
-      const result = await recordTaskProgress(taskId, {
-        completedQuantity: quantity,
-        description: progressDescription.trim(),
-      });
-      let photoUploadFailed = false;
-      if (photos.length) {
-        try {
-          await uploadProgressAttachments(taskId, result.progress._id, photos);
-        } catch {
-          photoUploadFailed = true;
-        }
-      }
-      onTaskUpdated?.(result.task);
-      setCompletedQuantity("");
-      setProgressDescription("");
-      setPhotos([]);
-      getTaskProgress(taskId).then(setProgressRecords).catch(() => {});
-      getTaskActivity(taskId).then(setActivities).catch(() => {});
-      if (photoUploadFailed) toast.error("Progress was recorded, but photo upload failed.");
-      else toast.success("Task progress recorded.");
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Could not record task progress.");
-    } finally {
-      setSubmittingProgress(false);
-    }
-  }
-
   function handleChooseTaskPhotos(event) {
     const files = Array.from(event.target.files || []);
     const validFiles = files.filter((file) => file.size <= 5 * 1024 * 1024);
@@ -318,6 +275,12 @@ export default function TaskProgressDetails({
   async function handleSaveTaskName(event) {
     event.preventDefault();
     if (!taskCanEdit) return;
+    if (taskForm.startDate && taskForm.endDate && taskForm.startDate > taskForm.endDate) {
+      setTaskDateRangeError(true);
+      toast.error("Start date cannot be greater than the end date.");
+      return;
+    }
+    setTaskDateRangeError(false);
     const title = taskForm.title.trim();
     if (!title) return;
     setSavingName(true);
@@ -331,9 +294,9 @@ export default function TaskProgressDetails({
       });
       getTaskActivity(taskId).then(setActivities).catch(() => {});
       setEditNameOpen(false);
-      toast.success("Task name updated.");
+      toast.success("Task details updated.");
     } catch (error) {
-      toast.error(error.response?.data?.message || "Could not update task name.");
+      toast.error(error.response?.data?.message || "Could not update task details.");
     } finally {
       setSavingName(false);
     }
@@ -358,6 +321,29 @@ export default function TaskProgressDetails({
   ];
   const taskAttachmentIds = new Set((task?.attachments || []).map((attachment) => String(attachment._id)));
 
+  if (showProgressUpdate) {
+    return <TaskProgressUpdate
+      task={task}
+      canEdit={taskCanEdit}
+      onBack={() => setShowProgressUpdate(false)}
+      onSaved={async (updatedTask) => {
+        let taskRefreshError;
+        try {
+          await onTaskUpdatedRef.current?.(updatedTask);
+        } catch (error) {
+          taskRefreshError = error;
+        }
+        const [records, nextActivities] = await Promise.all([
+          getTaskProgress(taskId),
+          getTaskActivity(taskId),
+        ]);
+        setProgressRecords(records);
+        setActivities(nextActivities);
+        if (taskRefreshError) throw taskRefreshError;
+      }}
+    />;
+  }
+
   return (
     <Box className="task-progress-page">
       <Box className="task-progress-layout">
@@ -371,25 +357,20 @@ export default function TaskProgressDetails({
             </Box>
           </Box>
 
-          <Box className="task-progress-summary">
+          <Box className="task-progress-summary" aria-label={`${task.title} progress summary`}>
             <Box className="task-progress-summary__heading">
               <Box>
                 <Typography component="h2">{task.title}</Typography>
                 <Typography component="p">{task.description || "No description added yet."}</Typography>
               </Box>
-              <Box className="task-progress-summary__status"><span>{task.status || "Pending"}</span><strong>{progressPercent}%</strong></Box>
+              <Box className="task-progress-summary__status">
+                <span>{task.status || "Pending"}</span>
+                <strong>{progressPercent}%</strong>
+              </Box>
             </Box>
-            <Box sx={{ height: 8, mt: 2, borderRadius: 8, bgcolor: "#f1f3f5", overflow: "hidden" }}>
-              <Box sx={{ width: `${progressPercent}%`, height: "100%", bgcolor: "#f97316", transition: "width .2s ease" }} />
+            <Box sx={{ height: 7, mt: 1, borderRadius: 8, bgcolor: "#e6e8ec", overflow: "hidden" }}>
+              <Box sx={{ width: `${progressPercent}%`, height: "100%", borderRadius: 8, bgcolor: "#ff572d", transition: "width .2s ease" }} />
             </Box>
-            <Typography sx={{ mt: 1, fontSize: 13, color: "#667085" }}>
-              {currentQuantity} / {totalQuantity} {unitName}
-            </Typography>
-            {taskIsComplete && (
-              <Typography role="status" sx={{ mt: 1, fontSize: 13, color: "#667085" }}>
-                This task is 100% complete and locked for editing.
-              </Typography>
-            )}
           </Box>
 
           <Box className="task-progress-info-grid">
@@ -463,41 +444,10 @@ export default function TaskProgressDetails({
 
           <TaskIssuesPanel taskId={taskId} assignees={assignees} canEdit={taskCanEdit} socket={socket} />
 
-          <Box component="form" onSubmit={handleRecordProgress} className="task-progress-attachments">
-            <Box className="task-progress-attachments__label"><AttachFileOutlinedIcon /><span>Record Work Progress</span></Box>
-            <Box sx={{ display: "grid", gap: 1.5, mt: 1 }}>
-              <TextField
-                required
-                label={`Completed quantity (${unitName})`}
-                type="number"
-                value={completedQuantity}
-                onChange={(event) => setCompletedQuantity(event.target.value)}
-                inputProps={{ min: 0.01, step: "any" }}
-                disabled={!taskCanEdit}
-              />
-              <TextField label="Progress notes" multiline minRows={2} value={progressDescription} onChange={(event) => setProgressDescription(event.target.value)} disabled={!taskCanEdit} />
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                hidden
-                disabled={!taskCanEdit}
-                onChange={(event) => {
-                  const files = Array.from(event.target.files || []);
-                  const validFiles = files.filter((file) => file.size <= 5 * 1024 * 1024);
-                  if (files.length > 10) toast.error("Choose no more than 10 photos.");
-                  if (validFiles.length !== files.length) toast.error("Each photo must be 5 MB or smaller.");
-                  setPhotos(validFiles.slice(0, 10));
-                }}
-              />
-              <Button type="button" variant="outlined" onClick={() => photoInputRef.current?.click()} startIcon={<AddRoundedIcon />} disabled={!taskCanEdit}>
-                {photos.length ? `${photos.length} photo(s) selected` : "Add progress photos"}
-              </Button>
-              <Button type="submit" variant="contained" disabled={!taskCanEdit || submittingProgress}>
-                {submittingProgress ? "Saving progress…" : "Record progress"}
-              </Button>
-            </Box>
+          <Box className="task-progress-attachments">
+            <Button className="task-progress-record-button" type="button" variant="contained" onClick={() => setShowProgressUpdate(true)} disabled={!taskCanEdit}>
+              Update Progress
+            </Button>
           </Box>
         </Box>
 
@@ -505,7 +455,7 @@ export default function TaskProgressDetails({
           <DetailPanel title="Progress Updates" icon={TrendingUpRoundedIcon} className="task-progress-updates">
             {historyLoading ? <Typography>Loading progress history…</Typography> : progressRecords.length ? progressRecords.map((record) => (
               <Box className="task-progress-update" key={record._id}>
-                <span className="task-progress-update__percent">+{record.completedQuantity} {unitName}</span>
+                <span className="task-progress-update__percent">{record.noProgress ? t("taskProgress.noProgressShort") : `+${record.completedQuantity} ${unitName}`}</span>
                 <Box className="task-progress-update__content">
                   <strong>{record.description || "Progress recorded"}</strong>
                   <span>{record.updatedBy?.name ? `${record.updatedBy.name} · ` : ""}{formatDate(record.createdAt)}</span>
@@ -571,11 +521,6 @@ export default function TaskProgressDetails({
         </Box>
       </Box>
 
-      <Box className="task-progress-footer">
-        <ChatModal projectId={projectId} socket={socket} buttonLabel="Chats" buttonClassName="task-progress-chat" buttonStyle={{ width: "100%", minWidth: 0, height: 34 }} buttonSx={{ border: "1px solid #ff642d", borderRadius: "5px", background: "#fff", color: "#ff572d", fontSize: "10px", "&:hover": { background: "#fff", borderColor: "#ff642d" } }} />
-        <Typography sx={{ fontSize: 12, color: "#667085" }}>{projectName}</Typography>
-      </Box>
-
       <Dialog open={editNameOpen} onClose={() => setEditNameOpen(false)} maxWidth="sm" fullWidth className="task-name-dialog">
         <Box component="form" onSubmit={handleSaveTaskName}>
           <Box className="task-name-dialog__header">
@@ -592,8 +537,8 @@ export default function TaskProgressDetails({
               {units.map((unit) => <MenuItem key={unit._id} value={unit._id}>{unit.name} ({unit.abbreviation})</MenuItem>)}
             </TextField>
             <TextField label="Total quantity" type="number" value={taskForm.totalQuantity} onChange={(event) => setTaskForm((current) => ({ ...current, totalQuantity: event.target.value }))} inputProps={{ min: 0.01, step: "any" }} required fullWidth disabled={!taskCanEdit} />
-            <TextField label="Start date" type="date" value={taskForm.startDate} onChange={(event) => setTaskForm((current) => ({ ...current, startDate: event.target.value }))} InputLabelProps={{ shrink: true }} fullWidth disabled={!taskCanEdit} />
-            <TextField label="End date" type="date" value={taskForm.endDate} onChange={(event) => setTaskForm((current) => ({ ...current, endDate: event.target.value }))} InputLabelProps={{ shrink: true }} fullWidth disabled={!taskCanEdit} />
+            <TextField label="Start date" type="date" value={taskForm.startDate} onChange={(event) => { setTaskForm((current) => ({ ...current, startDate: event.target.value })); setTaskDateRangeError(false); }} InputLabelProps={{ shrink: true }} error={taskDateRangeError} helperText={taskDateRangeError ? "Start date cannot be greater than the end date." : null} fullWidth disabled={!taskCanEdit} />
+            <TextField label="End date" type="date" value={taskForm.endDate} onChange={(event) => { setTaskForm((current) => ({ ...current, endDate: event.target.value })); setTaskDateRangeError(false); }} InputLabelProps={{ shrink: true }} error={taskDateRangeError} helperText={taskDateRangeError ? "End date must be greater than or equal to the start date." : null} fullWidth disabled={!taskCanEdit} />
             <Button type="submit" variant="contained" disabled={!taskCanEdit || !taskForm.title.trim() || !taskForm.categoryId || !taskForm.progressUnitId || Number(taskForm.totalQuantity) <= 0 || savingName}>{savingName ? "Saving…" : "Save Changes"}</Button>
           </Box>
         </Box>

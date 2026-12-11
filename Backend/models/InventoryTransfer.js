@@ -1,5 +1,7 @@
 const mongoose = require("mongoose");
 
+const TRANSFER_STATUSES = ["requested", "approved", "in_transit", "partially_received", "received", "rejected", "cancelled"];
+
 const inventoryTransferSchema = new mongoose.Schema(
   {
     organizationId: {
@@ -7,6 +9,8 @@ const inventoryTransferSchema = new mongoose.Schema(
       ref: "Organization",
       required: true
     },
+    // request = pull, needs approval by the source; order = push instruction, starts approved.
+    kind: { type: String, enum: ["request", "order"], required: true, default: "request" },
     indentId: { type: mongoose.Schema.Types.ObjectId, ref: "InventoryIndent" },
     sourceLocationId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -20,6 +24,11 @@ const inventoryTransferSchema = new mongoose.Schema(
     },
     requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    approvedAt: { type: Date },
+    rejectedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    rejectedAt: { type: Date },
+    cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    cancelledAt: { type: Date },
     dispatchedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     receivedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     items: [{
@@ -58,7 +67,7 @@ const inventoryTransferSchema = new mongoose.Schema(
     }],
     status: {
       type: String,
-      enum: ["requested", "approved", "in_transit", "partially_received", "received", "rejected", "cancelled"],
+      enum: TRANSFER_STATUSES,
       default: "requested"
     },
     notes: { type: String, trim: true, default: "" }
@@ -67,5 +76,9 @@ const inventoryTransferSchema = new mongoose.Schema(
 );
 
 inventoryTransferSchema.index({ organizationId: 1, createdAt: -1 });
+inventoryTransferSchema.index({ organizationId: 1, sourceLocationId: 1, createdAt: -1 });
+inventoryTransferSchema.index({ organizationId: 1, destinationLocationId: 1, createdAt: -1 });
 
-module.exports = mongoose.model("InventoryTransfer", inventoryTransferSchema);
+const InventoryTransfer = mongoose.model("InventoryTransfer", inventoryTransferSchema);
+InventoryTransfer.STATUSES = TRANSFER_STATUSES;
+module.exports = InventoryTransfer;
