@@ -1,6 +1,6 @@
 const express = require('express');
 const chatRouter = express.Router();
-const {getProjectChats, getUnreadCount, markChatRead, getConversations, createConversation, leaveConversation} = require('../controllers/getProjectChats');
+const {getProjectChats, getUnreadCount, markChatRead, getConversations, createConversation, leaveConversation, searchChat, startDirectConversation} = require('../controllers/getProjectChats');
 const {authen} = require('../middleware/tokenValidatorsMiddleware');
 const {validateRoles} = require('../middleware/roles');
 const parseChatAttachment = require('../middleware/chatAttachmentUpload');
@@ -74,8 +74,8 @@ chatRouter.get('/:projectId',authen,validateRoles(["Founder", "Site Engineer"]),
  *       - Chat
  *     summary: List chat conversations for a project
  *     description: Founder or site engineer assigned to the project. Returns the
- *       default project chat (with a null _id) followed by the group conversations
- *       the user takes part in, newest first, plus the active site engineers
+ *       default project chat (with a null _id) followed by the group and direct
+ *       conversations the user takes part in, newest first (type tells them apart), plus the active site engineers
  *       assigned to the project who can be added to a group.
  *     parameters:
  *       - $ref: "#/components/parameters/projectId"
@@ -196,13 +196,150 @@ chatRouter.get('/:projectId/conversations',authen,validateRoles(["Founder", "Sit
 chatRouter.post('/:projectId/conversations',authen,validateRoles(["Founder", "Site Engineer"]),createConversation);
 /**
  * @openapi
+ * /chat/{projectId}/search:
+ *   get:
+ *     tags:
+ *       - Chat
+ *     summary: Search people and groups in a project chat
+ *     description: Founder or site engineer assigned to the project. Returns the
+ *       project's founder and active assigned site engineers whose name matches q
+ *       (the caller is left out), and the group conversations the caller takes
+ *       part in whose name matches q. Matching is case-insensitive and partial.
+ *       An empty q lists everyone and every group. Each list is capped at 20.
+ *       Each person carries the ID of the caller's existing direct chat with them,
+ *       or null when there is none yet.
+ *     parameters:
+ *       - $ref: "#/components/parameters/projectId"
+ *       - name: q
+ *         in: query
+ *         description: Text to match against person and group names.
+ *         schema:
+ *           type: string
+ *           maxLength: 80
+ *     responses:
+ *       "200":
+ *         description: Matching people and groups.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 people:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       _id:
+ *                         type: string
+ *                       name:
+ *                         type: string
+ *                       role:
+ *                         type: string
+ *                         example: Site Engineer
+ *                       conversationId:
+ *                         type: string
+ *                         nullable: true
+ *                         description: Existing direct chat with this person, if any.
+ *                 groups:
+ *                   type: array
+ *                   items:
+ *                     $ref: "#/components/schemas/ChatConversation"
+ *       "400":
+ *         description: Invalid project ID or search text longer than 80 characters.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ErrorResponse"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         description: Role not allowed or project access denied.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ErrorResponse"
+ *       "500":
+ *         $ref: "#/components/responses/InternalServerError"
+ */
+chatRouter.get('/:projectId/search',authen,validateRoles(["Founder", "Site Engineer"]),searchChat);
+/**
+ * @openapi
+ * /chat/{projectId}/direct:
+ *   post:
+ *     tags:
+ *       - Chat
+ *     summary: Open a one-to-one chat
+ *     description: Founder or site engineer assigned to the project. Opens a direct
+ *       chat with the project's founder or an active site engineer assigned to the
+ *       project. If the two people already have a direct chat in this project it is
+ *       returned with status 200, so the call is safe to repeat. A new direct chat
+ *       cannot be started on a completed project, but an existing one is still
+ *       returned. Send and read messages with the returned _id as conversationId,
+ *       as for groups. Direct chats have no name and cannot be left.
+ *     parameters:
+ *       - $ref: "#/components/parameters/projectId"
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - userId
+ *             properties:
+ *               userId:
+ *                 type: string
+ *                 description: The person to chat with.
+ *     responses:
+ *       "200":
+ *         description: The existing direct chat.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ChatConversationResponse"
+ *       "201":
+ *         description: Direct chat created.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ChatConversationResponse"
+ *       "400":
+ *         description: Invalid project or user ID, or the user is the caller.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ErrorResponse"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         description: Role not allowed, project access denied, or project is completed.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ErrorResponse"
+ *       "404":
+ *         description: The person is not an active founder or site engineer on this project.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ErrorResponse"
+ *       "500":
+ *         $ref: "#/components/responses/InternalServerError"
+ */
+chatRouter.post('/:projectId/direct',authen,validateRoles(["Founder", "Site Engineer"]),startDirectConversation);
+/**
+ * @openapi
  * /chat/{projectId}/unread:
  *   get:
  *     tags:
  *       - Chat
  *     summary: Get unread chat message count
- *     description: Founder or site engineer. Counts messages in the project sent by
- *       other users that the current user has not read.
+ *     description: Founder or site engineer. Counts messages sent by other users that
+ *       the current user has not read, in the default project chat and in the group
+ *       and direct conversations the user takes part in.
  *     parameters:
  *       - $ref: "#/components/parameters/projectId"
  *     responses:
@@ -385,7 +522,7 @@ chatRouter.post('/:projectId/attachments',authen,validateRoles(["Founder", "Site
  *             schema:
  *               $ref: "#/components/schemas/ErrorResponse"
  *       "404":
- *         description: Group not found or the user already left.
+ *         description: Group not found, the user already left, or the conversation is a direct chat (direct chats cannot be left).
  *         content:
  *           application/json:
  *             schema:
