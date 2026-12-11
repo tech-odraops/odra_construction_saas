@@ -151,12 +151,53 @@ components:
       properties:
         _id: { type: string }
         projectId: { type: string }
+        conversationId: { type: string, nullable: true, description: Null for the default project chat. }
+        organizationId: { type: string }
         senderId: { oneOf: [{ type: string }, { type: object }] }
         message: { type: string }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/ChatAttachment' }
         readBy:
           type: array
           items: { type: string }
         createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ChatAttachment:
+      type: object
+      properties:
+        _id: { type: string }
+        kind: { type: string, enum: [image, video, audio, file] }
+        originalName: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: number }
+        key: { type: string }
+        sourceAssetId: { type: string, nullable: true }
+        url: { type: string, description: Temporary signed URL, added in upload responses. }
+    ChatConversation:
+      type: object
+      description: Group chat inside a project. Participants are populated with name and role.
+      properties:
+        _id: { type: string }
+        projectId: { type: string }
+        organizationId: { type: string }
+        name: { type: string, maxLength: 80 }
+        createdBy: { type: string }
+        participants:
+          type: array
+          items:
+            type: object
+            properties:
+              _id: { type: string }
+              name: { type: string }
+              role: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ChatConversationResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        conversation: { $ref: '#/components/schemas/ChatConversation' }
     InventoryAttachment:
       type: object
       properties:
