@@ -11,10 +11,10 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
 import Button from "../../Components/atoms/Button/Button";
+import { Icon } from "../../Components/atoms/Icon/Icon";
 import axios from "../../utils/axiosInstance";
 
 const surfaceSx = {
@@ -97,7 +97,7 @@ export default function InventoryStockUpdate({
           color: "var(--color-organization-profile-text)"
         }}
       >
-        <ArrowBackIcon fontSize="small" />
+        <Icon variant="arrow-back" size="md" gradient={null} />
         <Typography component="span" sx={{ fontWeight: "var(--font-weight-bold)" }}>
           Update Stock
         </Typography>

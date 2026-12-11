@@ -2,6 +2,9 @@ import './StatusChips.css';
 import { componentStyles } from '../../../shared-theme/themePrimitives';
 
 const STATUS_TONES = {
+  all: 'gray',
+  open: 'orange',
+  closed: 'green',
   ongoing: 'orange',
   completed: 'green',
   draft: 'gray',
@@ -15,6 +18,7 @@ export default function StatusChips({
   label,
   status = 'ongoing',
   tone,
+  variant = 'default',
   className = '',
   style,
   ...props
@@ -25,6 +29,7 @@ export default function StatusChips({
   const classes = [
     'status-chip',
     `status-chip--${normalizedTone}`,
+    variant !== 'default' && `status-chip--${variant}`,
     className,
   ].filter(Boolean).join(' ');
 

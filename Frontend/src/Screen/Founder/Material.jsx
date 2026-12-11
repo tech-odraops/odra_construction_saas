@@ -2,21 +2,26 @@ import React, { useCallback, useEffect } from "react";
 import { useSelector } from "react-redux";
 import { selectUserId } from "../../redux/slices/authSlice";
 import {
-  Alert, Avatar, Box, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, MenuItem, Paper, Tab, Tabs, TextField, ToggleButton,
-  ToggleButtonGroup, Typography, Radio, Skeleton,
+  Alert, Avatar, Box,
+  MenuItem, Paper, Tab, Tabs, TextField, ToggleButton,
+  ToggleButtonGroup, Typography, Radio,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import CloseIcon from "@mui/icons-material/Close";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
+import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
+import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
+import Dialog from "../../Components/atoms/Dialog/Dialog";
+import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import { Icon } from "../../Components/atoms/Icon/Icon";
+import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import CreatePurchaseOrder from "./CreatePurchaseOrder";
+import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
+import { INDENT_PROGRESS_TONES, INDENT_STATUS_TONES } from "./indentStatus";
 import IndentActionsModal from "./IndentActionsModal";
+import InventoryDeliveries from "./InventoryDeliveries";
 import InventoryList from "./InventoryList";
 import SiteGrnPanel from "./SiteGrnPanel";
 import axios from "../../utils/axiosInstance";
@@ -72,7 +77,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const currentUserId = useSelector(selectUserId);
   const [area, setArea] = React.useState("Procurement");
   const [tab, setTab] = React.useState(0);
-  const [grnCreateTrigger, setGrnCreateTrigger] = React.useState(0);
   const [indents, setIndents] = React.useState([]);
   const [indentsLoading, setIndentsLoading] = React.useState(true);
   const [locations, setLocations] = React.useState([]);
@@ -93,6 +97,8 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [selectedIndent, setSelectedIndent] = React.useState(null);
   const [creatingPO, setCreatingPO] = React.useState(false);
   const [poStep, setPoStep] = React.useState(1);
+  const [deliveryDetailsOpen, setDeliveryDetailsOpen] = React.useState(false);
+  const [grnCreateTrigger, setGrnCreateTrigger] = React.useState(0);
 
   const loadCatalogAndLocations = useCallback(async () => {
     setLoading(true);
@@ -182,6 +188,16 @@ export default function Material({ embedded = false, projectId, projectName, soc
     socket.on("inventory:indent-updated", handleIndentUpdated);
     return () => socket.off("inventory:indent-updated", handleIndentUpdated);
   }, [currentUserId, loadIndents, selectedLocationId, showPopup, socket]);
+
+  // Create Indent from a material detail page: the indent is raised for that project site with the material prefilled.
+  const openIndentForMaterial = (location, materialId) => {
+    if (location?.type === "project_site") setSelectedLocationId(location._id);
+    setEditingIndent(null);
+    setAddingMaterial(false);
+    setForm({ ...emptyIndentForm(), materialId: String(materialId || "") });
+    setIndentIntro(false);
+    setDialogOpen(true);
+  };
 
   const closeIndentDialog = () => {
     setDialogOpen(false);
@@ -316,9 +332,36 @@ export default function Material({ embedded = false, projectId, projectName, soc
     }
   };
 
+  // One unnamed section: no per-item project heading or date line, and each card keyed by its own ID.
+  const indentSections = [{
+    name: "",
+    items: indents.map((item) => ({
+      id: item._id,
+      title: item.id,
+      statuses: item.status ? [{ label: item.status, tone: INDENT_STATUS_TONES[item.status] || "gray", variant: "compact" }] : [],
+      details: [
+        { label: "Created By", value: item.createdBy, sub: item.created },
+        { label: "Expected Delivery", value: item.expected },
+        { label: "Material", value: item.material },
+      ],
+      moreLabel: `More actions for ${item.id}`,
+      onMore: () => setActionsIndent(item),
+      onClick: () => setSelectedIndent(item),
+    })),
+  }];
+
+  const handlePurchaseOrderCreated = async () => {
+    setSelectedIndent(null);
+    setCreatingPO(false);
+    setPoStep(1);
+    setTab(1);
+    await loadIndents(selectedLocationId);
+  };
+
   if (selectedIndent) {
-    if (creatingPO) return <CreatePurchaseOrder item={selectedIndent} step={poStep} onStepChange={setPoStep} onBack={() => { if (poStep === 2) setPoStep(1); else { setCreatingPO(false); setPoStep(1); } }} />;
+    if (creatingPO) return <CreatePurchaseOrder embedded={embedded} item={selectedIndent} step={poStep} onStepChange={setPoStep} onCreated={handlePurchaseOrderCreated} onBack={() => { if (poStep === 2) setPoStep(1); else { setCreatingPO(false); setPoStep(1); } }} />;
     return <IndentDetail
+      embedded={embedded}
       item={selectedIndent}
       projectName={projectName}
       busy={indentActionBusy}
@@ -334,13 +377,13 @@ export default function Material({ embedded = false, projectId, projectName, soc
   return (
     <Box sx={{ minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height))", p: embedded ? 0 : "var(--dashboard-surface-margin)", bgcolor: embedded ? "transparent" : "var(--color-dashboard-canvas)" }}>
       <Paper sx={{ ...surfaceSx, minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height) - 2 * var(--dashboard-surface-margin))", p: { xs: 1.25, sm: 2 }, boxSizing: "border-box" }}>
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap", mb: 1.25 }}>
+        {!deliveryDetailsOpen && <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap", mb: 1.25 }}>
           <ToggleButtonGroup exclusive value={area} onChange={(_e, value) => value && setArea(value)} aria-label="Material section" sx={{ p: 0.5, bgcolor: "var(--gray-100)", borderRadius: "var(--input-border-radius)", "& .MuiToggleButton-root": { border: 0, borderRadius: "var(--input-border-radius) !important", px: { xs: 2, sm: 5 }, py: 0.75, color: "var(--color-dashboard-muted-text)", fontWeight: "var(--font-weight-semibold)", textTransform: "none" }, "& .Mui-selected": { bgcolor: "var(--palette-background-paper) !important", color: "var(--color-organization-profile-text) !important", boxShadow: "var(--palette-base-shadow)" } }}>
             <ToggleButton value="Procurement">Procurement</ToggleButton><ToggleButton value="Inventory">Inventory</ToggleButton>
           </ToggleButtonGroup>
-        </Box>
+        </Box>}
 
-        {!projectId && area === "Procurement" && (
+        {!deliveryDetailsOpen && !projectId && area === "Procurement" && (
           <TextField
             select
             fullWidth
@@ -357,33 +400,27 @@ export default function Material({ embedded = false, projectId, projectName, soc
         )}
 
         {area === "Procurement" ? <>
-          <Tabs value={tab} onChange={(_e, value) => { setTab(value); if (value !== 2) setGrnCreateTrigger(0); }} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
+          {!deliveryDetailsOpen && <Tabs value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
             <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
-          </Tabs>
+          </Tabs>}
           {tab === 0 ? <><Box sx={{ display: "grid", gap: 1 }}>
             {indentsLoading && Array.from({ length: 4 }, (_, index) => <IndentRowSkeleton key={`indent-skeleton-${index}`} />)}
-            {indents.map((item) => <Paper key={item._id}component="div" role="button" tabIndex={0} onClick={() => setSelectedIndent(item)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedIndent(item); } }} sx={{ ...surfaceSx, display: "grid", gridTemplateColumns: { xs: "1fr auto", md: "minmax(190px, 1.35fr) repeat(3, minmax(125px, .8fr)) auto" }, alignItems: "center", gap: { xs: 1.25, md: 2 }, px: { xs: 1.25, sm: 1.75 }, py: 1.25, cursor: "pointer", transition: "background-color 120ms ease, border-color 120ms ease", "&:hover": { bgcolor: "var(--color-dashboard-canvas)", borderColor: "var(--color-dashboard-nav-active-border)" }, "&:focus-visible": { outline: "2px solid var(--palette-primary-main)", outlineOffset: 2 } }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
-                <Avatar variant="rounded" sx={{ width: 40, height: 40, flexShrink: 0, bgcolor: "var(--color-organization-profile-avatar-surface)", color: "var(--palette-primary-main)" }}><Icon variant="universal-material" size="lg" gradient="primary" /></Avatar>
-                <Box sx={{ minWidth: 0 }}><Typography component="button" onClick={() => setSelectedIndent(item)} sx={{ p: 0, border: 0, bgcolor: "transparent", cursor: "pointer", textAlign: "left", font: "inherit", fontWeight: "var(--font-weight-bold)", color: "var(--color-organization-profile-text)", "&:hover": { color: "var(--palette-primary-main)" } }}>{item.id}</Typography><Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap", mt: 0.5 }}><Status label={item.status} /><Status label={item.delivery} /></Box></Box>
-              </Box>
-              <Info label="Created By" value={item.createdBy} sub={item.created} />
-              <Info label="Expected Delivery" value={item.expected} />
-              <Info label="Material" value={item.material} />
-              <IconButton aria-label={`More actions for ${item.id}`} onClick={(event) => { event.stopPropagation(); setActionsIndent(item); }} onKeyDown={(event) => event.stopPropagation()} sx={{ justifySelf: "end", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 36, height: 36, color: "var(--color-organization-profile-text)" }}><MoreHorizIcon /></IconButton>
-            </Paper>)}
+            {!indentsLoading && <ListItemCardList sections={indentSections} />}
+            {!indentsLoading && indents.length === 0 && <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>No indents found for this project.</Paper>}
           </Box>
           <BottomActionBar aria-label="Indent actions">
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => { setEditingIndent(null); setForm(emptyIndentForm()); setAddingMaterial(false); setIndentIntro(true); setDialogOpen(true); }}>Create Indent</Button>
-          </BottomActionBar></> : tab === 1 ? <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>Delivery records will appear here.</Paper> : <><SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} />
-          <BottomActionBar aria-label="Site GRN actions">
+          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <><SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} onDetailOpenChange={setDeliveryDetailsOpen} />
+          {!deliveryDetailsOpen && <BottomActionBar aria-label="Site GRN actions">
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setGrnCreateTrigger((value) => value + 1)} disabled={!selectedLocationId || loading}>New GRN</Button>
-          </BottomActionBar></>}
+          </BottomActionBar>}</>}
         </> : <InventoryList
           locations={inventoryLocations}
           selectedLocationId={inventoryLocationId}
           onLocationChange={setInventoryLocationId}
           locationsLoading={loading}
+          onDetailOpenChange={setDeliveryDetailsOpen}
+          onCreateIndent={openIndentForMaterial}
         />}
       </Paper>
       <IndentActionsModal
@@ -396,12 +433,23 @@ export default function Material({ embedded = false, projectId, projectName, soc
         onEdit={() => { if (!actionsIndent) return; openIndentEdit(actionsIndent); setActionsIndent(null); }}
         onDelete={async () => { if (await runIndentAction(actionsIndent, "delete")) setActionsIndent(null); }}
       />
-      <Dialog open={dialogOpen} onClose={closeIndentDialog} fullWidth maxWidth="xs" PaperProps={{ sx: { boxSizing: "border-box", width: 360, maxWidth: "calc(100vw - 32px)", borderRadius: 3, p: 2 } }}>
-        <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", p: 0, mb: 1.5, fontSize: 16, fontWeight: "var(--font-weight-bold)" }}>
-          {addingMaterial ? "Add catalog material" : editingIndent ? `Edit ${editingIndent.id}` : "Create a material indent"}
-          <IconButton aria-label="Close create indent dialog" size="small" onClick={closeIndentDialog} sx={{ width: 28, height: 28, color: "var(--color-organization-profile-text)", borderRadius: "50%" }}><CloseIcon fontSize="small" /></IconButton>
-        </DialogTitle>
-        <DialogContent sx={{ display: "grid", gap: "var(--dashboard-gap)", p: 0, overflow: "visible" }}>
+      <Dialog
+        open={dialogOpen}
+        onClose={closeIndentDialog}
+        size="xs"
+        title={addingMaterial ? "Add catalog material" : editingIndent ? `Edit ${editingIndent.id}` : "Create a material indent"}
+        closeLabel="Close create indent dialog"
+        actions={<>
+          {indentIntro ? <>
+            <Button variant="outlined" onClick={closeIndentDialog}>Cancel</Button>
+            <Button variant="contained" onClick={() => setIndentIntro(false)} style={{ backgroundColor: "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)" }}>Continue</Button>
+          </> : <>
+          {addingMaterial && <Button variant="outlined" onClick={() => setAddingMaterial(false)}>Back to indent</Button>}
+          <Button variant="outlined" onClick={closeIndentDialog}>Cancel</Button>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={addingMaterial ? createCatalogMaterial : submitIndent} disabled={saving || loading || !selectedLocationId} state={saving ? "running" : undefined} style={{ backgroundColor: "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", whiteSpace: "nowrap" }}>{addingMaterial ? "Save material" : editingIndent ? "Save revision" : "Create Indent"}</Button>
+          </>}
+        </>}
+      >
           {indentIntro ? (
             <Paper component="label" sx={{ display: "flex", alignItems: "center", gap: 1.25, p: 1.25, border: "1px solid var(--color-dashboard-border)", borderRadius: 2, cursor: "pointer", boxShadow: "none", "&:hover": { borderColor: "var(--palette-primary-main)" } }}>
               <Avatar variant="rounded" sx={{ width: 52, height: 48, flexShrink: 0, borderRadius: 2, bgcolor: "var(--color-organization-profile-avatar-surface)", color: "var(--palette-primary-main)" }}><Inventory2OutlinedIcon /></Avatar>
@@ -430,6 +478,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
                     select
                     required
                     label="Material"
+                    SelectProps={{ MenuProps: { disablePortal: true } }}
                     value={form.materialId}
                     onChange={(event) => setForm((current) => ({ ...current, materialId: event.target.value }))}
                   >
@@ -446,23 +495,12 @@ export default function Material({ embedded = false, projectId, projectName, soc
             </>
           )}
           </>}
-        </DialogContent>
-        <DialogActions sx={{ p: 0, pt: "var(--dashboard-gap)", gap: "var(--dashboard-gap)" }}>
-          {indentIntro ? <>
-            <Button variant="outlined" onClick={closeIndentDialog}>Cancel</Button>
-            <Button variant="contained" onClick={() => setIndentIntro(false)} style={{ backgroundColor: "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)" }}>Continue</Button>
-          </> : <>
-          {addingMaterial && <Button variant="outlined" onClick={() => setAddingMaterial(false)}>Back to indent</Button>}
-          <Button variant="outlined" onClick={closeIndentDialog}>Cancel</Button>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={addingMaterial ? createCatalogMaterial : submitIndent} disabled={saving || loading || !selectedLocationId} state={saving ? "running" : undefined} style={{ backgroundColor: "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)", fontWeight: "var(--font-weight-bold)", whiteSpace: "nowrap" }}>{addingMaterial ? "Save material" : editingIndent ? "Save revision" : "Create Indent"}</Button>
-          </>}
-        </DialogActions>
       </Dialog>
     </Box>
   );
 }
 
-function IndentDetail({ item, projectName, busy, onBack, onCreatePO, onMarkClosed, onDelete, onEdit, onChanged }) {
+function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCreatePO, onMarkClosed, onDelete, onEdit, onChanged }) {
   const { showPopup } = usePopup();
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const [detail, setDetail] = React.useState(null);
@@ -539,14 +577,14 @@ function IndentDetail({ item, projectName, busy, onBack, onCreatePO, onMarkClose
     location.materials.find((entry) => String(entry.materialId) === String(getId(line.materialId)))?.availableQuantity || 0;
 
   return (
-    <Box sx={{ minHeight: "calc(100vh - var(--dashboard-header-height))", p: "var(--dashboard-surface-margin)", bgcolor: "var(--color-dashboard-canvas)" }}>
-      <Paper sx={{ ...surfaceSx, p: { xs: 1.25, sm: 2 }, display: "grid", gap: 1.25 }}>
-        <Box sx={{ minHeight: 48, display: "flex", alignItems: "center", gap: 1.5, px: 1.5, borderRadius: "var(--dashboard-container-radius)", bgcolor: closed ? "var(--color-status-chip-completed-text)" : "var(--palette-primary-main)", color: "var(--palette-primary-contrast-text)" }}>
-          <IconButton aria-label="Back to indents" onClick={onBack} sx={{ color: "var(--palette-primary-contrast-text)", p: 0.5 }}><ArrowBackIcon /></IconButton>
-          <Typography sx={{ color: "var(--palette-primary-contrast-text)", fontSize: "var(--font-body-font-size)", fontWeight: "var(--font-weight-bold)" }}>{indent.id}</Typography>
+    <Box sx={{ minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height))", p: embedded ? 0 : "var(--dashboard-surface-margin)", bgcolor: embedded ? "transparent" : "var(--color-dashboard-canvas)" }}>
+      <Paper sx={{ ...surfaceSx, minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height) - 2 * var(--dashboard-surface-margin))", p: { xs: 1.25, sm: 2 }, boxSizing: "border-box", display: "grid", alignContent: "start", gap: "var(--dashboard-gap)" }}>
+        <Box sx={{ minHeight: 48, display: "flex", alignItems: "center", gap: 1.5, px: 1.5, borderRadius: "var(--dashboard-container-radius)", bgcolor: "var(--color-detail-header-surface)", color: "var(--color-organization-profile-text)" }}>
+          <RoundIconButton icon="arrow-back" aria-label="Back to indents" onClick={onBack} />
+          <Typography sx={{ color: "inherit", fontSize: "var(--font-body-font-size)", fontWeight: "var(--font-weight-bold)" }}>{indent.id}</Typography>
           <Status label={indent.status} />
           <Box sx={{ flex: 1 }} />
-          <IconButton aria-label={`More actions for ${indent.id}`} onClick={() => setActionsOpen(true)} sx={{ color: "var(--palette-primary-contrast-text)" }}><MoreHorizIcon /></IconButton>
+          <RoundIconButton icon="more-vert" aria-label={`More actions for ${indent.id}`} aria-haspopup="dialog" onClick={() => setActionsOpen(true)} />
         </Box>
 
         {detailError && <Alert severity="error">{detailError}</Alert>}
@@ -558,21 +596,16 @@ function IndentDetail({ item, projectName, busy, onBack, onCreatePO, onMarkClose
           {(detail?.indent?.tags || indent.tags || []).includes("transfer_requested") && <Status label="Transfer Requested" />}
         </Box>
 
-        <Paper sx={{ ...surfaceSx, overflow: "hidden" }}>
-          <Typography sx={{ px: 1.5, py: 0.75, bgcolor: "var(--gray-100)", color: "var(--color-organization-profile-text)", fontWeight: "var(--font-weight-bold)" }}>Info</Typography>
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, minmax(0, 1fr))" }, gap: 2, p: 1.5 }}>
+        <DetailSection title="Info">
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, minmax(0, 1fr))" }, gap: 2 }}>
             <DetailValue label="Project Name" value={projectName || indent.locationId?.name || "—"} />
             <DetailValue label="Expected Delivery" value={indent.expected} />
             <DetailValue label="Created By" value={indent.createdBy} sub={indent.created} />
-            <DetailValue label="Assigned to" value={detailLoading ? <Skeleton animation="wave" width="60%" /> : detail?.indent?.assignedTo?.name || "—"} />
+            <DetailValue label="Assigned to" value={detailLoading ? <Skeleton width="60%" /> : detail?.indent?.assignedTo?.name || "—"} />
           </Box>
-        </Paper>
+        </DetailSection>
 
-        <Paper sx={{ ...surfaceSx, overflow: "hidden" }}>
-          <Box sx={{ px: 1.5, py: 0.75, bgcolor: "var(--gray-100)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <Typography sx={{ color: "var(--color-organization-profile-text)", fontWeight: "var(--font-weight-bold)" }}>Requested Items</Typography>
-            <Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>{lines.length} {lines.length === 1 ? "Item" : "Items"}</Typography>
-          </Box>
+        <DetailSection flush title="Requested Items" meta={`${lines.length} ${lines.length === 1 ? "Item" : "Items"}`}>
           {lines.map((line) => (
             <Box key={String(getId(line.materialId))} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "minmax(180px, 1.2fr) minmax(175px, 1.2fr) repeat(2, minmax(120px, 1fr)) auto" }, alignItems: "center", gap: 1.5, p: 1.5, borderTop: "1px solid var(--color-dashboard-border)" }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
@@ -585,17 +618,14 @@ function IndentDetail({ item, projectName, busy, onBack, onCreatePO, onMarkClose
               <Status label={`${line.requestedQuantity} ${line.unit}`} quantity />
             </Box>
           ))}
-        </Paper>
+        </DetailSection>
 
-        <Paper sx={{ ...surfaceSx, overflow: "hidden" }}>
-          <Box sx={{ px: 1.5, py: 0.75, bgcolor: "var(--gray-100)" }}><Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>Remarks and Attachments</Typography></Box>
-          <Box sx={{ p: 1.5, display: "grid", gap: 1 }}>
-            <Box sx={{ borderRadius: "var(--input-border-radius)", bgcolor: "var(--color-dashboard-canvas)", p: 1.25 }}><Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)" }}>Remark</Typography><Typography sx={{ fontWeight: "var(--font-weight-semibold)" }}>{remarks || "—"}</Typography></Box>
-            {attachments.map((attachment) => (
-              <Typography key={attachment._id} component={attachment.url ? "a" : "span"} href={attachment.url || undefined} target="_blank" rel="noopener noreferrer" sx={{ color: "var(--palette-primary-main)", fontSize: "var(--font-caption-font-size)" }}>{attachment.name || "Attachment"}</Typography>
-            ))}
-          </Box>
-        </Paper>
+        <DetailSection title="Remarks and Attachments">
+          <Box sx={{ borderRadius: "var(--input-border-radius)", bgcolor: "var(--color-dashboard-canvas)", p: 1.25 }}><Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)" }}>Remark</Typography><Typography sx={{ fontWeight: "var(--font-weight-semibold)" }}>{remarks || "—"}</Typography></Box>
+          {attachments.map((attachment) => (
+            <Typography key={attachment._id} component={attachment.url ? "a" : "span"} href={attachment.url || undefined} target="_blank" rel="noopener noreferrer" sx={{ color: "var(--palette-primary-main)", fontSize: "var(--font-caption-font-size)" }}>{attachment.name || "Attachment"}</Typography>
+          ))}
+        </DetailSection>
 
         <BottomActionBar aria-label="Indent actions">
           <Button variant="outlined" size="compact" onClick={openFulfil} disabled={!canFulfil || detailLoading}>Fulfill From Stock</Button>
@@ -612,16 +642,25 @@ function IndentDetail({ item, projectName, busy, onBack, onCreatePO, onMarkClose
         onEdit={() => onEdit(detail?.indent ? toIndentRow(detail.indent) : item)}
         onDelete={onDelete}
       />
-      <Dialog open={fulfillOpen} onClose={() => !requesting && setFulfillOpen(false)} fullWidth maxWidth="xs" PaperProps={{ sx: { borderRadius: "var(--dashboard-container-radius)", p: "var(--dashboard-surface-margin)" } }}>
-        <DialogTitle sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", p: 0, mb: 1.5 }}>
-          <Box><Typography sx={{ fontWeight: "var(--font-weight-bold)", color: "var(--color-organization-profile-text)" }}>Fulfill From Stock</Typography><Typography sx={{ mt: 0.35, fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)" }}>{fulfillStep === 1 ? "Choose where the requested material should be fulfilled from." : "Pick the location to request the remaining quantities from."}</Typography></Box>
-          <IconButton aria-label="Close fulfill from stock" size="small" onClick={() => setFulfillOpen(false)} disabled={requesting}><CloseIcon fontSize="small" /></IconButton>
-        </DialogTitle>
-        <DialogContent sx={{ p: 0, display: "grid", gap: 0.8 }}>
+      <Dialog
+        open={fulfillOpen}
+        onClose={() => !requesting && setFulfillOpen(false)}
+        size="xs"
+        title="Fulfill From Stock"
+        subtitle={fulfillStep === 1 ? "Choose where the requested material should be fulfilled from." : "Pick the location to request the remaining quantities from."}
+        closeLabel="Close fulfill from stock"
+        closeDisabled={requesting}
+        actions={<>
+          <Button variant="outlined" onClick={() => (fulfillStep === 2 ? setFulfillStep(1) : setFulfillOpen(false))} disabled={requesting} style={{ width: "auto", minWidth: "6rem" }}>{fulfillStep === 2 ? "Back" : "Cancel"}</Button>
+          {fulfillStep === 1
+            ? <Button variant="contained" disabled={!fulfillSource} onClick={loadAvailability} style={{ width: "auto", minWidth: "6rem" }}>Continue</Button>
+            : <Button variant="contained" disabled={!sourceLocationId || requesting} state={requesting ? "running" : undefined} onClick={requestTransfer} style={{ width: "auto", minWidth: "6rem" }}>Request</Button>}
+        </>}
+      >
           {fulfillStep === 1 ? <>
             <FulfillSourceOption value="site" selected={fulfillSource === "site"} onSelect={setFulfillSource} icon={<Inventory2OutlinedIcon />} title="Request from another Site" description="Ask another site to deliver from their available stock" />
             <FulfillSourceOption value="warehouse" selected={fulfillSource === "warehouse"} onSelect={setFulfillSource} icon={<StorefrontOutlinedIcon />} title="Request to Warehouse" description="Ask the warehouse to deliver from available stock" />
-          </> : availabilityLoading ? Array.from({ length: 2 }, (_, index) => <Skeleton key={index} animation="wave" variant="rounded" height={56} />) : availability.length === 0 ? (
+          </> : availabilityLoading ? Array.from({ length: 2 }, (_, index) => <Skeleton key={index} variant="rounded" height="3.5rem" />) : availability.length === 0 ? (
             <Alert severity="info">No {fulfillSource === "warehouse" ? "warehouses" : "other project sites"} are available.</Alert>
           ) : availability.map((entry) => (
             <FulfillSourceOption
@@ -634,13 +673,6 @@ function IndentDetail({ item, projectName, busy, onBack, onCreatePO, onMarkClose
               description={remainingLines.map((line) => `${line.materialName}: ${materialQuantity(entry, line)} ${line.unit} in stock`).join(" · ")}
             />
           ))}
-        </DialogContent>
-        <DialogActions sx={{ p: 0, pt: 1.5, gap: 1, justifyContent: "flex-end" }}>
-          <Button variant="outlined" onClick={() => (fulfillStep === 2 ? setFulfillStep(1) : setFulfillOpen(false))} disabled={requesting} style={{ width: "auto", minWidth: "6rem" }}>{fulfillStep === 2 ? "Back" : "Cancel"}</Button>
-          {fulfillStep === 1
-            ? <Button variant="contained" disabled={!fulfillSource} onClick={loadAvailability} style={{ width: "auto", minWidth: "6rem" }}>Continue</Button>
-            : <Button variant="contained" disabled={!sourceLocationId || requesting} state={requesting ? "running" : undefined} onClick={requestTransfer} style={{ width: "auto", minWidth: "6rem" }}>Request</Button>}
-        </DialogActions>
       </Dialog>
     </Box>
   );
@@ -662,32 +694,29 @@ function IndentRowSkeleton() {
   return <Paper aria-hidden="true" sx={{ ...surfaceSx, display: "grid", gridTemplateColumns: { xs: "1fr auto", md: "minmax(190px, 1.35fr) repeat(3, minmax(125px, .8fr)) auto" }, alignItems: "center", gap: { xs: 1.25, md: 2 }, px: { xs: 1.25, sm: 1.75 }, py: 1.25 }}>
     <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
       <Avatar variant="rounded" sx={{ width: 40, height: 40, flexShrink: 0, bgcolor: "var(--color-organization-profile-avatar-surface)", color: "var(--palette-primary-main)" }}><Icon variant="universal-material" size="lg" gradient="primary" /></Avatar>
-      <Box sx={{ flex: 1 }}><Skeleton animation="wave" width="45%" height={17} /><Box sx={{ display: "flex", gap: 0.7, mt: 0.35 }}><Skeleton animation="wave" variant="rounded" width={52} height={18} /><Skeleton animation="wave" variant="rounded" width={76} height={18} /></Box></Box>
+      <Box sx={{ flex: 1 }}><Skeleton width="45%" /><Box sx={{ display: "flex", gap: 0.7, mt: 0.35 }}><Skeleton variant="rounded" width="3.25rem" height="1.125rem" /><Skeleton variant="rounded" width="4.75rem" height="1.125rem" /></Box></Box>
     </Box>
     <IndentInfoSkeleton label="Created By" lines={2} />
     <IndentInfoSkeleton label="Expected Delivery" />
     <IndentInfoSkeleton label="Material" />
-    <Box sx={{ justifySelf: "end", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 36, height: 36, display: "grid", placeItems: "center", color: "var(--color-organization-profile-text)" }}><MoreHorizIcon /></Box>
+    <Box sx={{ justifySelf: "end", border: "var(--list-item-card-border-width) solid var(--color-list-item-card-more-border)", borderRadius: "var(--list-item-card-more-radius)", width: "var(--list-item-card-more-size)", height: "var(--list-item-card-more-size)", display: "grid", placeItems: "center", bgcolor: "var(--color-list-item-card-surface)", color: "var(--color-organization-profile-text)" }}><Icon variant="more-horiz" size="lg" gradient={null} /></Box>
   </Paper>;
 }
 
 function IndentInfoSkeleton({ label, lines = 1 }) {
   return <Box sx={{ display: { xs: "none", md: "block" }, minWidth: 0, borderLeft: "1px solid var(--color-dashboard-border)", pl: 2 }}>
     <Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)", mb: 0.5 }}>{label}</Typography>
-    <Skeleton animation="wave" width="72%" height={18} />
-    {lines > 1 && <Skeleton animation="wave" width="48%" height={15} />}
+    <Skeleton width="72%" />
+    {lines > 1 && <Skeleton width="48%" />}
   </Box>;
 }
 
 function Info({ label, value, sub }) {
-  return <Box sx={{ display: { xs: "none", md: "block" }, minWidth: 0, borderLeft: "1px solid var(--color-dashboard-border)", pl: 2 }}><Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)", mb: 0.5 }}>{label}</Typography><Typography sx={{ fontSize: "var(--font-body-font-size)", fontWeight: "var(--font-weight-semibold)", overflowWrap: "anywhere" }}>{value}</Typography>{sub && <Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)" }}>{sub}</Typography>}</Box>;
+  return <Box sx={{ display: { xs: "none", md: "block" }, minWidth: 0, borderLeft: "1px solid var(--color-dashboard-muted-text)", pl: 2 }}><Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)", mb: 0.5 }}>{label}</Typography><Typography sx={{ fontSize: "var(--font-body-font-size)", fontWeight: "var(--font-weight-semibold)", overflowWrap: "anywhere" }}>{value}</Typography>{sub && <Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)" }}>{sub}</Typography>}</Box>;
 }
 
 function Status({ label, quantity = false }) {
   if (!label) return null;
-  const done = ["Closed", "Fulfilled", "Delivered"].includes(label);
-  const partial = ["Partially Delivered", "Partially Fulfilled"].includes(label);
-  const active = ["Open", "Ordered", "Transfer Requested"].includes(label);
-  const outlined = ["Ordered", "Transfer Requested"].includes(label);
-  return <Box component="span" sx={{ px: 1.1, py: 0.35, border: outlined ? "1px solid var(--color-dashboard-nav-active-border)" : "1px solid transparent", borderRadius: "var(--input-border-radius)", bgcolor: quantity ? "var(--color-organization-profile-avatar-surface)" : done ? "var(--color-status-chip-completed-background)" : partial ? "var(--palette-warning-light)" : active ? "var(--color-dashboard-nav-active)" : "var(--gray-100)", color: quantity ? "var(--palette-primary-main)" : done ? "var(--color-status-chip-completed-text)" : partial ? "var(--palette-info-dark)" : active ? "var(--palette-primary-main)" : "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)", fontWeight: "var(--font-weight-semibold)", whiteSpace: "nowrap" }}>{label}</Box>;
+  const tone = quantity ? "orange" : INDENT_STATUS_TONES[label] || INDENT_PROGRESS_TONES[label] || "gray";
+  return <StatusChips variant="compact" tone={tone} label={label} />;
 }

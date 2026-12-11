@@ -4272,3 +4272,19 @@ main,
   outline: 2px solid color-mix(in srgb, var(--palette-primary-main) 30%, transparent);
   outline-offset: 2px;
 }
+
+.task-quick-filter {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.task-quick-filter.task-quick-filter--active {
+  border-color: var(--color-status-chip-compact-orange-border);
+  background: var(--color-status-chip-compact-orange-background);
+  color: var(--color-status-chip-compact-orange-text);
+}
+
+.task-quick-filter:focus-visible {
+  outline: 2px solid var(--palette-primary-main);
+  outline-offset: 2px;
+}

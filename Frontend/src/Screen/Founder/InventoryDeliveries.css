@@ -1,0 +1,274 @@
+.deliveries-list,
+.deliveries-detail {
+  display: grid;
+  gap: var(--dashboard-gap);
+  color: var(--color-organization-profile-text);
+}
+
+.deliveries-card {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) repeat(3, minmax(120px, .8fr));
+  align-items: center;
+  gap: var(--dashboard-gap);
+  padding: var(--dashboard-surface-margin) var(--dashboard-gap);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--palette-background-paper);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  cursor: pointer;
+  transition: background-color var(--motion-fast-duration) var(--motion-easing),
+    border-color var(--motion-fast-duration) var(--motion-easing);
+}
+
+.deliveries-card:hover {
+  background: var(--color-dashboard-canvas);
+  border-color: var(--color-dashboard-nav-active-border);
+}
+
+.deliveries-card:focus-visible {
+  outline: 2px solid var(--palette-primary-main);
+  outline-offset: 2px;
+}
+
+.deliveries-card--skeleton {
+  cursor: default;
+}
+
+.deliveries-card-main {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--dashboard-surface-margin);
+}
+
+.deliveries-file-icon {
+  width: var(--icon-xxl);
+  height: var(--icon-xxl);
+  flex: 0 0 var(--icon-xxl);
+  display: grid;
+  place-items: center;
+  color: var(--palette-primary-main);
+  background: var(--color-organization-profile-avatar-surface);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.deliveries-card-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--deliveries-value-gap);
+}
+
+.deliveries-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--deliveries-value-gap);
+}
+
+.deliveries-card-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--deliveries-value-gap);
+  padding-left: var(--dashboard-gap);
+  border-left: 1px solid var(--color-dashboard-border);
+  overflow-wrap: anywhere;
+}
+
+.deliveries-card-label,
+.deliveries-value-sub,
+.deliveries-muted {
+  font-size: var(--font-caption-font-size);
+  color: var(--color-dashboard-muted-text);
+}
+
+.deliveries-value-label {
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-dashboard-muted-text);
+}
+
+.deliveries-card-info strong {
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.deliveries-value strong {
+  font-size: var(--font-h6-font-size);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.deliveries-value--wide {
+  grid-column: 1 / -1;
+}
+
+.deliveries-empty {
+  padding: var(--dashboard-gap);
+  text-align: center;
+  color: var(--color-dashboard-muted-text);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.deliveries-detail-heading {
+  min-height: var(--deliveries-heading-min-height);
+  display: flex;
+  align-items: center;
+  gap: var(--deliveries-value-gap);
+  padding-inline: var(--deliveries-section-padding);
+  background: var(--color-detail-header-surface);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.deliveries-heading-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--deliveries-value-gap);
+}
+
+.deliveries-detail-heading h2 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-h4-font-size);
+  font-weight: var(--font-weight-bold);
+}
+
+.deliveries-detail-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--deliveries-section-padding);
+}
+
+.deliveries-grn-button {
+  margin-left: auto;
+}
+
+.deliveries-financial-note {
+  display: flex;
+  align-items: center;
+  gap: var(--deliveries-section-padding);
+  box-sizing: border-box;
+  height: var(--deliveries-financial-note-height);
+  padding: 0 var(--dashboard-gap);
+  color: var(--color-dashboard-muted-text);
+  background: var(--gray-100);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.deliveries-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  align-items: start;
+  gap: var(--dashboard-surface-margin);
+}
+
+.deliveries-detail-column {
+  display: grid;
+  gap: var(--dashboard-surface-margin);
+}
+
+.deliveries-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--deliveries-section-padding) var(--dashboard-gap);
+}
+
+.deliveries-values--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.deliveries-value {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--deliveries-value-gap);
+}
+
+.deliveries-indent-number {
+  font-size: var(--font-h6-font-size);
+  font-weight: var(--font-weight-semibold);
+  color: var(--palette-primary-main);
+}
+
+.deliveries-terms {
+  min-height: var(--input-height);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--dashboard-gap);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.deliveries-remarks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--deliveries-section-padding);
+}
+
+.deliveries-remarks strong {
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-bold);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.deliveries-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--deliveries-value-gap);
+  align-items: center;
+  padding: var(--deliveries-section-padding);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  font-size: var(--font-caption-font-size);
+}
+
+.deliveries-attachments a {
+  color: var(--palette-primary-main);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .deliveries-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deliveries-card-info {
+    display: none;
+  }
+
+  .deliveries-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .deliveries-values {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deliveries-grn-button {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deliveries-card {
+    transition: none;
+  }
+}

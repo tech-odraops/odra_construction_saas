@@ -38,6 +38,25 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   </Button>
   ```
 
+### RoundIconButton
+
+- Source: `Frontend/src/Components/atoms/RoundIconButton/RoundIconButton.jsx`
+- Styles: `Frontend/src/Components/atoms/RoundIconButton/RoundIconButton.css`
+- Import:
+
+  ```jsx
+  import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
+  ```
+
+- Use it for icon-only header actions such as the back arrow (`icon="arrow-back"`) and the more-actions button on GRN, indent and deliveries details, Return Material and the Create PO steps. Detail page headers always use the vertical `icon="more-vert"`; list rows always use the horizontal `more-horiz`, instead of an MUI `IconButton`.
+- Renders a round, borderless button with the given Icon atom name. Always pass `aria-label`; native button props such as `onClick`, `disabled` and `aria-haspopup` are forwarded. For an "Under development" placeholder, wrap it in a Tooltip and pass `aria-disabled="true"` (shows a not-allowed cursor).
+- Sizing comes from `--round-icon-button-padding` and `--round-icon-button-radius` (`sizing` in `themePrimitives.js`).
+
+  ```jsx
+  <RoundIconButton icon="arrow-back" aria-label="Back to indents" onClick={onBack} />
+  <RoundIconButton icon="more-vert" aria-label="More actions for MT005" aria-haspopup="dialog" onClick={openActions} />
+  ```
+
 ### Input
 
 - Source: `Frontend/src/Components/atoms/Input/Input.jsx`
@@ -49,6 +68,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Supports text inputs, password inputs, textareas (`type="textarea"`), and selects (`select`).
+- A textarea starts at the same height as a text input and grows with its content. The vertical resize handle stays as the visual cue that it is multi-line; a height the user drags to is kept until the content needs more. `rows` sets the minimum number of lines (default 1); omit it unless a taller empty box is wanted.
 - Relevant props include `label`, `id`, `required`, `disabled`, `icon`, `endIcon`, `validationState`, `validationMessage`, `aria-describedby`, and native input props such as `value`, `onChange`, `name`, and `placeholder`.
 - Use `validationState="error"` or `validationState="success"` with a meaningful `validationMessage` rather than rendering an unrelated validation label.
 - Keep labels associated with controls. The atom generates a stable ID when one is not supplied.
@@ -187,9 +207,95 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Use it for compact, non-interactive status values.
 - Built-in status-to-tone mappings are `ongoing` → orange, `completed`/`approved` → green, `draft` → gray, `upcoming` → blue, and `cancelled`/`rejected` → red.
 - Use `label` for display text and `tone` only when the default mapping does not express the intended meaning.
+- `variant="compact"` renders an outlined chip without the dot (fixed height, minimum width, rounded corners) with its own per-tone text, background and border colors (`--status-chip-compact-<tone>-*`). Use it for list rows and detail headers.
 
   ```jsx
   <StatusChips status="completed" label="Completed" />
+  <StatusChips status="upcoming" label="Not delivered" variant="compact" />
+  ```
+
+### DetailSection
+
+- Source: `Frontend/src/Components/atoms/DetailSection/DetailSection.jsx`
+- Styles: `Frontend/src/Components/atoms/DetailSection/DetailSection.css`
+- Import:
+
+  ```jsx
+  import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
+  ```
+
+- Use it for every titled card on a detail page (Info, Linked indent, Delivery & Billing, Remarks, item lists), such as the Deliveries, Site GRN and Indent details. Don't build section headers by hand.
+- Props: `title`, optional `icon` (a rendered element, preferably the Icon atom), `meta` (muted text on the right of the header, for example an item count), `collapsible` with `defaultExpanded` (or controlled `expanded` plus `onToggle`), `flush` (removes body padding for full-width rows), `className` and `bodyClassName`.
+- A collapsible section renders its header as a button with `aria-expanded` and `aria-controls`; the chevron animation respects `prefers-reduced-motion`.
+
+  ```jsx
+  <DetailSection title="Linked indent">...</DetailSection>
+  <DetailSection collapsible title="Delivery & Billing Details" icon={<Icon variant="open-parcel" gradient="primary" />}>...</DetailSection>
+  <DetailSection flush title="Requested Items" meta="3 Items">...</DetailSection>
+  ```
+
+### Dialog
+
+- Source: `Frontend/src/Components/atoms/Dialog/Dialog.jsx`
+- Styles: `Frontend/src/Components/atoms/Dialog/Dialog.css`
+- Import:
+
+  ```jsx
+  import Dialog from "../../Components/atoms/Dialog/Dialog";
+  ```
+
+- Use it for every modal form or confirmation instead of the MUI Dialog. It uses the native `<dialog>` with `showModal()`, so focus moves into it, the page behind is inert, and Escape asks to close.
+- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
+- MUI pickers or menus inside it must not portal to `body` (the dialog sits in the top layer), for example `SelectProps={{ MenuProps: { disablePortal: true } }}`.
+- Children render only while open. The body is a grid with `--dialog-gap` between items.
+
+  ```jsx
+  <Dialog
+    open={open}
+    onClose={() => !saving && setOpen(false)}
+    title="Add vendor"
+    actions={<>
+      <Button variant="outlined" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button>
+      <Button variant="contained" disabled={saving} state={saving ? "running" : undefined} onClick={save}>Save vendor</Button>
+    </>}
+  >
+    <Input required label="Vendor name" value={name} onChange={(event) => setName(event.target.value)} />
+  </Dialog>
+  ```
+
+### Skeleton
+
+- Source: `Frontend/src/Components/atoms/Skeleton/Skeleton.jsx`
+- Styles: `Frontend/src/Components/atoms/Skeleton/Skeleton.css`
+- Import:
+
+  ```jsx
+  import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
+  ```
+
+- Use it instead of the MUI Skeleton, only for content that comes from the backend.
+- Props: `variant` (`text` (default, one line tall), `rect`, `rounded` or `circle`), `width`, `height` (token or relative units such as `"60%"` or `"6rem"`), `className` and `style`.
+- It is hidden from assistive technology; label the loading container instead (for example `aria-label="Loading purchase orders"`). The wave stops under `prefers-reduced-motion`.
+
+  ```jsx
+  <Skeleton width="60%" />
+  <Skeleton variant="rounded" width="6rem" height="1.5rem" />
+  ```
+
+### ListItemCard
+
+- Source: `Frontend/src/Components/atoms/ListItemCard/ListItemCard.jsx` (`ListItemCard` and `ListItemCardList`)
+- Use it for clickable list rows such as the indent and deliveries lists.
+- The More button renders only when `onMore` is given (horizontal `more-horiz` Icon); otherwise an empty spacer keeps the columns aligned.
+- Each entry in `statuses` takes `label`, plus optional `status`, `tone` and `variant`, which are passed to StatusChips. Use `variant: "compact"` with a `tone` for document statuses so list rows match the detail pages.
+
+  ```jsx
+  <ListItemCard
+    title="MT005"
+    statuses={[{ label: "Open", tone: "green", variant: "compact" }]}
+    details={[{ label: "Material", value: "Brick" }]}
+    onClick={openIndent}
+  />
   ```
 
 ### BottomActionBar (molecule)

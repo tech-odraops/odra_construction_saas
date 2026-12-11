@@ -425,7 +425,7 @@ exports.getPurchaseOrder = async (req, res) => {
     await purchaseOrder.populate([
       { path: "locationId", select: "name type projectId address" },
       { path: "vendorId", select: "name contactName email phone taxId address" },
-      { path: "indentId", select: "indentNumber status" },
+      { path: "indentId", select: "indentNumber status deliveryStatus" },
       { path: "createdBy issuedBy sentBy closedBy cancelledBy termsAcceptedBy", select: "name" },
       { path: "sitePOC officePOC", select: "name email phone role" }
     ]);
