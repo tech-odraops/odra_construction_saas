@@ -2,7 +2,17 @@ const express = require("express");
 const { authen } = require("../middleware/tokenValidatorsMiddleware");
 const { validateRoles } = require("../middleware/roles");
 const attachments = require("../middleware/inventoryAttachmentUpload");
-const controller = require("../controllers/inventoryWorkflowController");
+const controller = Object.assign(
+  {},
+  require("../controllers/inventory/materials"),
+  require("../controllers/inventory/locations"),
+  require("../controllers/inventory/indents"),
+  require("../controllers/inventory/transfers"),
+  require("../controllers/inventory/vendors"),
+  require("../controllers/inventory/billingAddresses"),
+  require("../controllers/inventory/purchaseOrders"),
+  require("../controllers/inventory/goodsReceipts")
+);
 
 const router = express.Router();
 const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"])];

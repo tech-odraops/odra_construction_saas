@@ -1,12 +1,15 @@
 
 const User = require("../models/user");
+const Asset = require("../models/Asset");
+const mongoose = require("mongoose");
 const Organization = require("../models/Organization");
 
 const {
     getImageUrl,
     uploadImageWithThumbnail,
     ensureImageThumbnail,
-    deleteImage
+    deleteImage,
+    getImageBuffer
 } = require("../services/s3Service");
 
 const getImageVariants = async (key, thumbnailKey) => {
@@ -341,7 +344,31 @@ exports.updateOrganizationProfile = async (req, res) => {
             });
         }
 
-        const { name } = req.body || {};
+        const { name, galleryAssetId } = req.body || {};
+        if (galleryAssetId) {
+            if (!mongoose.isValidObjectId(galleryAssetId)) {
+                return res.status(400).json({ success: false, message: "Invalid gallery image." });
+            }
+            if (req.file) {
+                return res.status(400).json({ success: false, message: "Choose either an uploaded file or a gallery image." });
+            }
+            const asset = await Asset.findOne({
+                _id: galleryAssetId,
+                organizationId: organization._id,
+                assetType: "image"
+            });
+            if (!asset) {
+                return res.status(404).json({ success: false, message: "Gallery image not found for this organization." });
+            }
+            const storedImage = await getImageBuffer(asset.imageKey);
+            req.file = {
+                buffer: storedImage.buffer,
+                mimetype: storedImage.contentType,
+                originalname: asset.originalName || "odraops-gallery-image.jpg",
+                size: storedImage.buffer.length
+            };
+        }
+
 
         const updates = {};
 

@@ -466,11 +466,11 @@ export default function TaskProgressDetails({
 
           <DetailPanel title="Photos" icon={ImageOutlinedIcon} className="task-progress-photos">
             {photoAttachments.length ? (
-              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1 }}>
+              <Box className="task-progress-photo-grid" aria-label="Task photos">
                 {photoAttachments.map((photo, index) => (
-                  <Box key={photo.key || photo._id || index} sx={{ position: "relative" }}>
+                  <Box className="task-progress-photo-grid__item" key={photo.key || photo._id || index}>
                     <a href={photo.url} target="_blank" rel="noreferrer">
-                      <img src={photo.url} alt={photo.originalName || "Task photo"} style={{ width: "100%", height: 90, objectFit: "cover", borderRadius: 8 }} />
+                      <img src={photo.url} alt={photo.originalName || "Task photo"} />
                     </a>
                     {taskCanEdit && taskAttachmentIds.has(String(photo._id)) && (
                       <IconButton
@@ -506,17 +506,19 @@ export default function TaskProgressDetails({
           </DetailPanel>
 
           <DetailPanel title="Activity Timeline" icon={ScheduleOutlinedIcon} className="task-progress-timeline">
-            {activityLoading ? <Typography>Loading activity…</Typography> : activityError ? (
-              <Typography role="alert" color="error">{activityError}</Typography>
-            ) : activities.length ? activities.map((activity) => (
-              <Box className="task-progress-timeline-item" key={activity._id}>
-                <span className="task-progress-timeline-item__icon"><DescriptionOutlinedIcon /></span>
-                <Box>
-                  <strong>{activity.description || activity.action?.replaceAll("_", " ")}</strong>
-                  <span>{activity.performedBy?.name || activity.performedByRole || "Team member"} · {formatDate(activity.createdAt)}</span>
+            <Box className="task-progress-timeline__list" aria-label="Task activity history" tabIndex={0}>
+              {activityLoading ? <Typography>Loading activity…</Typography> : activityError ? (
+                <Typography role="alert" color="error">{activityError}</Typography>
+              ) : activities.length ? activities.map((activity) => (
+                <Box className="task-progress-timeline-item" key={activity._id}>
+                  <span className="task-progress-timeline-item__icon"><DescriptionOutlinedIcon /></span>
+                  <Box>
+                    <strong>{activity.description || activity.action?.replaceAll("_", " ")}</strong>
+                    <span>{activity.performedBy?.name || activity.performedByRole || "Team member"} · {formatDate(activity.createdAt)}</span>
+                  </Box>
                 </Box>
-              </Box>
-            )) : <Typography>No activity recorded yet.</Typography>}
+              )) : <Typography>No activity recorded yet.</Typography>}
+            </Box>
           </DetailPanel>
         </Box>
       </Box>

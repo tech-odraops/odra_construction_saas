@@ -2451,6 +2451,48 @@ main,
   min-height: 118px;
 }
 
+.task-progress-photo-grid {
+  display: grid;
+  grid-auto-columns: 104px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 74px);
+  gap: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 8px;
+  scrollbar-width: thin;
+}
+
+.task-progress-photo-grid__item {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.task-progress-photo-grid__item a,
+.task-progress-photo-grid__item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.task-progress-photo-grid__item img {
+  object-fit: cover;
+}
+
+.task-progress-photo-grid__item .MuiIconButton-root {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(255, 255, 255, .94);
+}
+
+.task-progress-photo-grid__item .MuiIconButton-root:hover {
+  background: #fff;
+}
+
 .task-progress-empty-photos {
   display: flex;
   min-height: 48px;
@@ -2527,6 +2569,27 @@ main,
   min-width: 0;
   flex-direction: column;
   gap: 3px;
+}
+
+.task-progress-timeline__list {
+  height: 220px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.task-progress-timeline__list .task-progress-timeline-item {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  overflow: hidden;
+}
+
+.task-progress-timeline__list .task-progress-timeline-item span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .task-progress-submit {

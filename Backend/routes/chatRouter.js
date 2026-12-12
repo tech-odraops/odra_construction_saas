@@ -1,6 +1,6 @@
 const express = require('express');
 const chatRouter = express.Router();
-const {getProjectChats, getUnreadCount, markChatRead, getConversations, createConversation, leaveConversation} = require('../controllers/getProjectChats');
+const {getProjectChats, getUnreadCount, markChatRead, getConversations, createConversation, addConversationMembers, leaveConversation} = require('../controllers/getProjectChats');
 const {authen} = require('../middleware/tokenValidatorsMiddleware');
 const {validateRoles} = require('../middleware/roles');
 const parseChatAttachment = require('../middleware/chatAttachmentUpload');
@@ -194,6 +194,7 @@ chatRouter.get('/:projectId',authen,validateRoles(["Founder", "Site Engineer"]),
  */
 chatRouter.get('/:projectId/conversations',authen,validateRoles(["Founder", "Site Engineer"]),getConversations);
 chatRouter.post('/:projectId/conversations',authen,validateRoles(["Founder", "Site Engineer"]),createConversation);
+chatRouter.post('/:projectId/conversations/:conversationId/members',authen,validateRoles(["Founder", "Site Engineer"]),addConversationMembers);
 /**
  * @openapi
  * /chat/{projectId}/unread:

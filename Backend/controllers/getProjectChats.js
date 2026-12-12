@@ -164,6 +164,31 @@ exports.createConversation = async (req, res) => {
     }
 };
 
+exports.addConversationMembers = async (req, res) => {
+    try {
+        const { projectId, conversationId } = req.params;
+        const project = await getProjectAccess(projectId, req.user);
+        if (!project) return res.status(403).json({ success: false, message: "Project access denied." });
+        if (project.status === "Completed") return res.status(403).json({ success: false, message: "Completed projects are read only." });
+        const requested = [...new Set((Array.isArray(req.body.participantIds) ? req.body.participantIds : []).map(String))];
+        if (!requested.length) return res.status(400).json({ success: false, message: "Choose at least one member to add." });
+        const engineers = await User.find({ _id: { $in: project.siteEngineers || [] }, organizationId: req.user.organizationId, status: "active", role: "Site Engineer" }).distinct("_id");
+        const engineerIds = new Set(engineers.map(String));
+        if (requested.some(id => id === String(req.user.User_id) || !engineerIds.has(id))) {
+            return res.status(400).json({ success: false, message: "Choose active site engineers assigned to this project." });
+        }
+        const conversation = await ChatConversation.findOneAndUpdate(
+            { _id: conversationId, projectId, organizationId: req.user.organizationId, participants: req.user.User_id },
+            { $addToSet: { participants: { $each: requested } } },
+            { new: true, runValidators: true }
+        ).populate("participants", "name role").lean();
+        if (!conversation) return res.status(404).json({ success: false, message: "Group not found or you are not a member." });
+        return res.json({ success: true, conversation });
+    } catch (error) {
+        console.error("Error adding chat group members:", error);
+        return res.status(500).json({ success: false, message: "Unable to add members to this group." });
+    }
+};
 exports.leaveConversation = async (req, res) => {
     try {
         const { projectId, conversationId } = req.params;

@@ -4,10 +4,8 @@ const InventoryIndent = require("../models/InventoryIndent");
 const InventoryItem = require("../models/inventoryItem");
 const InventoryLocation = require("../models/InventoryLocation");
 const InventoryMaterial = require("../models/InventoryMaterial");
-const InventoryPurchase = require("../models/InventoryPurchase");
 const InventoryPurchaseOrder = require("../models/InventoryPurchaseOrder");
 const InventoryTransfer = require("../models/InventoryTransfer");
-const InventoryUsage = require("../models/InventoryUsage");
 const InventoryVendor = require("../models/InventoryVendor");
 const Project = require("../models/project");
 const {

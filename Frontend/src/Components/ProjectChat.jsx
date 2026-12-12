@@ -51,6 +51,12 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
     });
     const [activeConversation, setActiveConversation] = useState(null);
     const [groupDialog, setGroupDialog] = useState(false);
+    const [membersDialog, setMembersDialog] = useState(false);
+    const [availableProjectMembers, setAvailableProjectMembers] = useState([]);
+    const [selectedProjectMembers, setSelectedProjectMembers] = useState([]);
+    const [memberSearchText, setMemberSearchText] = useState("");
+    const [loadingProjectMembers, setLoadingProjectMembers] = useState(false);
+    const [addingProjectMembers, setAddingProjectMembers] = useState(false);
     const [groupName, setGroupName] = useState("");
     const [creatingGroup, setCreatingGroup] = useState(false);
     const [exitingGroup, setExitingGroup] = useState(false);
@@ -385,6 +391,58 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
         }
     };
 
+    const loadProjectMembers = async (search = "") => {
+        setLoadingProjectMembers(true);
+        try {
+            const response = await axiosInstance.get("/site-members", { params: search.trim() ? { search: search.trim() } : {} });
+            setAvailableProjectMembers(Array.isArray(response.data?.members)
+                ? response.data.members.filter((member) => member.role === "Site Engineer")
+                : []);
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Could not load site engineers.");
+        } finally {
+            setLoadingProjectMembers(false);
+        }
+    };
+
+    const openMembersDialog = () => {
+        setChatMenuAnchor(null);
+        setSelectedProjectMembers([]);
+        setMemberSearchText("");
+        setMembersDialog(true);
+        loadProjectMembers();
+    };
+
+    const addProjectMembers = async () => {
+        if (!selectedProjectMembers.length || addingProjectMembers) return;
+        setAddingProjectMembers(true);
+        try {
+            const activeGroupIds = new Set((activeChat.participants || []).map((person) => String(typeof person === "string" ? person : person?._id || "")));
+            const alreadyInActiveChat = (id) => activeConversation ? activeGroupIds.has(String(id)) : projectMembers.some((person) => String(person._id || person.id || "") === String(id));
+            const toAdd = selectedProjectMembers.filter((id) => !alreadyInActiveChat(id));
+            const added = availableProjectMembers.filter((person) => toAdd.includes(String(person._id)));
+            for (const userId of toAdd) {
+                if (!projectMembers.some((person) => String(person._id || person.id || "") === String(userId))) {
+                    await axiosInstance.post(`/site-members/projects/${projectId}/assign`, { userId });
+                }
+            }
+            if (activeConversation && toAdd.length) {
+                const response = await axiosInstance.post(`/chat/${projectId}/conversations/${activeConversation}/members`, { participantIds: toAdd });
+                const updatedConversation = response.data?.conversation;
+                if (updatedConversation) setConversations((current) => current.map((conversation) => String(conversation._id) === String(activeConversation) ? updatedConversation : conversation));
+            }
+            setMembers((current) => [...current, ...added.filter((person) => !current.some((item) => String(item._id) === String(person._id)))]);
+            setMembersDialog(false);
+            setSelectedProjectMembers([]);
+            const destination = activeConversation ? "group" : "project";
+            toast.success(toAdd.length ? `Members added to the ${destination}.` : `Selected members are already in this ${destination === "group" ? "chat" : "project"}.`);
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Could not add members to the project.");
+        } finally {
+            setAddingProjectMembers(false);
+        }
+    };
+
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -395,6 +453,15 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
     const activeChat = activeConversation
         ? conversations.find((conversation) => String(conversation._id || "") === String(activeConversation)) || projectChat
         : projectChat;
+    const projectMembers = [...(Array.isArray(participants) ? participants : []), ...members]
+        .filter((person) => person && typeof person === "object")
+        .reduce((unique, person) => {
+            const id = String(person._id || person.id || person.email || person.name || "");
+            if (id && !unique.some((item) => String(item._id || item.id || item.email || item.name || "") === id)) unique.push(person);
+            return unique;
+        }, [])
+        .filter((person) => String(person._id || person.id || "") !== currentUserId)
+        .sort((a, b) => String(a.name || a.email || "").localeCompare(String(b.name || b.email || "")));
     const visibleConversations = dedupeConversations(conversations.some((conversation) => !conversation._id || conversation.isDefault)
         ? conversations
         : [projectChat, ...conversations]);
@@ -452,11 +519,11 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
                     <Box sx={{ width: 34, height: 34, borderRadius: "50%", bgcolor: "#ffede6", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, color: "#555b62" }}>{activeChat.name?.slice(0, 1)?.toUpperCase() || "G"}</Box>
                     <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography noWrap sx={{ fontSize: 13, fontWeight: 700, lineHeight: 1.35, color: "#424850" }}>{activeChat.name}</Typography>
-                        <Typography noWrap sx={{ fontSize: 10, lineHeight: 1.3, color: "#758094" }}>{participants.map((person) => typeof person === "string" ? "" : person?.name).filter(Boolean).slice(0, 4).join(", ") || "Project members"}</Typography>
+                        <Typography noWrap sx={{ fontSize: 10, lineHeight: 1.3, color: "#758094" }}>{(activeChat.isDefault ? projectMembers : (activeChat.participants || [])).map((person) => typeof person === "string" ? "" : person?.name).filter(Boolean).join(", ") || "Project members"}</Typography>
                     </Box>
                     <IconButton aria-label="Chat options" aria-controls={chatMenuAnchor ? "chat-options-menu" : undefined} aria-haspopup="true" aria-expanded={chatMenuAnchor ? "true" : undefined} onClick={(event) => setChatMenuAnchor(event.currentTarget)} size="small" sx={{ color: "#7d838a" }}><MoreVertIcon /></IconButton>
                     <Menu id="chat-options-menu" anchorEl={chatMenuAnchor} open={Boolean(chatMenuAnchor)} onClose={() => setChatMenuAnchor(null)} anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }} PaperProps={{ sx: { mt: 0.5, minWidth: 138, p: 0.35, borderRadius: "8px", bgcolor: "#f7f7f7", boxShadow: "0 3px 12px rgba(30,40,55,0.16)" } }}>
-                        <MenuItem onClick={() => setChatMenuAnchor(null)} sx={{ minHeight: 36, gap: 0.8, borderRadius: "7px", px: 0.9, fontSize: 12, fontWeight: 600, color: "#555b62", "&:hover": { bgcolor: "#eeeeef" } }}><PersonAddAltOutlinedIcon sx={{ fontSize: 18, color: "#858b92" }} />Add member</MenuItem>
+                        <MenuItem onClick={openMembersDialog} sx={{ minHeight: 36, gap: 0.8, borderRadius: "7px", px: 0.9, fontSize: 12, fontWeight: 600, color: "#555b62", "&:hover": { bgcolor: "#eeeeef" } }}><PersonAddAltOutlinedIcon sx={{ fontSize: 18, color: "#858b92" }} />Add member</MenuItem>
                         {(pinnedConversations.includes(activeConversation ? String(activeConversation) : getPinKey(activeChat)) || pinnedConversations.length === 0) && <MenuItem onClick={togglePinnedConversation} sx={{ minHeight: 36, gap: 0.8, borderRadius: "7px", px: 0.9, fontSize: 12, fontWeight: 600, color: "#555b62", "&:hover": { bgcolor: "#eeeeef" } }}><PushPinOutlinedIcon sx={{ fontSize: 18, color: "#858b92" }} />{pinnedConversations.includes(activeConversation ? String(activeConversation) : getPinKey(activeChat)) ? "Unpin group" : "Pin group"}</MenuItem>}
                         <MenuItem disabled={!activeConversation || activeChat.isDefault || exitingGroup} onClick={exitActiveGroup} sx={{ minHeight: 36, gap: 0.8, borderRadius: "7px", px: 0.9, fontSize: 12, fontWeight: 600, color: "#555b62", bgcolor: "#ffe2e2", "&:hover": { bgcolor: "#ffd6d6" } }}><LogoutOutlinedIcon sx={{ fontSize: 18, color: "#858b92" }} />{exitingGroup ? "Exiting..." : "Exit group"}</MenuItem>
                     </Menu>
@@ -517,6 +584,25 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
                     {members.map(member => <FormControlLabel key={member._id} control={<Checkbox checked={selectedMembers.includes(member._id)} onChange={event => setSelectedMembers(current => event.target.checked ? [...current, member._id] : current.filter(id => id !== member._id))} />} label={member.name} />)}
                 </DialogContent>
                 <DialogActions><Button onClick={() => setGroupDialog(false)}>Cancel</Button><Button variant="contained" disabled={creatingGroup || !groupName.trim() || selectedMembers.length === 0} onClick={createGroup}>{creatingGroup ? "Creating..." : "Create group"}</Button></DialogActions>
+            </Dialog>
+
+            <Dialog open={membersDialog} onClose={() => setMembersDialog(false)} fullWidth maxWidth="xs">
+                <DialogTitle>{activeConversation ? "Add members to group" : "Add members to project"}</DialogTitle>
+                <DialogContent dividers>
+                    <TextField fullWidth size="small" label="Search site engineers" value={memberSearchText} onChange={(event) => { const value = event.target.value; setMemberSearchText(value); loadProjectMembers(value); }} sx={{ mb: 1.5 }} />
+                    {loadingProjectMembers && <Typography color="text.secondary">Loading site engineers...</Typography>}
+                    {!loadingProjectMembers && availableProjectMembers.length === 0 && <Typography color="text.secondary">No site engineers found.</Typography>}
+                    {!loadingProjectMembers && availableProjectMembers.filter((person) => String(person._id) !== currentUserId).map((person) => {
+                        const alreadyInActiveChat = activeConversation
+                            ? (activeChat.participants || []).some((item) => String(typeof item === "string" ? item : item?._id || "") === String(person._id))
+                            : projectMembers.some((item) => String(item._id || item.id || "") === String(person._id));
+                        const checked = selectedProjectMembers.includes(String(person._id));
+                        return <FormControlLabel key={person._id} sx={{ display: "flex", mx: 0, py: 0.35, borderBottom: "1px solid #f0f1f3" }}
+                            control={<Checkbox checked={alreadyInActiveChat || checked} disabled={alreadyInActiveChat} onChange={(event) => setSelectedProjectMembers((current) => event.target.checked ? [...current, String(person._id)] : current.filter((id) => id !== String(person._id)))} />}
+                            label={<Box><Typography sx={{ fontSize: 14, fontWeight: 600, color: "#424850" }}>{person.name || person.email || "Site Engineer"}</Typography><Typography sx={{ fontSize: 12, color: "#758094" }}>{alreadyInActiveChat ? "Already in this chat" : person.role || "Site Engineer"}</Typography></Box>} />;
+                    })}
+                </DialogContent>
+                <DialogActions><Button onClick={() => setMembersDialog(false)}>Cancel</Button><Button variant="contained" disabled={!selectedProjectMembers.length || addingProjectMembers} onClick={addProjectMembers}>{addingProjectMembers ? "Adding..." : "Add selected"}</Button></DialogActions>
             </Dialog>
 
             <Dialog open={attachmentDialogOpen} onClose={() => !uploadingAttachments && setAttachmentDialogOpen(false)} fullWidth maxWidth="xs"
