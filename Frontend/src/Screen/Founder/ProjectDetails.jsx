@@ -161,6 +161,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [categoryDraft, setCategoryDraft] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState([]);
   const socketRef = useRef(null);
+  const railRef = useRef(null);
   const [socket, setSocket] = useState(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -186,6 +187,13 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   useEffect(() => {
     setActiveTab(getLastVisitedProjectTab(id, tabRole));
   }, [id, tabRole]);
+
+  // Keep the active tab visible when the tab bar scrolls on small screens.
+  useEffect(() => {
+    const rail = railRef.current;
+    const tab = rail?.querySelector(".project-overview-rail-item.active");
+    if (tab) rail.scrollLeft = tab.offsetLeft - (rail.clientWidth - tab.offsetWidth) / 2;
+  }, [activeTab, loading]);
 
   // Deep link from a notification (e.g. task overdue): open that task.
   useEffect(() => {
@@ -647,6 +655,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               }
             }}
             aria-label={`Open ${task.name} task progress`}
+            className="task-list-row"
             sx={{
               display: "flex",
               alignItems: "center",
@@ -666,7 +675,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               "&:hover": { borderColor: "#ff9b75", boxShadow: "0 2px 8px rgba(249, 115, 22, 0.08)" },
             }}
           >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2.25, minWidth: 0, flex: 1 }}>
+            <Box className="task-list-row__main" sx={{ display: "flex", alignItems: "center", gap: 2.25, minWidth: 0, flex: 1 }}>
               <Box
                 sx={{
                   width: 28,
@@ -694,7 +703,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               </Box>
             </Box>
 
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.4, flexShrink: 0 }}>
+            <Box className="task-list-row__meta" sx={{ display: "flex", alignItems: "center", gap: 1.4, flexShrink: 0 }}>
               {task.status === "Completed" ? (
                 <>
                   <Box
@@ -1134,7 +1143,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
       <Box className="project-overview-main">
         <Box className="project-overview-rail-wrap">
-          <Box className="project-overview-rail" aria-label="Project action navigation">
+          <Box ref={railRef} className="project-overview-rail" aria-label="Project action navigation">
             {actionTabs.map(({ label, icon: Icon }) => (
               <Box
                 key={label}
@@ -1284,7 +1293,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                               component="a"
                               variant="body2"
                               href={`mailto:${engineer.email}`}
-                              sx={{ color: "text.secondary", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
+                              sx={{ color: "text.secondary", overflowWrap: "anywhere", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
                             >
                               {engineer.email}
                             </Typography>

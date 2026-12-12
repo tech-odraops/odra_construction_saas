@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Alert, Box, Checkbox, FormControlLabel, Slider, Typography } from "@mui/material";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
@@ -127,20 +127,7 @@ export default function TaskProgressUpdate({ task, canEdit, onBack, onSaved }) {
   }
 
   return <Box className="task-progress-page">
-    <Box className="task-update-heading">
-      <Button
-        className="task-progress-back"
-        variant="primary"
-        border={false}
-        hover={false}
-        aria-label={t("taskProgress.backToTask")}
-        onClick={onBack}
-        style={{ width: 22, minWidth: 22, height: 28, padding: 0, border: 0, borderRadius: 0, background: "transparent", color: "#667085" }}
-      >
-        <ArrowBackRoundedIcon />
-      </Button>
-      <Typography component="h1">{task?.title || task?.name}</Typography>
-    </Box>
+    <FormStepHeader className="task-update-heading" title={task?.title || task?.name} backLabel={t("taskProgress.backToTask")} onBack={onBack} />
     <Box className="task-update-summary">
       <strong>{t("taskProgress.taskDetails")}</strong>
       <span>{initial.toFixed(0)} / 100 %<ExpandMoreRoundedIcon /></span>

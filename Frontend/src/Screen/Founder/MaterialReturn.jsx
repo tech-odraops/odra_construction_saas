@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
@@ -107,13 +107,7 @@ export default function MaterialReturn({ receipt, materialById, locationId, onCl
 
   return <div className="po-step po-step--embedded material-return">
     <div className="po-step__inner">
-      <header className="po-step__header material-return__header">
-        <RoundIconButton icon="arrow-back" aria-label={step === 2 ? "Back to material selection" : "Back to GRN"} disabled={saving} onClick={goBack} />
-        <div>
-          <p className="po-step__eyebrow">Return Material / Step {step} of 2</p>
-          <h1 className="po-step__title">{step === 1 ? "Select materials" : "Enter return quantity and reason"}</h1>
-        </div>
-      </header>
+      <FormStepHeader className="material-return__header" eyebrow={`Return Material / Step ${step} of 2`} title={step === 1 ? "Select materials" : "Enter return quantity and reason"} backLabel={step === 2 ? "Back to material selection" : "Back to GRN"} backDisabled={saving} onBack={goBack} />
 
       <div className="po-step__indent-bar">
         <span className="po-step__muted">Linked GRN</span>
