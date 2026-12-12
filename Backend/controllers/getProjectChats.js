@@ -1,4 +1,5 @@
 const { createHash } = require("crypto");
+const mongoose = require("mongoose");
 const messageModel = require('../models/chatMessage');
 const ChatConversation = require('../models/chatConversation');
 const Project = require('../models/project');
@@ -18,6 +19,17 @@ async function getProjectAccess(projectId, user) {
     const uid = String(user.User_id || user._id);
     const assigned = (project.siteEngineers || []).some(id => String(id) === uid);
     return project.contractor && String(project.contractor) === uid || assigned ? project : null;
+}
+
+const CHAT_SEARCH_LIMIT = 20;
+const CHAT_SEARCH_MAX_LENGTH = 80;
+const CHAT_PERSON_ROLES = ["Founder", "Site Engineer"];
+const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// The founder (project contractor) and assigned site engineers, minus the caller.
+function projectMemberIds(project, excludeId) {
+    const ids = [project.contractor, ...(project.siteEngineers || [])].filter(Boolean).map(String);
+    return [...new Set(ids)].filter(id => id !== String(excludeId));
 }
 
 async function withSignedAttachmentUrls(chat) {
@@ -164,6 +176,102 @@ exports.createConversation = async (req, res) => {
     }
 };
 
+exports.searchChat = async (req, res) => {
+    try {
+        const { projectId } = req.params;
+        if (!mongoose.isValidObjectId(projectId)) return res.status(400).json({ success: false, message: "Invalid project." });
+        const project = await getProjectAccess(projectId, req.user);
+        if (!project) return res.status(403).json({ success: false, message: "Project access denied." });
+        const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+        if (q.length > CHAT_SEARCH_MAX_LENGTH) {
+            return res.status(400).json({ success: false, message: `Search text can be up to ${CHAT_SEARCH_MAX_LENGTH} characters.` });
+        }
+        const uid = String(req.user.User_id);
+        const organizationId = req.user.organizationId;
+        const nameFilter = q ? { name: { $regex: escapeRegex(q), $options: "i" } } : {};
+
+        const [people, directChats, groups] = await Promise.all([
+            User.find({
+                _id: { $in: projectMemberIds(project, uid) },
+                organizationId,
+                status: "active",
+                role: { $in: CHAT_PERSON_ROLES },
+                ...nameFilter
+            }).select("_id name role").sort({ name: 1 }).limit(CHAT_SEARCH_LIMIT).lean(),
+            ChatConversation.find({ projectId, organizationId, type: "direct", participants: uid })
+                .select("_id participants").lean(),
+            ChatConversation.find({ projectId, organizationId, type: { $ne: "direct" }, participants: uid, ...nameFilter })
+                .populate("participants", "name role").sort({ updatedAt: -1 }).limit(CHAT_SEARCH_LIMIT).lean()
+        ]);
+
+        const directByPerson = new Map();
+        directChats.forEach(chat => (chat.participants || []).forEach(id => {
+            if (String(id) !== uid) directByPerson.set(String(id), String(chat._id));
+        }));
+
+        return res.json({
+            success: true,
+            people: people.map(person => ({ ...person, conversationId: directByPerson.get(String(person._id)) || null })),
+            groups
+        });
+    } catch (error) {
+        console.error("Error searching chat:", error);
+        return res.status(500).json({ success: false, message: "Unable to search chat." });
+    }
+};
+
+exports.startDirectConversation = async (req, res) => {
+    try {
+        const { projectId } = req.params;
+        const targetId = String(req.body?.userId || "");
+        if (!mongoose.isValidObjectId(projectId)) return res.status(400).json({ success: false, message: "Invalid project." });
+        if (!mongoose.isValidObjectId(targetId)) return res.status(400).json({ success: false, message: "Choose a person to message." });
+        const project = await getProjectAccess(projectId, req.user);
+        if (!project) return res.status(403).json({ success: false, message: "Project access denied." });
+        const uid = String(req.user.User_id);
+        if (targetId === uid) return res.status(400).json({ success: false, message: "You cannot start a chat with yourself." });
+
+        const organizationId = req.user.organizationId;
+        const target = projectMemberIds(project, uid).includes(targetId) && await User.exists({
+            _id: targetId, organizationId, status: "active", role: { $in: CHAT_PERSON_ROLES }
+        });
+        if (!target) return res.status(404).json({ success: false, message: "Person not found in this project." });
+
+        const participants = [uid, targetId].sort();
+        const creationKey = createHash("sha256").update(JSON.stringify([
+            "direct", String(projectId), String(organizationId), participants
+        ])).digest("hex");
+
+        let conversation = await ChatConversation.findOne({ creationKey, projectId, organizationId }).select("_id");
+        let responseStatus = 200;
+        if (!conversation) {
+            if (project.status === "Completed") {
+                return res.status(403).json({ success: false, message: "Completed projects are read only." });
+            }
+            try {
+                const upsertResult = await ChatConversation.findOneAndUpdate(
+                    { creationKey },
+                    { $setOnInsert: { projectId, organizationId, type: "direct", createdBy: uid, participants, creationKey } },
+                    { new: true, upsert: true, runValidators: true, includeResultMetadata: true }
+                );
+                conversation = upsertResult.value;
+                responseStatus = upsertResult.lastErrorObject?.updatedExisting ? 200 : 201;
+            } catch (error) {
+                if (error.code !== 11000) throw error;
+                conversation = await ChatConversation.findOne({ creationKey, projectId, organizationId }).select("_id");
+                if (!conversation) throw error;
+            }
+        }
+
+        const result = await ChatConversation.findOne({ _id: conversation._id, projectId, organizationId })
+            .populate("participants", "name role").lean();
+        return res.status(responseStatus).json({ success: true, conversation: result });
+    } catch (error) {
+        console.error("Error starting direct chat:", error);
+        return res.status(500).json({ success: false, message: "Unable to start this chat." });
+    }
+};
+
 exports.leaveConversation = async (req, res) => {
     try {
         const { projectId, conversationId } = req.params;
@@ -171,7 +279,7 @@ exports.leaveConversation = async (req, res) => {
             return res.status(403).json({ success: false, message: "Project access denied." });
         }
         const result = await ChatConversation.updateOne(
-            { _id: conversationId, projectId, organizationId: req.user.organizationId, participants: req.user.User_id },
+            { _id: conversationId, projectId, organizationId: req.user.organizationId, participants: req.user.User_id, type: { $ne: "direct" } },
             { $pull: { participants: req.user.User_id } }
         );
         if (!result.modifiedCount) {
@@ -208,11 +316,17 @@ exports.getUnreadCount = async (req, res) => {
     try {
         const { projectId } = req.params;
         const userId = req.user.User_id || req.user._id;
+        // Count only the default project chat and conversations the user takes part in,
+        // so other people's groups and direct chats never add to the badge.
+        const conversationIds = await ChatConversation.find({
+            projectId, organizationId: req.user.organizationId, participants: userId
+        }).distinct("_id");
         const count = await messageModel.countDocuments({
             projectId: projectId,
             organizationId: req.user.organizationId,
             senderId: { $ne: userId },
-            readBy: { $ne: userId }
+            readBy: { $ne: userId },
+            $or: [{ conversationId: null }, { conversationId: { $in: conversationIds } }]
         });
 
         return res.status(200).json({ success: true, count, message: "Unread count fetched successfully" });
