@@ -6,6 +6,8 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
 import Button from "./atoms/Button/Button";
+import RoundIconButton from "./atoms/RoundIconButton/RoundIconButton";
+import "./ProjectChat.css";
 import { useNavigate } from "react-router-dom";
 import { popupToast as toast } from "../utils/popupToast.js";
 import { Dialog, DialogTitle, DialogContent, DialogActions, Checkbox, FormControlLabel, IconButton, MenuItem, Menu } from "@mui/material";
@@ -50,6 +52,7 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
         catch { return {}; }
     });
     const [activeConversation, setActiveConversation] = useState(null);
+    const [mobileListOpen, setMobileListOpen] = useState(false);
     const [groupDialog, setGroupDialog] = useState(false);
     const [groupName, setGroupName] = useState("");
     const [creatingGroup, setCreatingGroup] = useState(false);
@@ -405,8 +408,8 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
     const latestMessage = (conversation) => getConversationMessages(conversation).at(-1);
 
     return (
-        <Box sx={{ width: "100%", height: "100%", display: "grid", gridTemplateColumns: { xs: "190px minmax(0, 1fr)", sm: "265px minmax(0, 1fr)" }, bgcolor: "#fff", color: "#354052", overflow: "hidden", fontFamily: "Arial, sans-serif" }}>
-            <Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", borderRight: "1px solid #edf0f4", bgcolor: "#fff" }}>
+        <Box className={`project-chat${mobileListOpen ? " project-chat--list" : ""}`} sx={{ width: "100%", height: "100%", display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "265px minmax(0, 1fr)" }, bgcolor: "#fff", color: "#354052", overflow: "hidden", fontFamily: "Arial, sans-serif" }}>
+            <Box className="project-chat__list" sx={{ minWidth: 0, display: "flex", flexDirection: "column", borderRight: "1px solid #edf0f4", bgcolor: "#fff" }}>
                 <Box sx={{ height: 58, flexShrink: 0, display: "flex", alignItems: "center", gap: 0.7, px: 1.4, borderBottom: "1px solid #f0f1f3" }}>
                     <Box sx={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 1, px: 1.1, height: 36, bgcolor: "#f6f6f6", border: "1px solid #e4e5e7", borderRadius: "8px" }}>
                         <SearchIcon sx={{ fontSize: 17, color: "#858b92" }} />
@@ -427,6 +430,7 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
                         const unreadCount = unreadByConversation[getPinKey(conversation)] || 0;
                         const selectConversation = () => {
                             setActiveConversation(conversation._id || null);
+                            setMobileListOpen(false);
                             setUnreadByConversation((current) => ({ ...current, [getPinKey(conversation)]: 0 }));
                         };
                         return <Box key={conversation._id || "default"} component="div" role="button" tabIndex={0} onClick={selectConversation} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectConversation(); } }} sx={{ width: "100%", border: 0, textAlign: "left", display: "flex", alignItems: "center", gap: 1, p: 0.8, mb: 0.45, borderRadius: "9px", bgcolor: selected ? "#fff2ed" : "transparent", cursor: "pointer", "&:hover": { bgcolor: selected ? "#fff2ed" : "#f8f8f8" } }}>
@@ -447,9 +451,10 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
                 </Box>
             </Box>
 
-            <Box sx={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", bgcolor: "#fff" }}>
+            <Box className="project-chat__conversation" sx={{ minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", bgcolor: "#fff" }}>
                 <Box sx={{ height: 58, flexShrink: 0, px: 1.5, display: "flex", alignItems: "center", gap: 1.2, bgcolor: "#f7f7f7", borderBottom: "1px solid #f1f1f1" }}>
-                    <Box sx={{ width: 34, height: 34, borderRadius: "50%", bgcolor: "#ffede6", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, color: "#555b62" }}>{activeChat.name?.slice(0, 1)?.toUpperCase() || "G"}</Box>
+                    <RoundIconButton icon="arrow-back" className="project-chat__back" aria-label="Back to conversations" onClick={() => setMobileListOpen(true)} />
+                    <Box sx={{ width: 34, height: 34, flexShrink: 0, borderRadius: "50%", bgcolor: "#ffede6", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, color: "#555b62" }}>{activeChat.name?.slice(0, 1)?.toUpperCase() || "G"}</Box>
                     <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography noWrap sx={{ fontSize: 13, fontWeight: 700, lineHeight: 1.35, color: "#424850" }}>{activeChat.name}</Typography>
                         <Typography noWrap sx={{ fontSize: 10, lineHeight: 1.3, color: "#758094" }}>{participants.map((person) => typeof person === "string" ? "" : person?.name).filter(Boolean).slice(0, 4).join(", ") || "Project members"}</Typography>

@@ -48,7 +48,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
   ```
 
-- Use it for icon-only header actions such as the back arrow (`icon="arrow-back"`) and the more-actions button on GRN, indent and deliveries details, Return Material and the Create PO steps. Detail page headers always use the vertical `icon="more-vert"`; list rows always use the horizontal `more-horiz`, instead of an MUI `IconButton`.
+- Use it for icon-only header actions such as the back arrow (`icon="arrow-back"`) and the more-actions button on GRN, indent and deliveries details. Step forms get their back arrow from `FormStepHeader`. Detail page headers always use the vertical `icon="more-vert"`; list rows always use the horizontal `more-horiz`, instead of an MUI `IconButton`.
 - Renders a round, borderless button with the given Icon atom name. Always pass `aria-label`; native button props such as `onClick`, `disabled` and `aria-haspopup` are forwarded. For an "Under development" placeholder, wrap it in a Tooltip and pass `aria-disabled="true"` (shows a not-allowed cursor).
 - Sizing comes from `--round-icon-button-padding` and `--round-icon-button-radius` (`sizing` in `themePrimitives.js`).
 
@@ -207,7 +207,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Use it for compact, non-interactive status values.
 - Built-in status-to-tone mappings are `ongoing` → orange, `completed`/`approved` → green, `draft` → gray, `upcoming` → blue, and `cancelled`/`rejected` → red.
 - Use `label` for display text and `tone` only when the default mapping does not express the intended meaning.
-- `variant="compact"` renders an outlined chip without the dot (fixed height, minimum width, rounded corners) with its own per-tone text, background and border colors (`--status-chip-compact-<tone>-*`). Use it for list rows and detail headers.
+- `variant="compact"` renders an outlined chip without the dot (10px medium text, 2px × 9px padding, 10px radius, sized by its content) with its own per-tone text, background and border colors (`--status-chip-compact-<tone>-*`). Use it for list rows and detail headers.
 
   ```jsx
   <StatusChips status="completed" label="Completed" />
@@ -319,6 +319,23 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
     <Button variant="outlined" size="compact" onClick={saveDraft}>Save to draft</Button>
     <Button variant="contained" size="compact" onClick={submit} disabled={!canSubmit}>Create Purchase Order</Button>
   </BottomActionBar>
+  ```
+
+### FormStepHeader (molecule)
+
+- Source: `Frontend/src/Components/molecules/FormStepHeader/FormStepHeader.jsx`
+- Styles: `Frontend/src/Components/molecules/FormStepHeader/FormStepHeader.css`
+- Import:
+
+  ```jsx
+  import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
+  ```
+
+- Shared header for full-page step forms (Create PO, Create Indent, Return Material): round back button, uppercase primary eyebrow and an `h1` title. Use it instead of hand-built `<header>` markup in a step form.
+- Props: `eyebrow` (e.g. "Create Indent / Step 1 of 3"), `title`, `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `className`.
+
+  ```jsx
+  <FormStepHeader eyebrow={`Create Indent / Step ${step} of 3`} title="Select Material" backLabel="Back to materials" backDisabled={saving} onBack={goBack} />
   ```
 
 ### Popup notifications

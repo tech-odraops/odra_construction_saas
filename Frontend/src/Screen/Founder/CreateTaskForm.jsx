@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import { Box, Dialog, IconButton, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import PersonAddAltOutlinedIcon from "@mui/icons-material/PersonAddAltOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
@@ -237,12 +237,7 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
 
   return (
     <Box className="create-task-page">
-      <Box className="create-task-page__heading">
-        <button type="button" className="create-task-page__back" onClick={onBack} aria-label="Back to tasks">
-          <ArrowBackRoundedIcon />
-        </button>
-        <Typography component="h1">Create Task</Typography>
-      </Box>
+      <FormStepHeader className="create-task-page__heading" title="Create Task" backLabel="Back to tasks" onBack={onBack} />
 
       <Box component="form" id={formId} className="create-task-form" onSubmit={handleSubmit}>
         <TextField

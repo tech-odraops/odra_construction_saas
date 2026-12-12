@@ -487,7 +487,7 @@ export default function Gallery() {
                           <span title={asset.originalName}>{asset.originalName || "Project file"}</span>
                         </div>
                       </td>
-                      <td>{projectNames.get(getProjectId(asset)) || "Project"}</td>
+                      <td className="gallery-file-project" title={projectNames.get(getProjectId(asset)) || "Project"}>{projectNames.get(getProjectId(asset)) || "Project"}</td>
                       <td><span className="gallery-file-type">{asset.fileType?.toUpperCase()}</span></td>
                       <td>{formatSize(asset.sizeMB)}</td>
                       <td>{formatDate(asset.uploadedOn)}</td>

@@ -1,0 +1,24 @@
+.form-step-header {
+  display: flex;
+  align-items: center;
+  gap: var(--detail-section-padding);
+  flex-shrink: 0;
+}
+
+.form-step-header__text {
+  min-width: 0;
+}
+
+.form-step-header__eyebrow {
+  margin: 0;
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-semibold);
+  color: var(--palette-primary-main);
+  text-transform: uppercase;
+}
+
+.form-step-header__title {
+  margin: 0;
+  font-size: var(--font-h4-font-size);
+  font-weight: var(--font-weight-bold);
+}
