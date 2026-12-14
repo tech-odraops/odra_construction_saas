@@ -1,6 +1,7 @@
 .site-grn-list,
 .site-grn-detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--dashboard-gap);
   color: var(--color-organization-profile-text);
 }
@@ -308,6 +309,12 @@
 }
 
 @media (max-width: 520px) {
+  .site-grn-detail-heading {
+    flex-wrap: wrap;
+    gap: var(--input-padding-block) var(--dashboard-gap);
+    padding-block: var(--input-padding-block);
+  }
+
   .site-grn-info-grid {
     grid-template-columns: 1fr;
     grid-template-rows: none;

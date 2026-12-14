@@ -34,3 +34,28 @@
 .bottom-action-bar-slot:empty {
   display: none;
 }
+
+/* floatingOnPhone: on phones the bar's buttons float over the bottom-right of the content. */
+@media (max-width: 599.98px) {
+  .bottom-action-bar-slot:has(> .bottom-action-bar--float-phone) {
+    position: relative;
+    border: 0;
+  }
+
+  .bottom-action-bar--float-phone {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    min-height: 0;
+    background-color: transparent;
+    border-top: 0;
+    pointer-events: none;
+  }
+
+  .bottom-action-bar--float-phone > * {
+    pointer-events: auto;
+    border-radius: var(--dashboard-container-radius);
+    box-shadow: var(--effect-dashboard-fab-shadow);
+  }
+}

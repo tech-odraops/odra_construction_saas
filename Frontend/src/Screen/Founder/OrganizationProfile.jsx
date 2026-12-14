@@ -16,6 +16,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
 import CameraCapture from "../../Components/atoms/CameraCapture/CameraCapture";
+import { getAssets } from "../../services/assetService";
 import "./OrganizationProfile.css";
 
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
@@ -26,11 +27,16 @@ export default function OrganizationProfile() {
   const dispatch = useDispatch();
   const { showPopup } = usePopup();
   const fileInputRef = useRef(null);
+  const galleryRequestRef = useRef(0);
   const [organization, setOrganization] = useState({ name: "", logoUrl: null });
   const [name, setName] = useState("");
   const [selectedLogo, setSelectedLogo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryAssets, setGalleryAssets] = useState([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryError, setGalleryError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -55,6 +61,26 @@ export default function OrganizationProfile() {
   function closeLogoDialog() {
     setCameraCaptureOpen(false);
     setLogoDialogOpen(false);
+  }
+
+  // Without a projectId the API returns images from every project the user can access in their organization.
+  async function openOdraOpsGallery() {
+    const requestId = ++galleryRequestRef.current;
+    closeLogoDialog();
+    setGalleryOpen(true);
+    setGalleryAssets([]);
+    setGalleryLoading(true);
+    setGalleryError("");
+    try {
+      const response = await getAssets({ assetType: "image", page: 1, limit: 100 });
+      if (requestId === galleryRequestRef.current) setGalleryAssets(response.assets || []);
+    } catch (error) {
+      if (requestId === galleryRequestRef.current) {
+        setGalleryError(error.response?.data?.message || "Could not load the gallery.");
+      }
+    } finally {
+      if (requestId === galleryRequestRef.current) setGalleryLoading(false);
+    }
   }
 
   function openLogoOptions() {
@@ -89,7 +115,11 @@ export default function OrganizationProfile() {
     }
     const formData = new FormData();
     formData.append("name", name.trim());
-    if (selectedLogo) formData.append("logo", selectedLogo);
+    if (selectedLogo instanceof Blob) {
+      formData.append("logo", selectedLogo);
+    } else if (selectedLogo?.type === "gallery") {
+      formData.append("galleryAssetId", selectedLogo.asset.assetId);
+    }
     setSaving(true);
     try {
       const { data } = await axiosInstance.patch("/profile/organization", formData);
@@ -107,7 +137,10 @@ export default function OrganizationProfile() {
     }
   }
 
-  const selectedLogoUrl = useMemo(() => selectedLogo ? URL.createObjectURL(selectedLogo) : null, [selectedLogo]);
+  const selectedLogoUrl = useMemo(
+    () => selectedLogo instanceof Blob ? URL.createObjectURL(selectedLogo) : selectedLogo?.type === "gallery" ? selectedLogo.asset.thumbnailUrl || selectedLogo.asset.imageUrl : null,
+    [selectedLogo]
+  );
   useEffect(() => () => { if (selectedLogoUrl) URL.revokeObjectURL(selectedLogoUrl); }, [selectedLogoUrl]);
   const logoUrl = selectedLogoUrl || organization.logoUrl;
 
@@ -168,10 +201,7 @@ export default function OrganizationProfile() {
           <button
             type="button"
             className="organization-logo-option"
-            onClick={() => {
-              setSelectedLogo({ type: "preset", value: "OD" });
-              closeLogoDialog();
-            }}
+            onClick={openOdraOpsGallery}
           >
             <span className="organization-logo-option__icon"><AddPhotoAlternateOutlinedIcon /></span>
             <strong>ODRAOPS Gallery</strong>
@@ -188,6 +218,22 @@ export default function OrganizationProfile() {
             <span>Capture a new photo</span>
           </button>
         </DialogContent>
+      </Dialog>
+      <Dialog open={galleryOpen} onClose={() => setGalleryOpen(false)} maxWidth="md" fullWidth>
+        <Box className="organization-gallery-dialog">
+          <Box className="organization-gallery-dialog__heading">
+            <Typography component="h2">ODRAOPS Gallery</Typography>
+            <Button iconOnly border={false} aria-label="Close ODRAOPS Gallery" onClick={() => setGalleryOpen(false)}>
+              <CloseRoundedIcon />
+            </Button>
+          </Box>
+          {galleryLoading ? <Box className="organization-gallery-dialog__state"><CircularProgress size={24} /><Typography>Loading photos…</Typography></Box>
+            : galleryError ? <Typography role="alert" color="error">{galleryError}</Typography>
+              : !galleryAssets.length ? <Typography>No uploaded photos yet.</Typography>
+                : <Box className="organization-gallery-dialog__grid">{galleryAssets.map((asset) => <button key={asset.assetId} type="button" aria-label={`Use ${asset.originalName || "photo"} as organization logo`} onClick={() => { setSelectedLogo({ type: "gallery", asset }); setGalleryOpen(false); }}>
+                  <img src={asset.thumbnailUrl || asset.imageUrl} alt={asset.originalName || "Photo"} />
+                </button>)}</Box>}
+        </Box>
       </Dialog>
       <CameraCapture
         open={cameraCaptureOpen}

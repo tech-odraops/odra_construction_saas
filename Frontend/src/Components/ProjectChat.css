@@ -1,0 +1,15 @@
+.project-chat__back {
+  display: none;
+}
+
+/* Phones show one pane at a time: the conversation, or the list behind the back button. */
+@media (max-width: 599.95px) {
+  .project-chat__back {
+    display: inline-flex;
+  }
+
+  .project-chat:not(.project-chat--list) .project-chat__list,
+  .project-chat--list .project-chat__conversation {
+    display: none;
+  }
+}

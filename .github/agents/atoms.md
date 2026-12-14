@@ -24,6 +24,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   - `icon`: icon name rendered through the Icon atom
   - `startIcon` and `endIcon`: custom React nodes
   - `iconOnly`, `fullWidth`, `disabled`, `state`, and `type`
+- With `variant="contained"`, the `icon` is drawn white so it shows on the filled background.
 - Use `state="running"` for a busy action when the existing state behavior is appropriate. The atom supplies the busy icon and `aria-busy`.
 - Prefer an accessible text label. Use `iconOnly` only when an accessible `aria-label` is provided.
 
@@ -48,7 +49,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
   ```
 
-- Use it for icon-only header actions such as the back arrow (`icon="arrow-back"`) and the more-actions button on GRN, indent and deliveries details, Return Material and the Create PO steps. Detail page headers always use the vertical `icon="more-vert"`; list rows always use the horizontal `more-horiz`, instead of an MUI `IconButton`.
+- Use it for icon-only header actions such as the back arrow (`icon="arrow-back"`) and the more-actions button on GRN, indent and deliveries details. Step forms get their back arrow from `FormStepHeader`. Detail page headers always use the vertical `icon="more-vert"`; list rows always use the horizontal `more-horiz`, instead of an MUI `IconButton`.
 - Renders a round, borderless button with the given Icon atom name. Always pass `aria-label`; native button props such as `onClick`, `disabled` and `aria-haspopup` are forwarded. For an "Under development" placeholder, wrap it in a Tooltip and pass `aria-disabled="true"` (shows a not-allowed cursor).
 - Sizing comes from `--round-icon-button-padding` and `--round-icon-button-radius` (`sizing` in `themePrimitives.js`).
 
@@ -84,6 +85,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
     required
   />
   ```
+- `suffix`: short text shown inside the field after the value, such as a unit (`suffix="set"`). It is decorative (`aria-hidden`), so put the unit in the label or `aria-label` too. Not shown on textareas.
 
 ### Icon
 
@@ -207,7 +209,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Use it for compact, non-interactive status values.
 - Built-in status-to-tone mappings are `ongoing` → orange, `completed`/`approved` → green, `draft` → gray, `upcoming` → blue, and `cancelled`/`rejected` → red.
 - Use `label` for display text and `tone` only when the default mapping does not express the intended meaning.
-- `variant="compact"` renders an outlined chip without the dot (fixed height, minimum width, rounded corners) with its own per-tone text, background and border colors (`--status-chip-compact-<tone>-*`). Use it for list rows and detail headers.
+- `variant="compact"` renders an outlined chip without the dot (10px medium text, 2px × 9px padding, 10px radius, sized by its content) with its own per-tone text, background and border colors (`--status-chip-compact-<tone>-*`). Use it for list rows and detail headers.
 
   ```jsx
   <StatusChips status="completed" label="Completed" />
@@ -312,6 +314,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Renders only on project module routes (`/founder/project/:id`, `/founder/projects/:id/*`, `/site-engineer/projects/:id/*`); returns `null` elsewhere.
 - Inside `AppLayout` it is portalled into a slot under the scrolling content area, so it stays at the bottom of the viewport, right of the sidebar, level with the Logout row. Both use `--bottom-bar-height`. Outside `AppLayout` (e.g. Storybook) it renders inline as a sticky footer.
 - Props: `children`, `align` (`end` default, `between`, `start`), `className`, `aria-label` (default "Page actions").
+- `floatingOnPhone`: below 600px the bar loses its background and border and its buttons float over the bottom-right of the content, like a floating action button (used by the inventory Add Material button). Leave room under the last list item (for example `pb: var(--bottom-bar-height)` on phones) so it isn't covered.
 - Render at most one per page. The scroll area shrinks automatically, so no extra bottom padding is needed.
 
   ```jsx
@@ -319,6 +322,36 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
     <Button variant="outlined" size="compact" onClick={saveDraft}>Save to draft</Button>
     <Button variant="contained" size="compact" onClick={submit} disabled={!canSubmit}>Create Purchase Order</Button>
   </BottomActionBar>
+  ```
+
+### NavbarActionsSlot (molecule)
+
+- Source: `Frontend/src/Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext.js`
+- `AppLayout` exposes a spot in the app navbar (left of the bell) through this context. A screen reads it with `useContext` and portals its own action there with `createPortal`, for example the project page's chat icon on phones. The spot is hidden while empty, and the value is `null` outside `AppLayout`.
+
+### AppBottomNav (molecule)
+
+- Source: `Frontend/src/Components/molecules/AppBottomNav/AppBottomNav.jsx`
+- Styles: `Frontend/src/Components/molecules/AppBottomNav/AppBottomNav.css`
+- The phone and tablet tab bar (Home, Projects, Assets). Founders add projects from the dashboard's floating Add Project button instead. `AppLayout` renders it under the content area; it hides from 900px up, where the sidebar takes over. Screens don't render it themselves.
+- Props: `items`, each `{ label, shortLabel?, path, Icon }` (`shortLabel` is shown when given). `AppLayout` leaves out items marked `comingSoon` or `hideInBottomNav`. The active tab follows the current route and gets `aria-current="page"`.
+- Height comes from `--bottom-nav-height` (`bottomNavHeight` in `themePrimitives.js`), plus the device's bottom safe area.
+
+### FormStepHeader (molecule)
+
+- Source: `Frontend/src/Components/molecules/FormStepHeader/FormStepHeader.jsx`
+- Styles: `Frontend/src/Components/molecules/FormStepHeader/FormStepHeader.css`
+- Import:
+
+  ```jsx
+  import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
+  ```
+
+- Shared header for full-page step forms (Create PO, Create Indent, Return Material): round back button, uppercase primary eyebrow and an `h1` title. Use it instead of hand-built `<header>` markup in a step form.
+- Props: `eyebrow` (e.g. "Create Indent / Step 1 of 3"), `title`, `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `className`.
+
+  ```jsx
+  <FormStepHeader eyebrow={`Create Indent / Step ${step} of 3`} title="Select Material" backLabel="Back to materials" backDisabled={saving} onBack={goBack} />
   ```
 
 ### Popup notifications

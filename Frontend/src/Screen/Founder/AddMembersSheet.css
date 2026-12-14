@@ -1,0 +1,54 @@
+/* Reuses the bottom-sheet styles from AssignTaskDialog.css; only the differences live here. */
+.add-members-sheet .MuiDialog-paper {
+  height: auto;
+}
+
+.add-members-sheet__label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-body-font-size);
+}
+
+.add-members-sheet .assign-task-dialog__row:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.add-members-sheet__note {
+  margin: 0;
+  padding: 0 var(--dashboard-gap) var(--home-dashboard-compact-gap);
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+.add-members-sheet__contacts {
+  border-top: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.add-members-sheet__contacts h3 {
+  margin: 0;
+  padding: var(--dashboard-gap) var(--dashboard-gap) 0;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+}
+
+.add-members-sheet__contacts-body {
+  display: grid;
+  justify-items: center;
+  gap: var(--home-dashboard-compact-gap);
+  padding: var(--dashboard-gap);
+  text-align: center;
+}
+
+.add-members-sheet__contacts-body p {
+  margin: 0;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+.add-members-sheet__contacts-icon {
+  color: var(--palette-primary-main);
+  font-size: var(--dashboard-stat-icon-size);
+}

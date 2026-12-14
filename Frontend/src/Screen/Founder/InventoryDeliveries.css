@@ -1,6 +1,7 @@
 .deliveries-list,
 .deliveries-detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--dashboard-gap);
   color: var(--color-organization-profile-text);
 }
@@ -161,8 +162,8 @@
   align-items: center;
   gap: var(--deliveries-section-padding);
   box-sizing: border-box;
-  height: var(--deliveries-financial-note-height);
-  padding: 0 var(--dashboard-gap);
+  min-height: var(--deliveries-financial-note-height);
+  padding: var(--deliveries-value-gap) var(--dashboard-gap);
   color: var(--color-dashboard-muted-text);
   background: var(--gray-100);
   border-radius: var(--dashboard-container-radius);
@@ -176,7 +177,9 @@
 }
 
 .deliveries-detail-column {
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--dashboard-surface-margin);
 }
 
@@ -258,6 +261,22 @@
 }
 
 @media (max-width: 600px) {
+  .deliveries-detail-heading {
+    flex-wrap: wrap;
+    padding-block: var(--deliveries-value-gap);
+  }
+
+  .deliveries-detail-heading h2 {
+    flex: 1 1 40%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--font-h6-font-size);
+  }
+
+  .deliveries-detail-heading .status-chip {
+    order: 1;
+  }
+
   .deliveries-values {
     grid-template-columns: minmax(0, 1fr);
   }

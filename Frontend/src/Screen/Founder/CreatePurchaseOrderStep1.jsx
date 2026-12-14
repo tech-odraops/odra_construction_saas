@@ -1,4 +1,4 @@
-import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import Button from "../../Components/atoms/Button/Button";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
@@ -24,13 +24,7 @@ export default function CreatePurchaseOrderStep1({ embedded = false, item, first
   return (
     <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
       <div className="po-step__inner">
-        <header className="po-step__header">
-          <RoundIconButton icon="arrow-back" aria-label="Back to indent" onClick={onBack} />
-          <div>
-            <p className="po-step__eyebrow">Create purchase order / Step 1 of 2</p>
-            <h1 className="po-step__title">Add Quantity &amp; financial details</h1>
-          </div>
-        </header>
+        <FormStepHeader eyebrow="Create purchase order / Step 1 of 2" title="Add Quantity & financial details" backLabel="Back to indent" onBack={onBack} />
 
         <div className="po-step__indent-bar">
           <span className="po-step__muted">Linked Indent</span>

@@ -28,8 +28,8 @@ const InventoryHistory = lazy(() => import("./Screen/Founder/InventoryHistory"))
 const Material = lazy(() => import("./Screen/Founder/Material"));
 const Gallery = lazy(() => import("./Screen/Founder/Gallery"));
 import ActivateAccount from './Screen/ActivateAccount'
-const Dashboard = lazy(() => import("./Screen/Dashboard"));
 const MyProjects = lazy(() => import("./Screen/SiteEngineer/MyProjects"));
+const HomeDashboard = lazy(() => import("./Screen/HomeDashboard/HomeDashboard"));
 const SubmitReport = lazy(() => import("./Screen/SiteEngineer/SubmitReport"));
 const Attendance = lazy(() => import("./Screen/SiteEngineer/Attendance"));
 const InventoryUsage = lazy(() => import("./Screen/SiteEngineer/InventoryUsage"));
@@ -224,7 +224,7 @@ function App() {
             <Route path="/Login" element={<Login />} />
             <Route path="/reset-password" element={<Login />} />
             <Route element={<ProtectedRoleLayout />}>
-              <Route path="/founder/home" element={<Dashboard />} />
+              <Route path="/founder/home" element={<HomeDashboard />} />
               <Route path="/founder/material" element={<Material />} />
               <Route path="/founder/organization-profile" element={<OrganizationProfile />} />
               <Route path="/founder/edit-organization-profile" element={<OrganizationProfile />} />
@@ -240,7 +240,7 @@ function App() {
               <Route path="/founder/workers" element={<FounderWorkers />} />
               <Route path="/founder/add-worker" element={<AddWorker />} />
               <Route path="/founder/projects/:id/assign-workers" element={<AssignWorker />} />
-              <Route path="/site-engineer/home" element={<Dashboard />} />
+              <Route path="/site-engineer/home" element={<HomeDashboard />} />
               <Route path="/site-engineer/profile" element={<SiteEngineerProfile />} />
               <Route path="/site-engineer/projects" element={<MyProjects></MyProjects>} />
               <Route path="/site-engineer/assets" element={<Gallery />} />

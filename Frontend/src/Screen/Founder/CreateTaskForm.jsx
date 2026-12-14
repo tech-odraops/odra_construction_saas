@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Box, Dialog, IconButton, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
+import { Box, Dialog, IconButton, InputAdornment, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import PersonAddAltOutlinedIcon from "@mui/icons-material/PersonAddAltOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
@@ -13,13 +13,34 @@ import AddPhotoAlternateOutlinedIcon from "@mui/icons-material/AddPhotoAlternate
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import usePopup from "../../contexts/usePopup";
 import TaskUnitsManager from "./TaskUnitsManager";
+import AssignTaskDialog from "./AssignTaskDialog";
 import Button from "../../Components/atoms/Button/Button";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import CameraCapture from "../../Components/atoms/CameraCapture/CameraCapture";
 import ImageCropDialog from "../../Components/atoms/ImageCropDialog/ImageCropDialog";
 import { getAssets } from "../../services/assetService";
 
-export default function CreateTaskForm({ projectId, siteEngineers = [], categories = [], units = [], loading = false, allowAssignment = true, onUnitsChange, onManageCategories, onBack, onDone }) {
+const formatChipDate = (value) => new Date(`${value}T00:00:00`).toLocaleDateString("en-GB");
+
+// Phone-only compact control: a chip with a transparent native date input on top, so a tap opens the device picker.
+function DateChip({ label, value, onChange, invalid }) {
+  return (
+    <label className={`create-task-form__chip${value ? " create-task-form__chip--filled" : ""}${invalid ? " create-task-form__chip--error" : ""}`}>
+      <CalendarMonthOutlinedIcon aria-hidden="true" />
+      <span>{value ? formatChipDate(value) : label}</span>
+      <input
+        type="date"
+        className="create-task-form__chip-input"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+      />
+    </label>
+  );
+}
+
+export default function CreateTaskForm({ projectId, siteEngineers = [], categories = [], units = [], loading = false, allowAssignment = true, onAddMembers, onUnitsChange, onManageCategories, onBack, onDone }) {
   const { showPopup } = usePopup();
   const attachmentInputRef = useRef(null);
   const attachmentPreviewUrlsRef = useRef(new Set());
@@ -41,6 +62,7 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
   const [quantity, setQuantity] = useState("");
   const [quantityFieldsOpen, setQuantityFieldsOpen] = useState(false);
   const [assignee, setAssignee] = useState("");
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [attachments, setAttachments] = useState([]);
@@ -49,8 +71,11 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
   const [dateRangeError, setDateRangeError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const formId = useId();
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
   const [unitsManagerOpen, setUnitsManagerOpen] = useState(false);
 
+  const assignedEngineer = siteEngineers.find((engineer) => String((typeof engineer === "object" ? engineer?._id : engineer) || "") === String(assignee));
+  const assigneeLabel = assignee ? (typeof assignedEngineer === "object" ? assignedEngineer?.name : assignedEngineer) || "Site Engineer" : "";
   const activeCategories = categories.filter((category) => category.isActive !== false);
   const selectedCategory = activeCategories.find((category) => category._id === categoryId);
   const filteredCategories = activeCategories.filter((category) =>
@@ -237,21 +262,34 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
 
   return (
     <Box className="create-task-page">
-      <Box className="create-task-page__heading">
-        <button type="button" className="create-task-page__back" onClick={onBack} aria-label="Back to tasks">
-          <ArrowBackRoundedIcon />
-        </button>
-        <Typography component="h1">Create Task</Typography>
-      </Box>
+      {isPhone ? (
+        <header className="create-task-page__heading create-task-page__phone-heading">
+          <h1>Create Task</h1>
+          <Button
+            iconOnly
+            border={false}
+            hover={false}
+            onClick={onBack}
+            aria-label="Close create task"
+            style={{ color: "var(--palette-primary-main)" }}
+          >
+            <CloseRoundedIcon />
+          </Button>
+        </header>
+      ) : (
+        <FormStepHeader className="create-task-page__heading" title="Create Task" backLabel="Back to tasks" onBack={onBack} />
+      )}
 
       <Box component="form" id={formId} className="create-task-form" onSubmit={handleSubmit}>
+        {isPhone && <label className="create-task-form__label" htmlFor={`${formId}-name`}>Task Name</label>}
         <TextField
+          id={`${formId}-name`}
           value={name}
           onChange={(event) => {
             setName(event.target.value);
             if (event.target.value.trim()) setNameError(false);
           }}
-          placeholder="E.g.- Excavation, Painting, Brickwork etc."
+          placeholder={isPhone ? "E.g - Excavation, Painting, Brickwork etc." : "E.g.- Excavation, Painting, Brickwork etc."}
           error={nameError}
           helperText={nameError ? "Enter a task name." : null}
           inputProps={{ maxLength: 120, "aria-label": "Task name" }}
@@ -259,7 +297,9 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
           fullWidth
         />
 
+        {isPhone && <label className="create-task-form__label" htmlFor={`${formId}-category`}>Work Categories</label>}
         <TextField
+          id={`${formId}-category`}
           value={selectedCategory?.name || ""}
           onClick={() => setCategoryPickerOpen(true)}
           className="create-task-form__category"
@@ -366,7 +406,24 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
           {attachments.length + selectedGalleryAssets.length > 0 && <span className="create-task-form__attachment-count">{attachments.length + selectedGalleryAssets.length} attachment{attachments.length + selectedGalleryAssets.length === 1 ? "" : "s"} selected</span>}
         </Box>
 
-        <Box className={`create-task-form__details${allowAssignment ? "" : " create-task-form__details--without-assignment"}`}>
+        {isPhone ? (
+          <Box className="create-task-form__chips">
+            {allowAssignment && (
+              <button
+                type="button"
+                className={`create-task-form__chip${assignee ? " create-task-form__chip--filled" : ""}`}
+                onClick={() => setAssignDialogOpen(true)}
+                aria-haspopup="dialog"
+              >
+                <PersonAddAltOutlinedIcon aria-hidden="true" />
+                <span>{assigneeLabel || "Assign"}</span>
+              </button>
+            )}
+            <DateChip label="Start Date" value={startDate} invalid={dateRangeError} onChange={(value) => { setStartDate(value); setDateRangeError(false); }} />
+            <DateChip label="End Date" value={endDate} invalid={dateRangeError} onChange={(value) => { setEndDate(value); setDateRangeError(false); }} />
+            {dateRangeError && <p className="create-task-form__chip-error" role="alert">End date must be on or after the start date.</p>}
+          </Box>
+        ) : <Box className={`create-task-form__details${allowAssignment ? "" : " create-task-form__details--without-assignment"}`}>
           {allowAssignment && <TextField
             select
             value={assignee}
@@ -412,13 +469,30 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
             error={dateRangeError}
             helperText={dateRangeError ? "End date must be greater than or equal to the start date." : null}
           />
-        </Box>
+        </Box>}
       </Box>
       <BottomActionBar aria-label="Create task actions">
-        <Button type="submit" form={formId} variant="contained" size="compact" disabled={submitting || loading || !categories.length || !units.some((unit) => unit.isActive !== false)}>
+        <Button type="submit" form={formId} variant="contained" size={isPhone ? undefined : "compact"} fullWidth={isPhone} disabled={submitting || loading || !categories.length || !units.some((unit) => unit.isActive !== false)}>
           {loading ? "Loading options…" : submitting ? "Creating…" : "Done"}
         </Button>
       </BottomActionBar>
+      {isPhone && allowAssignment && (
+        <AssignTaskDialog
+          open={assignDialogOpen}
+          members={siteEngineers}
+          value={assignee}
+          onChange={(value) => {
+            setAssignee(value);
+            setAssignDialogOpen(false);
+          }}
+          onClose={() => setAssignDialogOpen(false)}
+          onAddMembers={onAddMembers ? () => {
+            // Close first so the invite dialog isn't stacked under this full-screen one.
+            setAssignDialogOpen(false);
+            onAddMembers();
+          } : undefined}
+        />
+      )}
       <TaskUnitsManager open={unitsManagerOpen} onClose={() => setUnitsManagerOpen(false)} onUnitsChange={onUnitsChange} />
       <Dialog
         open={categoryPickerOpen}
