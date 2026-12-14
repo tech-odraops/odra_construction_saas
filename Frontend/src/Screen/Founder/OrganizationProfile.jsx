@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useDispatch } from "react-redux";
 import { updateUser } from "../../redux/slices/authSlice";
 import { useNavigate } from "react-router-dom";
-import { Avatar, Box, CircularProgress, MenuItem, TextField, Typography } from "@mui/material";
+import { Avatar, Box, CircularProgress, Typography } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import Button from "../../Components/atoms/Button/Button";
@@ -34,8 +34,6 @@ export default function OrganizationProfile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const [galleryProjects, setGalleryProjects] = useState([]);
-  const [galleryProjectId, setGalleryProjectId] = useState("");
   const [galleryAssets, setGalleryAssets] = useState([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [galleryError, setGalleryError] = useState("");
@@ -65,47 +63,23 @@ export default function OrganizationProfile() {
     setLogoDialogOpen(false);
   }
 
-  async function loadProjectAssets(projectId) {
+  // Without a projectId the API returns images from every project the user can access in their organization.
+  async function openOdraOpsGallery() {
     const requestId = ++galleryRequestRef.current;
-    setGalleryProjectId(projectId);
+    closeLogoDialog();
+    setGalleryOpen(true);
     setGalleryAssets([]);
-    setGalleryError("");
-    if (!projectId) return;
     setGalleryLoading(true);
+    setGalleryError("");
     try {
-      const response = await getAssets({ projectId, assetType: "image", page: 1, limit: 100 });
-      if (requestId === galleryRequestRef.current) {
-        setGalleryAssets((response.assets || []).filter((asset) => String(asset.projectId) === String(projectId)));
-      }
+      const response = await getAssets({ assetType: "image", page: 1, limit: 100 });
+      if (requestId === galleryRequestRef.current) setGalleryAssets(response.assets || []);
     } catch (error) {
       if (requestId === galleryRequestRef.current) {
-        setGalleryError(error.response?.data?.message || "Could not load this project's gallery.");
+        setGalleryError(error.response?.data?.message || "Could not load the gallery.");
       }
     } finally {
       if (requestId === galleryRequestRef.current) setGalleryLoading(false);
-    }
-  }
-
-  async function openOdraOpsGallery() {
-    galleryRequestRef.current += 1;
-    closeLogoDialog();
-    setGalleryOpen(true);
-    setGalleryLoading(true);
-    setGalleryError("");
-    try {
-      const { data } = await axiosInstance.get("/projects");
-      const projects = data.projects || [];
-      setGalleryProjects(projects);
-      if (!projects.length) {
-        setGalleryProjectId("");
-        setGalleryAssets([]);
-        return;
-      }
-      await loadProjectAssets(String(projects[0]._id));
-    } catch (error) {
-      setGalleryError(error.response?.data?.message || "Could not load your projects.");
-    } finally {
-      setGalleryLoading(false);
     }
   }
 
@@ -253,25 +227,12 @@ export default function OrganizationProfile() {
               <CloseRoundedIcon />
             </Button>
           </Box>
-          {galleryProjects.length > 0 && <TextField
-            select
-            fullWidth
-            size="small"
-            label="Project"
-            value={galleryProjectId}
-            onChange={(event) => loadProjectAssets(event.target.value)}
-            sx={{ mb: 2 }}
-          >
-            {galleryProjects.map((project) => <MenuItem key={project._id} value={String(project._id)}>{project.title || project.name || "Project"}</MenuItem>)}
-          </TextField>}
-          {galleryLoading ? <Box className="organization-gallery-dialog__state"><CircularProgress size={24} /><Typography>Loading project photos…</Typography></Box>
+          {galleryLoading ? <Box className="organization-gallery-dialog__state"><CircularProgress size={24} /><Typography>Loading photos…</Typography></Box>
             : galleryError ? <Typography role="alert" color="error">{galleryError}</Typography>
-              : !galleryProjects.length ? <Typography>No projects are available.</Typography>
-                : !galleryAssets.length ? <Typography>No uploaded images in this project's gallery.</Typography>
-                  : <Box className="organization-gallery-dialog__grid">{galleryAssets.map((asset) => <button key={asset.assetId} type="button" aria-label={`Use ${asset.originalName || "project photo"} as organization logo`} onClick={() => { setSelectedLogo({ type: "gallery", asset }); setGalleryOpen(false); }}>
-                    <img src={asset.thumbnailUrl || asset.imageUrl} alt={asset.originalName || "Project photo"} />
-                    <span>{asset.originalName || "Project photo"}</span>
-                  </button>)}</Box>}
+              : !galleryAssets.length ? <Typography>No uploaded photos yet.</Typography>
+                : <Box className="organization-gallery-dialog__grid">{galleryAssets.map((asset) => <button key={asset.assetId} type="button" aria-label={`Use ${asset.originalName || "photo"} as organization logo`} onClick={() => { setSelectedLogo({ type: "gallery", asset }); setGalleryOpen(false); }}>
+                  <img src={asset.thumbnailUrl || asset.imageUrl} alt={asset.originalName || "Photo"} />
+                </button>)}</Box>}
         </Box>
       </Dialog>
       <CameraCapture

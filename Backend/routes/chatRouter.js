@@ -1,6 +1,6 @@
 const express = require('express');
 const chatRouter = express.Router();
-const {getProjectChats, getUnreadCount, markChatRead, getConversations, createConversation, leaveConversation, searchChat, startDirectConversation} = require('../controllers/getProjectChats');
+const {getProjectChats, getUnreadCount, markChatRead, getConversations, createConversation, leaveConversation, searchChat, startDirectConversation, addConversationMembers} = require('../controllers/getProjectChats');
 const {authen} = require('../middleware/tokenValidatorsMiddleware');
 const {validateRoles} = require('../middleware/roles');
 const parseChatAttachment = require('../middleware/chatAttachmentUpload');

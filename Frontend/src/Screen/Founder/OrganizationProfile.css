@@ -380,15 +380,6 @@
   object-fit: cover;
 }
 
-.organization-gallery-dialog__grid span {
-  display: block;
-  overflow: hidden;
-  padding: 0.5rem;
-  font-size: var(--font-caption-font-size);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @media (max-width: 700px) {
   .organization-profile {
     width: calc(100% - 1.5rem);
