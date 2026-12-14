@@ -29,6 +29,13 @@ import { getAssets } from "../services/assetService";
 
 const getPinKey = (conversation) => String(conversation?._id || "project-chat");
 const CHAT_PAGE_SIZE = 10;
+const getConversationName = (conversation, userId) => {
+    if (conversation?.type === "direct") {
+        const otherPerson = (conversation.participants || []).find((person) => String(typeof person === "string" ? person : person?._id || "") !== String(userId));
+        return typeof otherPerson === "object" ? otherPerson?.name || "Direct chat" : "Direct chat";
+    }
+    return conversation?.name || "Project chat";
+};
 
 const dedupeConversations = (items = []) => {
     const seen = new Set();
@@ -61,6 +68,9 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
     const [loadingProjectMembers, setLoadingProjectMembers] = useState(false);
     const [addingProjectMembers, setAddingProjectMembers] = useState(false);
     const [groupName, setGroupName] = useState("");
+    const [groupMemberSearch, setGroupMemberSearch] = useState("");
+    const [groupMemberResults, setGroupMemberResults] = useState([]);
+    const [groupMemberSearchLoading, setGroupMemberSearchLoading] = useState(false);
     const [creatingGroup, setCreatingGroup] = useState(false);
     const [exitingGroup, setExitingGroup] = useState(false);
     const [members, setMembers] = useState([]);
@@ -72,6 +82,9 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
     const attachmentInputRef = useRef(null);
     const [attachmentKind, setAttachmentKind] = useState("image");
     const [searchText, setSearchText] = useState("");
+    const [chatSearchResults, setChatSearchResults] = useState({ people: [], groups: [] });
+    const [chatSearchLoading, setChatSearchLoading] = useState(false);
+    const [openingDirectChat, setOpeningDirectChat] = useState(false);
     const [chatMenuAnchor, setChatMenuAnchor] = useState(null);
     const [listMenuAnchor, setListMenuAnchor] = useState(null);
     const [pinnedConversations, setPinnedConversations] = useState(() => {
@@ -158,7 +171,10 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
         let active = true;
         axiosInstance.get(`/chat/${projectId}/conversations`).then(conversationRes => {
             if (!active) return;
-            const loadedConversations = dedupeConversations(conversationRes.data.conversations || []);
+            const loadedConversations = dedupeConversations((conversationRes.data.conversations || []).map((conversation) => ({
+                ...conversation,
+                name: getConversationName(conversation, currentUserId)
+            })));
             setConversations(loadedConversations);
             setUnreadByConversation((current) => {
                 const serverCounts = Object.fromEntries(loadedConversations.map((conversation) => [
@@ -170,6 +186,79 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
         }).catch(error => console.error("Unable to load chat groups", error));
         return () => { active = false; };
     }, [projectId, currentUserId]);
+
+    useEffect(() => {
+        const query = searchText.trim();
+        if (!query) {
+            setChatSearchResults({ people: [], groups: [] });
+            setChatSearchLoading(false);
+            return undefined;
+        }
+        let active = true;
+        const timer = window.setTimeout(async () => {
+            setChatSearchLoading(true);
+            try {
+                const response = await axiosInstance.get(`/chat/${projectId}/search`, { params: { q: query } });
+                if (active) setChatSearchResults({ people: response.data?.people || [], groups: response.data?.groups || [] });
+            } catch (error) {
+                if (active) {
+                    setChatSearchResults({ people: [], groups: [] });
+                    console.error("Unable to search project chats:", error);
+                }
+            } finally {
+                if (active) setChatSearchLoading(false);
+            }
+        }, 250);
+        return () => { active = false; window.clearTimeout(timer); };
+    }, [projectId, searchText]);
+
+    useEffect(() => {
+        const query = groupMemberSearch.trim();
+        if (!query || !groupDialog) {
+            setGroupMemberResults([]);
+            setGroupMemberSearchLoading(false);
+            return undefined;
+        }
+        let active = true;
+        const timer = window.setTimeout(async () => {
+            setGroupMemberSearchLoading(true);
+            try {
+                const response = await axiosInstance.get(`/chat/${projectId}/search`, { params: { q: query } });
+                if (active) setGroupMemberResults((response.data?.people || []).filter((person) => person.role === "Site Engineer"));
+            } catch (error) {
+                if (active) {
+                    setGroupMemberResults([]);
+                    console.error("Unable to search project members:", error);
+                }
+            } finally {
+                if (active) setGroupMemberSearchLoading(false);
+            }
+        }, 250);
+        return () => { active = false; window.clearTimeout(timer); };
+    }, [groupDialog, groupMemberSearch, projectId]);
+
+    const openDirectChat = async (person) => {
+        if (!person?._id || openingDirectChat) return;
+        setOpeningDirectChat(true);
+        try {
+            const response = await axiosInstance.post(`/chat/${projectId}/direct`, { userId: person._id });
+            const conversation = { ...response.data.conversation, name: person.name || "Direct chat" };
+            setConversations((current) => dedupeConversations([conversation, ...current]));
+            setActiveConversation(conversation._id);
+            setSearchText("");
+        } catch (error) {
+            toast.error(error.response?.data?.message || "Could not open this chat.");
+        } finally {
+            setOpeningDirectChat(false);
+        }
+    };
+
+    const openSearchGroup = (group) => {
+        const conversation = { ...group, name: group.name || "Group chat" };
+        setConversations((current) => dedupeConversations([conversation, ...current]));
+        setActiveConversation(conversation._id);
+        setSearchText("");
+    };
 
     useEffect(() => {
         try {
@@ -384,6 +473,7 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
             setActiveConversation(conversation._id);
             setGroupDialog(false);
             setGroupName("");
+            setGroupMemberSearch("");
             setSelectedMembers([]);
             toast.success("Group chat created");
         } catch (error) {
@@ -469,8 +559,8 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
         ? conversations
         : [projectChat, ...conversations]);
     const filteredConversations = visibleConversations
-        .filter((conversation) => conversation.name?.toLowerCase().includes(searchText.toLowerCase()))
         .sort((a, b) => Number(pinnedConversations.includes(getPinKey(b))) - Number(pinnedConversations.includes(getPinKey(a))));
+    const groupMemberOptions = groupMemberSearch.trim() ? groupMemberResults : members;
     const getConversationMessages = (conversation) => messages.filter((message) => !conversation?._id || String(message.conversationId || "") === String(conversation._id));
     const latestMessage = (conversation) => getConversationMessages(conversation).at(-1);
 
@@ -488,7 +578,26 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
                     </Menu>
                 </Box>
                 <Box sx={{ flex: 1, overflowY: "auto", p: 0.7 }}>
-                    {filteredConversations.map((conversation, index) => {
+                    {searchText.trim() ? <>
+                        {chatSearchLoading && <Typography sx={{ px: 1, py: 1, fontSize: 11, color: "#758094" }}>Searching chats...</Typography>}
+                        {!chatSearchLoading && chatSearchResults.people.length === 0 && chatSearchResults.groups.length === 0 && <Typography sx={{ px: 1, py: 1, fontSize: 11, color: "#758094" }}>No people or groups found.</Typography>}
+                        {!chatSearchLoading && chatSearchResults.people.length > 0 && <>
+                            <Typography sx={{ px: 1, pt: 0.6, pb: 0.4, fontSize: 9, fontWeight: 700, color: "#89919a", textTransform: "uppercase" }}>People</Typography>
+                            {chatSearchResults.people.map((person) => <Box key={`person-${person._id}`} component="button" type="button" onClick={() => openDirectChat(person)} disabled={openingDirectChat}
+                                sx={{ width: "100%", border: 0, textAlign: "left", display: "flex", alignItems: "center", gap: 1, p: 0.8, mb: 0.45, borderRadius: "9px", bgcolor: "transparent", cursor: "pointer", "&:hover": { bgcolor: "#f8f8f8" }, "&:disabled": { opacity: 0.6 } }}>
+                                <Box sx={{ width: 34, height: 34, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "#e7e8e9", color: "#555b62", fontSize: 13, fontWeight: 700 }}>{person.name?.slice(0, 1)?.toUpperCase() || "U"}</Box>
+                                <Box sx={{ minWidth: 0, flex: 1 }}><Typography noWrap sx={{ fontSize: 12, fontWeight: 700, color: "#424850" }}>{person.name || "Project member"}</Typography><Typography noWrap sx={{ fontSize: 10, color: "#697586" }}>{person.role || "Project member"}</Typography></Box>
+                            </Box>)}
+                        </>}
+                        {!chatSearchLoading && chatSearchResults.groups.length > 0 && <>
+                            <Typography sx={{ px: 1, pt: 0.8, pb: 0.4, fontSize: 9, fontWeight: 700, color: "#89919a", textTransform: "uppercase" }}>Groups</Typography>
+                            {chatSearchResults.groups.map((group) => <Box key={`group-${group._id}`} component="button" type="button" onClick={() => openSearchGroup(group)}
+                                sx={{ width: "100%", border: 0, textAlign: "left", display: "flex", alignItems: "center", gap: 1, p: 0.8, mb: 0.45, borderRadius: "9px", bgcolor: "transparent", cursor: "pointer", "&:hover": { bgcolor: "#f8f8f8" } }}>
+                                <Box sx={{ width: 34, height: 34, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "#ffede6", color: "#555b62", fontSize: 13, fontWeight: 700 }}>{group.name?.slice(0, 1)?.toUpperCase() || "G"}</Box>
+                                <Box sx={{ minWidth: 0, flex: 1 }}><Typography noWrap sx={{ fontSize: 12, fontWeight: 700, color: "#424850" }}>{group.name || "Group chat"}</Typography><Typography noWrap sx={{ fontSize: 10, color: "#697586" }}>Group conversation</Typography></Box>
+                            </Box>)}
+                        </>}
+                    </> : filteredConversations.map((conversation, index) => {
                         const selected = String(conversation._id || "") === String(activeConversation || "");
                         const isPinned = pinnedConversations.includes(getPinKey(conversation));
                         const recent = latestMessage(conversation);
@@ -585,8 +694,10 @@ export default function ProjectChat({ projectId, participants = [], onMessageSen
                 <DialogContent>
                     <TextField autoFocus fullWidth margin="dense" label="Group name" value={groupName} onChange={event => setGroupName(event.target.value)} inputProps={{ maxLength: 80 }} />
                     <Typography sx={{ mt: 2, mb: 1 }} variant="subtitle2">Add site engineers</Typography>
-                    {members.length === 0 && <Typography color="text.secondary">No other assigned site engineers are available for this project.</Typography>}
-                    {members.map(member => <FormControlLabel key={member._id} control={<Checkbox checked={selectedMembers.includes(member._id)} onChange={event => setSelectedMembers(current => event.target.checked ? [...current, member._id] : current.filter(id => id !== member._id))} />} label={member.name} />)}
+                    <TextField fullWidth size="small" label="Search project site engineers" value={groupMemberSearch} onChange={(event) => setGroupMemberSearch(event.target.value)} sx={{ mb: 1 }} />
+                    {groupMemberSearchLoading && <Typography color="text.secondary">Searching site engineers...</Typography>}
+                    {!groupMemberSearchLoading && groupMemberOptions.length === 0 && <Typography color="text.secondary">No other assigned site engineers found.</Typography>}
+                    {!groupMemberSearchLoading && groupMemberOptions.map(member => <FormControlLabel key={member._id} control={<Checkbox checked={selectedMembers.includes(String(member._id))} onChange={event => setSelectedMembers(current => event.target.checked ? [...current, String(member._id)] : current.filter(id => id !== String(member._id)))} />} label={member.name || member.email} />)}
                 </DialogContent>
                 <DialogActions><Button onClick={() => setGroupDialog(false)}>Cancel</Button><Button variant="contained" disabled={creatingGroup || !groupName.trim() || selectedMembers.length === 0} onClick={createGroup}>{creatingGroup ? "Creating..." : "Create group"}</Button></DialogActions>
             </Dialog>
