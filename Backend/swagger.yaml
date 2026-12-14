@@ -570,6 +570,13 @@ components:
             _id: { type: string }
             title: { type: string }
             taskNumber: { type: string }
+    ProjectTaskProgress:
+      type: object
+      description: Same rule as the dashboard completionPercent.
+      properties:
+        completionPercent: { type: integer, minimum: 0, maximum: 100, example: 65 }
+        completedTasks: { type: integer, example: 13 }
+        totalTasks: { type: integer, example: 20 }
     DashboardProject:
       type: object
       properties:

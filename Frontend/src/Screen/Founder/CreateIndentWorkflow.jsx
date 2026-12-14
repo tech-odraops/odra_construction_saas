@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
+import { useMediaQuery } from "@mui/material";
+import RemoveCircleOutlineRoundedIcon from "@mui/icons-material/RemoveCircleOutlineRounded";
+import AddIcon from "@mui/icons-material/Add";
 import Button from "../../Components/atoms/Button/Button";
 import Checkbox from "../../Components/atoms/Checkbox/Checkbox";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
@@ -7,6 +10,7 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import Input from "../../Components/atoms/Input/Input";
 import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
+import AddNewMaterialForm from "./AddNewMaterialForm";
 import { selectUserName } from "../../redux/slices/authSlice";
 import axios from "../../utils/axiosInstance";
 import "./CreatePurchaseOrder.css";
@@ -43,6 +47,8 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
   const [indentId, setIndentId] = useState(initialIndent?.indentId || "");
   const [assignedToName, setAssignedToName] = useState(initialIndent?.assignedToName || userName || "");
   const [notes, setNotes] = useState("");
+  const [addingMaterial, setAddingMaterial] = useState(false);
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
 
   useEffect(() => {
     let active = true;
@@ -149,13 +155,27 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
     }
   };
 
-  const stepTitle = step === 1 ? "Select Material" : step === 2 ? "Add Quantity" : "Indent Details";
+  const stepTitle = step === 1 ? "Select Material" : step === 2 ? "Add Quantity" : isPhone ? "Add details of Indent" : "Indent Details";
   const goBack = () => step > 1 ? setStep((current) => current - 1) : onBack();
+
+  // A newly created material joins the list already selected, ready for its quantity.
+  const handleMaterialSaved = ({ material, stockItem }, { createNew }) => {
+    const row = stockItem ? { ...stockItem, materialId: material } : { _id: material._id, materialId: material, availableQuantity: 0 };
+    const id = getRowKey(row);
+    setInventory((current) => [...current.filter((item) => getRowKey(item) !== id), row]);
+    setSelected((current) => ({ ...current, [id]: true }));
+    setQuantities((current) => ({ ...current, [id]: current[id] || "1" }));
+    if (!createNew) setAddingMaterial(false);
+  };
+
+  if (addingMaterial) {
+    return <AddNewMaterialForm locationId={locationId} onBack={() => setAddingMaterial(false)} onSaved={handleMaterialSaved} />;
+  }
 
   return (
     <div className={`po-step${embedded ? " po-step--embedded" : ""} create-indent`}>
       <div className="po-step__inner">
-        <FormStepHeader eyebrow={`Create Indent / Step ${step} of 3`} title={stepTitle} backLabel={step > 1 ? "Previous indent step" : "Back to materials"} backDisabled={saving} onBack={goBack} />
+        <FormStepHeader eyebrow={isPhone ? `Create Indent Step ${step}/3` : `Create Indent / Step ${step} of 3`} title={stepTitle} backLabel={step > 1 ? "Previous indent step" : "Back to materials"} backDisabled={saving} onBack={goBack} />
 
         {error && <p className="create-indent__error" role="alert">{error}</p>}
 
@@ -168,6 +188,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
               <Input select size="free" aria-label="Filter by brand" value={brandFilter} onChange={(event) => setBrandFilter(event.target.value)}><option value="">Brand</option>{filterOptions.brands.map((value) => <option key={value} value={value}>{value}</option>)}</Input>
               <Input select size="free" aria-label="Filter by color" value={colorFilter} onChange={(event) => setColorFilter(event.target.value)}><option value="">Color</option>{filterOptions.colors.map((value) => <option key={value} value={value}>{value}</option>)}</Input>
             </div>
+            <Button variant="outlined" size="compact" className="create-indent__add-new" onClick={() => setAddingMaterial(true)} disabled={loading}>+ Add New Material</Button>
             <DetailSection flush title="Project Inventory" meta={`${selectedItems.length} selected`} aria-busy={loading}>
               {loading ? <p className="create-indent__empty po-step__muted">Loading project inventory…</p> : visibleItems.length ? visibleItems.map((item) => {
                 const id = getRowKey(item);
@@ -181,7 +202,38 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
             </DetailSection>
           </>}
 
-          {step === 2 && <DetailSection title="Additional details on Material" icon={<Icon variant="universal-material" size="sm" gradient="primary" />}>
+          {step === 2 && isPhone && <section className="create-indent__phone-quantities" aria-labelledby="create-indent-quantity-title">
+            <div className="create-indent__phone-heading">
+              <div>
+                <h2 id="create-indent-quantity-title">Additional details on Material</h2>
+                <p>Now add remarks on each material</p>
+              </div>
+              <Button variant="outlined" border={false} iconOnly icon="pencil" aria-label={remarksOpen ? "Hide remarks" : "Add remarks"} aria-pressed={remarksOpen} onClick={() => setRemarksOpen((open) => !open)} />
+            </div>
+            {selectedItems.map((item) => {
+              const id = getRowKey(item);
+              return <article className="create-indent__phone-item" key={id}>
+                <div className="create-indent__phone-item-top">
+                  <div className="po-step__material-text">
+                    <strong>{getName(item)}</strong>
+                    <span className="po-step__muted">{getBrand(item) || getSpecs(item).category || item.materialId?.category || "Material"}</span>
+                  </div>
+                  <Button className="create-indent__remove" variant="outlined" border={false} iconOnly aria-label={`Remove ${getName(item)}`} onClick={() => setSelected((current) => ({ ...current, [id]: false }))} style={{ color: "var(--palette-error-main)" }}>
+                    <RemoveCircleOutlineRoundedIcon />
+                  </Button>
+                </div>
+                <div className="create-indent__phone-stock po-step__muted">
+                  <span>In stock : {formatQuantity(item.availableQuantity)} {getUnit(item)}</span>
+                  <span>Bal. Estimated Qty : {formatQuantity(item.totalQuantity)} {getUnit(item)}</span>
+                </div>
+                <Input size="free" required type="number" min="0.01" step="any" aria-label={`Quantity of ${getName(item)} in ${getUnit(item)}`} placeholder="Enter quantity" suffix={getUnit(item)} value={quantities[id] || ""} onChange={(event) => setQuantities((current) => ({ ...current, [id]: event.target.value }))} />
+                {remarksOpen && <Input size="free" aria-label={`Remark for ${getName(item)}`} placeholder="Add a remark (optional)" value={itemRemarks[id] || ""} onChange={(event) => setItemRemarks((current) => ({ ...current, [id]: event.target.value }))} />}
+              </article>;
+            })}
+            <button type="button" className="create-indent__add-more" onClick={() => { setError(""); setStep(1); }}><AddIcon aria-hidden="true" />Add More Material</button>
+          </section>}
+
+          {step === 2 && !isPhone && <DetailSection title="Additional details on Material" icon={<Icon variant="universal-material" size="sm" gradient="primary" />}>
             <div className="create-indent__items">
               {selectedItems.map((item) => {
                 const id = getRowKey(item);
@@ -216,15 +268,22 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
               <Input size="free" type="textarea" label="Remarks" placeholder="Enter remarks" value={notes} onChange={(event) => setNotes(event.target.value)} />
               <div className="po-step__attachments">
                 <span className="po-step__label">Attachment</span>
-                <Button variant="outlined" fullWidth border={false} bgColor="var(--gray-100)" disabled>+ Add attachments</Button>
-                <span className="po-step__muted">Attachments are not available yet.</span>
+                {isPhone ? (
+                  <div className="create-indent__attach-box" aria-disabled="true">
+                    <span className="create-indent__attach-title">+ Add Attachments</span>
+                    <span className="po-step__muted">Attachments are not available yet.</span>
+                  </div>
+                ) : <>
+                  <Button variant="outlined" fullWidth border={false} bgColor="var(--gray-100)" disabled>+ Add attachments</Button>
+                  <span className="po-step__muted">Attachments are not available yet.</span>
+                </>}
               </div>
             </div>
           </DetailSection>}
         </div>
 
-        <BottomActionBar aria-label="Indent actions">
-          <Button variant="outlined" size="compact" onClick={goBack} disabled={saving}>Back</Button>
+        <BottomActionBar aria-label="Indent actions" className="create-indent__actions">
+          {!isPhone && <Button variant="outlined" size="compact" onClick={goBack} disabled={saving}>Back</Button>}
           {step === 1 && <Button variant="contained" size="compact" disabled={!selectedItems.length || loading} onClick={() => { setError(""); setStep(2); }}>Continue</Button>}
           {step === 2 && <Button variant="contained" size="compact" disabled={!selectedItems.length} onClick={() => { setError(""); setStep(3); }}>Next</Button>}
           {step === 3 && <Button variant="contained" size="compact" state={saving ? "running" : undefined} disabled={saving || !selectedItems.length} onClick={submit}>{saving ? "Creating…" : "Create Indent"}</Button>}

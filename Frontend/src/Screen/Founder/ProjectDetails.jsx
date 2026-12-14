@@ -1,10 +1,14 @@
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useSelector } from "react-redux";
 import { selectUserId } from "../../redux/slices/authSlice";
 import Footer from '../../Components/Footer';
 import WageModal from "../../Components/WageModal";
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, CircularProgress, Typography } from '@mui/material';
+import { Box, CircularProgress, Typography, useMediaQuery } from '@mui/material';
+import NavbarActionsSlotContext from '../../Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext';
+import ProjectOverviewMobile from './ProjectOverviewMobile';
+import AddMembersSheet from './AddMembersSheet';
 import Button from '../../Components/atoms/Button/Button';
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { popupToast as toast } from "../../utils/popupToast.js";
@@ -146,6 +150,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [memberSearchLoading, setMemberSearchLoading] = useState(false);
   const [assigningMemberId, setAssigningMemberId] = useState("");
   const [openInviteDialog, setOpenInviteDialog] = useState(false);
+  const [addMembersOpen, setAddMembersOpen] = useState(false);
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("Site Engineer");
@@ -165,6 +170,10 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [socket, setSocket] = useState(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
+  // Phones get the compact overview and the chat icon in the app navbar.
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+  const navbarActionsSlot = useContext(NavbarActionsSlotContext);
+  const chatInNavbar = isPhone && Boolean(navbarActionsSlot);
   const projectListPath = isSiteEngineer ? "/site-engineer/projects" : "/founder/project";
   const overviewTitle = t("project.project_overview");
   const overviewTitleSplit = overviewTitle.lastIndexOf(" ");
@@ -314,11 +323,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         </Typography>
       </Box>
 
-          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2.25, flexWrap: "wrap" }}>
+          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2.25, flexWrap: { xs: "nowrap", sm: "wrap" } }}>
         <Box
           sx={{
             flex: 1,
-            minWidth: 260,
+            minWidth: { xs: 0, sm: 260 },
             maxWidth: 700,
             display: "flex",
             alignItems: "center",
@@ -384,7 +393,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
           <Box
             sx={{
-              display: "inline-flex",
               alignItems: "center",
               height: 42,
               border: "1px solid #d1d5db",
@@ -394,6 +402,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               fontWeight: 700,
               fontSize: 15,
               minWidth: 128,
+              // Display-only for now; hidden on phones so search and filter fit on one line.
+              display: { xs: "none", sm: "inline-flex" },
               overflow: "hidden",
               transition: "box-shadow 0.2s ease, border-color 0.2s ease",
               "&:hover": {
@@ -437,7 +447,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         </Box>
       </Box>
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexWrap: "wrap", mb: 2.5 }}>
+      {/* Phones: tighter chips so all filters fit on two lines, each line filled edge to edge. */}
+      <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 1.25 }, flexWrap: "wrap", "& > *": { flex: { xs: "1 1 auto", sm: "0 0 auto" }, whiteSpace: "nowrap" }, mb: 2.5 }}>
         {["In Progress", "Task with Work order", "Delayed", "Task open issue"].map((filter) => {
           // Work order has no data to filter on yet, so it stays display-only.
           const isToggle = filter !== "Task with Work order";
@@ -462,11 +473,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               border: "1px solid #dfe3e6",
               borderRadius: "8px",
               background: "#ffffff",
-              px: 1.5,
+              px: { xs: 0.75, sm: 1.5 },
               py: 0,
               color: "#111827",
               fontWeight: 600,
-              fontSize: 12,
+              fontSize: { xs: "var(--font-task-filter-chip-mobile-font-size)", sm: 12 },
               overflow: "hidden",
               transition: "border-color 0.2s ease, box-shadow 0.2s ease",
               "&:hover": {
@@ -475,7 +486,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               },
             }}
           >
-            <Box component="span" sx={{ px: 0.3, py: 0.55, display: "inline-flex", alignItems: "center" }}>
+            <Box component="span" sx={{ px: { xs: 0, sm: 0.3 }, py: 0.55, display: "inline-flex", alignItems: "center" }}>
               {filter}
             </Box>
           </Box>
@@ -510,7 +521,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               py: 0,
               color: "#111827",
               fontWeight: 600,
-              fontSize: 12,
+              fontSize: { xs: "var(--font-task-filter-chip-mobile-font-size)", sm: 12 },
               overflow: "hidden",
               cursor: "pointer",
               fontFamily: "inherit",
@@ -518,13 +529,13 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               "&:hover": { borderColor: "#f97316", boxShadow: "0 0 0 1px rgba(249,115,22,0.12)" },
             }}
           >
-            <Box component="span" sx={{ px: 1.2, py: 0.55, display: "inline-flex", alignItems: "center" }}>
+            <Box component="span" sx={{ flex: 1, justifyContent: "center", px: { xs: 0.75, sm: 1.2 }, py: 0.55, display: "inline-flex", alignItems: "center" }}>
               {filter}
               {filter === "Schedule" && scheduleFilter.length > 0 ? ` (${scheduleFilter.length})` : ""}
               {filter === "Status" && statusFilter.length > 0 ? ` (${statusFilter.length})` : ""}
               {filter === "Category" && categoryFilter.length > 0 ? ` (${categoryFilter.length})` : ""}
             </Box>
-            <Box component="span" sx={{ width: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#111827", fontSize: 12, borderLeft: "1px solid #e5e7eb", height: "100%" }}>
+            <Box component="span" sx={{ width: { xs: 18, sm: 22 }, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#111827", fontSize: 12, borderLeft: "1px solid #e5e7eb", height: "100%" }}>
               <ExpandMoreOutlinedIcon sx={{ fontSize: 16 }} />
             </Box>
           </Box>
@@ -1133,7 +1144,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     <Box
       className="project-overview-page"
       sx={{
-        height: "calc(100dvh - var(--dashboard-header-height))",
+        // Below md the bottom nav takes space too, so fill the scroll area instead of the viewport.
+        height: { xs: "100%", md: "calc(100dvh - var(--dashboard-header-height))" },
         minHeight: 0,
         display: "flex",
         flexDirection: "column",
@@ -1156,7 +1168,15 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 <span>{label}</span>
               </Box>
             ))}
-            <ChatModal
+            {chatInNavbar ? createPortal(
+              <ChatModal
+                projectId={id}
+                participants={[project?.contractor, ...getAssignedSiteEngineers(project)].filter(Boolean)}
+                socket={socket}
+                iconOnly
+              />,
+              navbarActionsSlot
+            ) : <ChatModal
               projectId={id}
               participants={[project?.contractor, ...getAssignedSiteEngineers(project)].filter(Boolean)}
               showIcon
@@ -1181,25 +1201,35 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                   boxShadow: "0 8px 18px rgba(249, 115, 22, 0.25)",
                 },
               }}
-            />
+            />}
           </Box>
         </Box>
 
         <Box className="project-overview-content">
         {activeTab === "Overview" && (
           <>
-            {/* HEADER */}
-            <Box className="project-overview-heading" sx={{ mb: 3 }}>
+            {isPhone && (
+              <ProjectOverviewMobile
+                project={project}
+                projectId={id}
+                homePath={isSiteEngineer ? "/site-engineer/home" : "/founder/home"}
+                onOpenTab={handleTabChange}
+                onOpenReport={isSiteEngineer ? undefined : (reportId) => navigate(`/founder/view-report/${reportId}`)}
+              />
+            )}
+
+            {/* HEADER (phones use the compact overview above instead) */}
+            {!isPhone && <Box className="project-overview-heading" sx={{ mb: 3 }}>
               <Typography variant="h1" className="project-overview-title">
                 {overviewTitleSplit > 0 ? <>{overviewTitle.slice(0, overviewTitleSplit)} <span>{overviewTitle.slice(overviewTitleSplit + 1)}</span></> : <span>{overviewTitle}</span>}
               </Typography>
               <Typography variant="body1" className="project-overview-subtitle">
                 {t("project.project_overview_desc")}
               </Typography>
-            </Box>
+            </Box>}
 
             {/* MANAGE SITE MEMBERS */}
-            {!isSiteEngineer && project.status !== "Completed" && <Box
+            {!isPhone && !isSiteEngineer && project.status !== "Completed" && <Box
               sx={{
                 backgroundColor: "#fff",
                 borderRadius: "16px",
@@ -1311,7 +1341,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             </Box>}
 
             {/* PROJECT INFO CARD */}
-            <Box
+            {!isPhone && <Box
               className="project-overview-grid"
               sx={{
                 display: "grid",
@@ -1320,8 +1350,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 mb: 1.5,
               }}
             >
-              {/* LEFT: DETAILS */}
-              <Box
+              {/* LEFT: DETAILS (phones show these in the compact overview) */}
+              {!isPhone && <Box
                 className="project-details-card"
                 sx={{
                   backgroundColor: "#fff",
@@ -1376,7 +1406,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                     </Box>
                   </div>
                 </Box>
-              </Box>
+              </Box>}
 
               <Box className="project-actions-card" sx={{
                 backgroundColor: "#fff",
@@ -1436,9 +1466,10 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
                 {project.status === "Completed" && !isSiteEngineer && <Typography className="project-locked-note" color="error" variant="body2">{t("project.project_locked")}</Typography>}
               </Box>
-            </Box>
+            </Box>}
 
-            <Box className="project-reports-section">
+            {/* Phones show the latest report inside ProjectOverviewMobile instead. */}
+            {!isPhone && <Box className="project-reports-section">
               <Typography variant="h5">{t("project.reports")}</Typography>
               {Array.isArray(project.reports) && project.reports.length ? (
                 <Box>
@@ -1468,7 +1499,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               ) : (
                 <Typography variant="body2" color="text.secondary">{t("project.no_reports")}</Typography>
               )}
-            </Box>
+            </Box>}
           </>
         )}
 
@@ -1485,6 +1516,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               onManageCategories={() => setTaskCategoriesManagerOpen(true)}
               loading={taskMetaLoading}
               allowAssignment={!isSiteEngineer}
+              onAddMembers={isSiteEngineer ? undefined : () => setAddMembersOpen(true)}
               onBack={() => setShowCreateTask(false)}
               onDone={async ({ attachments, galleryAssetIds, ...taskData }) => {
                 const createdTask = await createTask({ ...taskData, projectId: id });
@@ -1517,6 +1549,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               units={taskUnits}
               canDelete={!isSiteEngineer}
               canRemoveAssignees={!isSiteEngineer}
+              onAddMembers={isSiteEngineer ? undefined : () => setAddMembersOpen(true)}
               canEdit={!isSiteEngineer || (selectedTask.assignees || []).some((person) => String(person?._id || person) === String(currentUserId))}
               socket={socket}
               onBack={() => setSelectedTask(null)}
@@ -1596,6 +1629,19 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             <Button variant="contained" onClick={handleAddInventory} disabled={inventorySaving} state={inventorySaving ? "running" : undefined}>Add</Button>
           </DialogActions>
         </Dialog>
+      )}
+
+      {!isSiteEngineer && isPhone && (
+        <AddMembersSheet
+          open={addMembersOpen}
+          onClose={() => setAddMembersOpen(false)}
+          onInviteByEmail={({ name, email }) => {
+            setAddMembersOpen(false);
+            setInviteName(name);
+            setInviteEmail(email);
+            setOpenInviteDialog(true);
+          }}
+        />
       )}
 
       {!isSiteEngineer && <Dialog

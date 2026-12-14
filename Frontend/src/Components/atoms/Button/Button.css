@@ -108,6 +108,11 @@
   transition: filter var(--motion-fast-duration) var(--motion-easing);
 }
 
+/* Icon files carry an orange tint; on a filled button they must read white. */
+.button-atom--contained .button-atom__icon {
+  filter: brightness(0) invert(1);
+}
+
 .button-atom--running .button-atom__state-icon {
   animation: button-atom-spin var(--motion-spin-duration) var(--motion-linear-easing) infinite;
 }

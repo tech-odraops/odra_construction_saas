@@ -13,6 +13,8 @@ const {
     clearRoom
 } = require("../utils/socketRooms");
 const InventoryLocation = require("../models/InventoryLocation");
+const Task = require("../models/Task");
+const { summarizeProjectProgress } = require("../utils/projectProgress");
 const { ensureProjectLocation } = require("../utils/inventoryWorkflow");
 const { deleteProjectInventory } = require("./inventory/projectCleanup");
 const { deleteImage } = require("../services/s3Service");
@@ -47,6 +49,25 @@ const canManageProject = (project, user) => {
 
 
 // create Project
+// Adds each project's task progress (same rule as the project dashboard) to a list of projects.
+const withTaskProgress = async (projects, organizationId) => {
+    if (!projects.length) return projects;
+    const tasks = await Task.find({
+        organizationId,
+        projectId: { $in: projects.map((project) => project._id) }
+    }).select("projectId status progressQuantity totalQuantity").lean();
+    const tasksByProject = new Map();
+    tasks.forEach((task) => {
+        const key = String(task.projectId);
+        if (!tasksByProject.has(key)) tasksByProject.set(key, []);
+        tasksByProject.get(key).push(task);
+    });
+    return projects.map((project) => ({
+        ...project,
+        progress: summarizeProjectProgress(tasksByProject.get(String(project._id)) || [])
+    }));
+};
+
 exports.createProject = async (req, res) => {
     let session;
 
@@ -308,7 +329,7 @@ exports.getProject = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            projects,
+            projects: await withTaskProgress(projects, req.user.organizationId),
             total,
             page,
             limit
@@ -344,7 +365,7 @@ exports.getProjectSE = async (req, res) => {
         // The .lean() method in Mongoose tells the query to return plain JavaScript objects instead of full Mongoose documents.
         // This makes queries faster and uses less memory when you only need to read data (not use Mongoose document methods).
         const allProject = await Project.find(filter)
-            .select("title status contractor")
+            .select("title description status contractor createdAt")
             .populate('contractor', 'name')
             .lean();
 
@@ -358,7 +379,7 @@ exports.getProjectSE = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            projects: allProject
+            projects: await withTaskProgress(allProject, req.user.organizationId)
         })
     } catch (error) {
         return res.status(500).json({ success: false, error });

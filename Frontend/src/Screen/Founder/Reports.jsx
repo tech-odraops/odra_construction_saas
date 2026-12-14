@@ -215,6 +215,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
     <main className="reports-page reports-page--embedded">
       <div className="report-page-heading">
         <div className="report-project-picker">
+          <p className="report-breadcrumb">Reports / Generate Report</p>
           <div className="report-card-title-row">
             <button
               className="report-close-button"

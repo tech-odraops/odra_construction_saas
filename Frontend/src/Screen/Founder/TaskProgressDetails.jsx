@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Tooltip, Typography } from "@mui/material";
+import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -16,6 +16,7 @@ import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import TaskIssuesPanel from "./TaskIssuesPanel";
+import AssignTaskDialog from "./AssignTaskDialog";
 import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import {
@@ -76,6 +77,7 @@ export default function TaskProgressDetails({
   onBack,
   onTaskUpdated,
   onDeleteTask,
+  onAddMembers,
 }) {
   const { t } = useTranslation();
   const taskPhotoInputRef = useRef(null);
@@ -91,6 +93,8 @@ export default function TaskProgressDetails({
   const [showProgressUpdate, setShowProgressUpdate] = useState(false);
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [savingAssignees, setSavingAssignees] = useState(false);
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -241,11 +245,11 @@ export default function TaskProgressDetails({
     }
   }
 
-  async function handleAddAssignee() {
-    if (!taskCanEdit || !selectedAssignee) return;
+  async function handleAddAssignee(userId = selectedAssignee) {
+    if (!taskCanEdit || !userId || savingAssignees) return;
     setSavingAssignees(true);
     try {
-      await addTaskAssignees(taskId, [selectedAssignee]);
+      await addTaskAssignees(taskId, [userId]);
       onTaskUpdated?.();
       getTaskActivity(taskId).then(setActivities).catch(() => {});
       setSelectedAssignee("");
@@ -424,11 +428,34 @@ export default function TaskProgressDetails({
                   })}
                   {!assignedProfiles.length && <span>Unassigned</span>}
                 </Box>
-                <TextField select size="small" value={selectedAssignee} onChange={(event) => setSelectedAssignee(event.target.value)} SelectProps={{ displayEmpty: true }} sx={{ minWidth: 150 }} disabled={!taskCanEdit}>
-                  <MenuItem value="">Add Site Engineer</MenuItem>
-                  {availableAssignees.map((person) => <MenuItem key={person._id} value={person._id}>{person.name || person.email}</MenuItem>)}
-                </TextField>
-                <Button size="small" onClick={handleAddAssignee} disabled={!taskCanEdit || !selectedAssignee || savingAssignees}>Add</Button>
+                {isPhone ? (
+                  <Button size="small" startIcon={<AddRoundedIcon />} onClick={() => setAssignDialogOpen(true)} disabled={!taskCanEdit || savingAssignees} aria-haspopup="dialog">
+                    {savingAssignees ? "Assigning…" : "Assign"}
+                  </Button>
+                ) : <>
+                  <TextField select size="small" value={selectedAssignee} onChange={(event) => setSelectedAssignee(event.target.value)} SelectProps={{ displayEmpty: true }} sx={{ minWidth: 150 }} disabled={!taskCanEdit}>
+                    <MenuItem value="">Add Site Engineer</MenuItem>
+                    {availableAssignees.map((person) => <MenuItem key={person._id} value={person._id}>{person.name || person.email}</MenuItem>)}
+                  </TextField>
+                  <Button size="small" onClick={() => handleAddAssignee()} disabled={!taskCanEdit || !selectedAssignee || savingAssignees}>Add</Button>
+                </>}
+                {isPhone && taskCanEdit && (
+                  <AssignTaskDialog
+                    open={assignDialogOpen}
+                    members={availableAssignees}
+                    value=""
+                    emptyText="Everyone on this project is already assigned to this task."
+                    onChange={(userId) => {
+                      setAssignDialogOpen(false);
+                      handleAddAssignee(userId);
+                    }}
+                    onClose={() => setAssignDialogOpen(false)}
+                    onAddMembers={onAddMembers ? () => {
+                      setAssignDialogOpen(false);
+                      onAddMembers();
+                    } : undefined}
+                  />
+                )}
               </Box>
             </InfoCell>
             <InfoCell icon={CalendarMonthOutlinedIcon} label="Start Date">{task.startDate ? new Date(task.startDate).toLocaleDateString() : "Not set"}</InfoCell>

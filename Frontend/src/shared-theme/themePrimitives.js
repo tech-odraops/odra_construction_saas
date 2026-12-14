@@ -136,6 +136,8 @@ export const fontSizing = {
   subtitle2FontSize: defaultTheme.typography.pxToRem(14),
   bodyFontSize: defaultTheme.typography.pxToRem(14),
   captionFontSize: defaultTheme.typography.pxToRem(12),
+  dashboardStatValueFontSize: defaultTheme.typography.pxToRem(26),
+  taskFilterChipMobileFontSize: defaultTheme.typography.pxToRem(11),
   buttonFontSize: "1rem",
   buttonLineHeight: "100%",
   buttonLetterSpacing: "0",
@@ -215,6 +217,11 @@ export const sizing = {
   dashboardSidebarWidth: "15rem",
   dashboardBorderWidth: "1px",
   bottomBarHeight: "4.6875rem",
+  bottomNavHeight: "4rem",
+  bottomNavItemGap: "0.25rem",
+  projectMobileRingSize: "4.5rem",
+  projectMobileDotSize: "0.5rem",
+  bottomSheetHeight: "85dvh",
   bottomBarPaddingBlock: "0.75rem",
   bottomBarPaddingInline: "1.375rem",
   bottomBarGap: "0.75rem",
@@ -355,6 +362,11 @@ export const sizing = {
   purchaseOrderMaterialAvatarSize: "3.75rem",
   roundIconButtonPadding: "0.3125rem",
   roundIconButtonRadius: "50%",
+  dashboardStatIconSize: "2.5rem",
+  dashboardProjectIconSize: "2.75rem",
+  homeDashboardProgressHeight: "0.375rem",
+  homeDashboardCompactGap: "0.5rem",
+  homeDashboardSearchMaxWidth: "40rem",
 };
 
 export const colors = {
@@ -366,6 +378,13 @@ export const colors = {
   dashboardMutedText: "#64748b",
   dashboardNavActive: "#fff3eb",
   dashboardNavActiveBorder: "#f97316",
+  dashboardStatTotalAccent: "#f45b0b",
+  dashboardStatTotalTint: "#fff0e8",
+  dashboardStatOngoingAccent: "#f5a000",
+  dashboardStatOngoingTint: "#fff6e3",
+  dashboardStatCompletedAccent: "#20a53a",
+  dashboardStatCompletedTint: "#e9f7ec",
+  homeDashboardProgressTrack: "#eef0f4",
   detailHeaderSurface: "#f2f5fa",
   organizationProfileText: "#17213f",
   organizationProfileMutedText: "#75819f",
@@ -506,6 +525,7 @@ export const effects = {
   radioDotInitialScale: 0.5,
   activeScale: 1,
   toggleThumbInitialOffset: "0rem",
+  dashboardFabShadow: "0 0.5rem 1.25rem rgba(244, 91, 11, 0.3)",
 };
 
 const effectStyles = {

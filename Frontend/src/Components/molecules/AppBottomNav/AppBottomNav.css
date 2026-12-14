@@ -1,0 +1,51 @@
+.app-bottom-nav {
+  display: flex;
+  flex-shrink: 0;
+  box-sizing: content-box;
+  height: var(--bottom-nav-height);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-dashboard-header-surface);
+  border-top: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.app-bottom-nav__item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bottom-nav-item-gap);
+  min-width: 0;
+  color: var(--color-organization-profile-nav-item-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.app-bottom-nav__item span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-bottom-nav__item--active {
+  color: var(--palette-primary-main);
+  font-weight: var(--font-weight-semibold);
+}
+
+.app-bottom-nav__item:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: calc(var(--control-focus-outline-offset) * -1);
+}
+
+.app-bottom-nav__icon.MuiSvgIcon-root {
+  font-size: var(--icon-lg);
+}
+
+/* The sidebar replaces it on desktop. */
+@media (min-width: 900px) {
+  .app-bottom-nav {
+    display: none;
+  }
+}
