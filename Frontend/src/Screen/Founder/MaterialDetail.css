@@ -1,5 +1,6 @@
 .material-detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--dashboard-gap);
   color: var(--color-organization-profile-text);
 }
@@ -34,6 +35,7 @@
 
 .material-detail__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--dashboard-gap);
 }
 
@@ -240,6 +242,23 @@
 }
 
 @media (max-width: 600px) {
+  .material-detail__heading {
+    flex-wrap: wrap;
+    gap: var(--detail-section-padding);
+    padding-block: var(--detail-section-padding);
+  }
+
+  .material-detail__heading h1 {
+    flex: 1 1 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--font-h6-font-size);
+  }
+
+  .material-detail__heading .status-chip {
+    order: 1;
+  }
+
   .material-detail__row {
     grid-template-columns: minmax(0, 1fr) repeat(3, minmax(var(--material-detail-qty-column-min-width), auto));
   }

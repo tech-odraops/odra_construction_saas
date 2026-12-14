@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import Button from "../../Components/atoms/Button/Button";
 import Checkbox from "../../Components/atoms/Checkbox/Checkbox";
+import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import { Icon } from "../../Components/atoms/Icon/Icon";
 import Input from "../../Components/atoms/Input/Input";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { selectUserName } from "../../redux/slices/authSlice";
 import axios from "../../utils/axiosInstance";
+import "./CreatePurchaseOrder.css";
 import "./CreateIndentWorkflow.css";
 
 const getMaterialId = (item) => item?.materialId?._id || item?.materialId || "";
@@ -19,7 +23,7 @@ const getColor = (item) => String(getSpecs(item).color || item?.color || "");
 const getUnit = (item) => item?.materialId?.unit || item?.unit || "";
 const formatQuantity = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(Number(value || 0));
 
-export default function CreateIndentWorkflow({ locationId, initialIndent, onBack, onCreated }) {
+export default function CreateIndentWorkflow({ embedded = false, locationId, initialIndent, onBack, onCreated }) {
   const userName = useSelector(selectUserName);
   const [step, setStep] = useState(initialIndent ? 2 : 1);
   const [inventory, setInventory] = useState([]);
@@ -145,76 +149,87 @@ export default function CreateIndentWorkflow({ locationId, initialIndent, onBack
     }
   };
 
+  const stepTitle = step === 1 ? "Select Material" : step === 2 ? "Add Quantity" : "Indent Details";
+  const goBack = () => step > 1 ? setStep((current) => current - 1) : onBack();
+
   return (
-    <section className="create-indent" aria-labelledby="create-indent-title">
-      <header className="create-indent__topbar">
-        <Button className="create-indent__back" variant="outlined" iconOnly aria-label={step > 1 ? "Previous indent step" : "Back to materials"} onClick={() => step > 1 ? setStep((current) => current - 1) : onBack()}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m0 0 7-7m-7 7 7 7" /></svg></Button>
-        <div className="create-indent__title"><p className="create-indent__eyebrow">Create Indent · Step {step}/3</p><h1 id="create-indent-title">{step === 1 ? "Select Material" : step === 2 ? "Add Quantity" : "Indent Details"}</h1></div>
-      </header>
+    <div className={`po-step${embedded ? " po-step--embedded" : ""} create-indent`}>
+      <div className="po-step__inner">
+        <FormStepHeader eyebrow={`Create Indent / Step ${step} of 3`} title={stepTitle} backLabel={step > 1 ? "Previous indent step" : "Back to materials"} backDisabled={saving} onBack={goBack} />
 
-      {error && <p className="create-indent__error" role="alert">{error}</p>}
+        {error && <p className="create-indent__error" role="alert">{error}</p>}
 
-      {step === 1 && <>
-        <div className="create-indent__filters">
-          <label className="create-indent__search"><Icon variant="search" size="md" gradient={null} /><Input size="free" aria-label="Search materials" placeholder="Search materials..." value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-          <label className="create-indent__sort"><Input select size="free" aria-label="Sort materials" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="">Sort By</option><option value="name">Name</option><option value="itemCode">Item Code</option><option value="brand">Brand</option><option value="color">Color</option><option value="stock">Stock</option></Input></label>
-          <label className="create-indent__sort"><Input select size="free" aria-label="Filter by item code" value={itemCodeFilter} onChange={(event) => setItemCodeFilter(event.target.value)}><option value="">Item Code</option>{filterOptions.codes.map((value) => <option key={value} value={value}>{value}</option>)}</Input></label>
-          <label className="create-indent__sort"><Input select size="free" aria-label="Filter by brand" value={brandFilter} onChange={(event) => setBrandFilter(event.target.value)}><option value="">Brand</option>{filterOptions.brands.map((value) => <option key={value} value={value}>{value}</option>)}</Input></label>
-          <label className="create-indent__sort"><Input select size="free" aria-label="Filter by color" value={colorFilter} onChange={(event) => setColorFilter(event.target.value)}><option value="">Color</option>{filterOptions.colors.map((value) => <option key={value} value={value}>{value}</option>)}</Input></label>
+        <div className="create-indent__body">
+          {step === 1 && <>
+            <div className="create-indent__filters">
+              <Input size="free" type="search" icon="search" aria-label="Search materials" placeholder="Search materials..." value={search} onChange={(event) => setSearch(event.target.value)} />
+              <Input select size="free" aria-label="Sort materials" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="">Sort By</option><option value="name">Name</option><option value="itemCode">Item Code</option><option value="brand">Brand</option><option value="color">Color</option><option value="stock">Stock</option></Input>
+              <Input select size="free" aria-label="Filter by item code" value={itemCodeFilter} onChange={(event) => setItemCodeFilter(event.target.value)}><option value="">Item Code</option>{filterOptions.codes.map((value) => <option key={value} value={value}>{value}</option>)}</Input>
+              <Input select size="free" aria-label="Filter by brand" value={brandFilter} onChange={(event) => setBrandFilter(event.target.value)}><option value="">Brand</option>{filterOptions.brands.map((value) => <option key={value} value={value}>{value}</option>)}</Input>
+              <Input select size="free" aria-label="Filter by color" value={colorFilter} onChange={(event) => setColorFilter(event.target.value)}><option value="">Color</option>{filterOptions.colors.map((value) => <option key={value} value={value}>{value}</option>)}</Input>
+            </div>
+            <DetailSection flush title="Project Inventory" meta={`${selectedItems.length} selected`} aria-busy={loading}>
+              {loading ? <p className="create-indent__empty po-step__muted">Loading project inventory…</p> : visibleItems.length ? visibleItems.map((item) => {
+                const id = getRowKey(item);
+                return <label className={`create-indent__material${selected[id] ? " is-selected" : ""}`} key={item._id || id}>
+                  <Checkbox checked={Boolean(selected[id])} onChange={() => toggleItem(item)} aria-label={`Select ${getName(item)}`} />
+                  <span className="po-step__material-text"><strong>{getName(item)}</strong><span className="po-step__muted">{getBrand(item) || getSpecs(item).category || item.materialId?.category || item.companyName || item.supplierName || "Material"}</span></span>
+                  <span className="po-step__muted">Item code: {getCode(item)} | UOM: {getUnit(item)}</span>
+                  <span className="po-step__muted">In Stock: {formatQuantity(item.availableQuantity)} {getUnit(item)}</span>
+                </label>;
+              }) : <p className="create-indent__empty po-step__muted">No materials are stocked at this project.</p>}
+            </DetailSection>
+          </>}
+
+          {step === 2 && <DetailSection title="Additional details on Material" icon={<Icon variant="universal-material" size="sm" gradient="primary" />}>
+            <div className="create-indent__items">
+              {selectedItems.map((item) => {
+                const id = getRowKey(item);
+                return <article className="create-indent__item" key={id}>
+                  <div className="po-step__material">
+                    <span className="po-step__material-avatar" aria-hidden="true"><Icon variant="universal-material" size="lg" gradient="primary" /></span>
+                    <div className="po-step__material-text">
+                      <strong>{getName(item)}</strong>
+                      <span className="po-step__muted">{getBrand(item) || getSpecs(item).category || item.materialId?.category || "Material"} | UOM: {getUnit(item)}</span>
+                      <span className="po-step__muted">In stock <b>{formatQuantity(item.availableQuantity)} {getUnit(item)}</b> | Bal. estimated qty <b>{formatQuantity(item.totalQuantity)} {getUnit(item)}</b></span>
+                    </div>
+                    <Button className="create-indent__remove" variant="outlined" border={false} iconOnly icon="multiply" aria-label={`Remove ${getName(item)}`} onClick={() => setSelected((current) => ({ ...current, [id]: false }))} />
+                  </div>
+                  <div className="po-step__form po-step__form--divided">
+                    <Input size="free" required type="number" min="0.01" step="any" label={`Qty (${getUnit(item)})`} value={quantities[id] || ""} onChange={(event) => setQuantities((current) => ({ ...current, [id]: event.target.value }))} />
+                    {remarksOpen && <Input size="free" label="Remark" placeholder="Add a remark (optional)" value={itemRemarks[id] || ""} onChange={(event) => setItemRemarks((current) => ({ ...current, [id]: event.target.value }))} />}
+                  </div>
+                </article>;
+              })}
+            </div>
+            <div className="create-indent__section-actions">
+              <Button variant="outlined" size="compact" onClick={() => { setError(""); setStep(1); }}>+ Add More Material</Button>
+              <Button variant="outlined" size="compact" aria-expanded={remarksOpen} onClick={() => setRemarksOpen((open) => !open)}>{remarksOpen ? "Hide remarks" : "Add remarks"}</Button>
+            </div>
+          </DetailSection>}
+
+          {step === 3 && <DetailSection title="Indent Details">
+            <div className="po-step__form">
+              <Input size="free" required label="Indent ID" name="indentId" value={indentId} onChange={(event) => setIndentId(event.target.value)} placeholder="Enter indent ID" />
+              <Input size="free" label="Assigned to" name="assignedToName" value={assignedToName} onChange={(event) => setAssignedToName(event.target.value)} placeholder="Enter assignee name" maxLength={100} />
+              <Input size="free" type="date" label="Delivery date" value={requiredDate} onChange={(event) => setRequiredDate(event.target.value)} />
+              <Input size="free" type="textarea" label="Remarks" placeholder="Enter remarks" value={notes} onChange={(event) => setNotes(event.target.value)} />
+              <div className="po-step__attachments">
+                <span className="po-step__label">Attachment</span>
+                <Button variant="outlined" fullWidth border={false} bgColor="var(--gray-100)" disabled>+ Add attachments</Button>
+                <span className="po-step__muted">Attachments are not available yet.</span>
+              </div>
+            </div>
+          </DetailSection>}
         </div>
-        <div className="create-indent__table" aria-busy={loading}>
-          <div className="create-indent__table-title">Project Inventory</div>
-          {loading ? <p className="create-indent__empty">Loading project inventory…</p> : visibleItems.length ? visibleItems.map((item) => {
-            const id = getRowKey(item);
-            return <label className={`create-indent__material${selected[id] ? " is-selected" : ""}`} key={item._id || id}>
-              <Checkbox checked={Boolean(selected[id])} onChange={() => toggleItem(item)} aria-label={`Select ${getName(item)}`} />
-              <span className="create-indent__material-name"><strong>{getName(item)}</strong><small>{getBrand(item) || getSpecs(item).category || item.materialId?.category || item.companyName || item.supplierName || "Material"}</small></span>
-              <span className="create-indent__material-code"><small>Item code: {getCode(item)} | UOM: {getUnit(item)}</small></span>
-              <span className="create-indent__material-stock"><small>In Stock: {formatQuantity(item.availableQuantity)} {getUnit(item)}</small></span>
-            </label>;
-          }) : <p className="create-indent__empty">{loading ? "Loading project inventory…" : "No materials are stocked at this project."}</p>}
-        </div>
-        <footer className="create-indent__footer"><strong>{selectedItems.length} selected</strong><Button variant="contained" size="compact" disabled={!selectedItems.length || loading} onClick={() => { setError(""); setStep(2); }}>Continue</Button></footer>
-      </>}
 
-      {step === 2 && <>
-        <section className="create-indent__panel">
-          <header className="create-indent__panel-heading"><div><h2>Additional details on Material</h2><p>Now add remarks on each material</p></div><Button className="create-indent__remarks-toggle" variant="outlined" iconOnly aria-label={remarksOpen ? "Hide material remarks" : "Add material remarks"} aria-expanded={remarksOpen} onClick={() => setRemarksOpen((open) => !open)}><Icon variant="pencil" size="button" gradient={null} /></Button></header>
-          <div className="create-indent__quantity-list">
-            {selectedItems.map((item) => {
-              const id = getRowKey(item);
-              return <article className="create-indent__quantity-row" key={id}>
-                <div className="create-indent__quantity-icon"><Icon variant="universal-material" size="lg" gradient="primary" /></div>
-                <div className="create-indent__quantity-name"><strong>{getName(item)}</strong><small>{getBrand(item) || getSpecs(item).category || item.materialId?.category || "Material"}</small></div>
-                <div className="create-indent__stock-metrics"><div><small>In stock:</small><strong>{formatQuantity(item.availableQuantity)} {getUnit(item)}</strong></div><div><small>Bal. Estimated Qty:</small><strong>{formatQuantity(item.totalQuantity)} {getUnit(item)}</strong></div></div>
-                <label className="create-indent__quantity-input"><Input size="free" type="number" min="0.01" step="any" value={quantities[id] || ""} onChange={(event) => setQuantities((current) => ({ ...current, [id]: event.target.value }))} aria-label={`Requested quantity for ${getName(item)}`} /><small>{getUnit(item)}</small></label>
-                <Button className="create-indent__remove" variant="outlined" iconOnly aria-label={`Remove ${getName(item)}`} onClick={() => setSelected((current) => ({ ...current, [id]: false }))}>−</Button>
-                {remarksOpen && <label className="create-indent__remark"><span>Remark for {getName(item)}</span><Input size="free" placeholder="Add a remark (optional)" value={itemRemarks[id] || ""} onChange={(event) => setItemRemarks((current) => ({ ...current, [id]: event.target.value }))} /></label>}
-              </article>;
-            })}
-          </div>
-        </section>
-        <Button className="create-indent__more-material" variant="outlined" startIcon={<span aria-hidden="true">+</span>} onClick={() => { setError(""); setStep(1); }}>Add More Material</Button>
-        <div className="create-indent__actions create-indent__actions--end"><Button variant="contained" size="compact" disabled={!selectedItems.length} onClick={() => { setError(""); setStep(3); }}>Next</Button></div>
-      </>}
-
-      {step === 3 && <>
-        <section className="create-indent__panel create-indent__details-grid">
-          <label><span>Indent ID*</span><Input size="free" name="indentId" value={indentId} onChange={(event) => setIndentId(event.target.value)} placeholder="Enter indent ID" required /></label>
-          <label><span>Assigned to</span><Input size="free" name="assignedToName" value={assignedToName} onChange={(event) => setAssignedToName(event.target.value)} placeholder="Enter assignee name" maxLength={100} /></label>
-          <label><span>Delivery date</span><Input size="free" type="date" value={requiredDate} onChange={(event) => setRequiredDate(event.target.value)} /></label>
-          <label className="create-indent__notes"><span>Remarks</span><Input size="free" type="textarea" rows={2} placeholder="Enter remarks" value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
-          <div className="create-indent__attachment-info">
-            <strong>Attachment</strong>
-            <Button className="create-indent__attachment-button" variant="outlined" disabled type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>
-              Add Attachments
-            </Button>
-            <p>Attachments are not available yet.</p>
-          </div>
-        </section>
-        <div className="create-indent__actions create-indent__actions--end"><Button variant="contained" size="compact" state={saving ? "running" : undefined} disabled={saving || !selectedItems.length} onClick={submit}>{saving ? "Submitting…" : "Next"}</Button></div>
-      </>}
-    </section>
+        <BottomActionBar aria-label="Indent actions">
+          <Button variant="outlined" size="compact" onClick={goBack} disabled={saving}>Back</Button>
+          {step === 1 && <Button variant="contained" size="compact" disabled={!selectedItems.length || loading} onClick={() => { setError(""); setStep(2); }}>Continue</Button>}
+          {step === 2 && <Button variant="contained" size="compact" disabled={!selectedItems.length} onClick={() => { setError(""); setStep(3); }}>Next</Button>}
+          {step === 3 && <Button variant="contained" size="compact" state={saving ? "running" : undefined} disabled={saving || !selectedItems.length} onClick={submit}>{saving ? "Creating…" : "Create Indent"}</Button>}
+        </BottomActionBar>
+      </div>
+    </div>
   );
 }

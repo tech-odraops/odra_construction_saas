@@ -24,7 +24,6 @@ import MenuIcon from "@mui/icons-material/Menu";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
-import PersonAddAltOutlinedIcon from "@mui/icons-material/PersonAddAltOutlined";
 import axiosInstance from "../utils/axiosInstance";
 import { getCachedOrFetchSiteEngineerProfile } from "../utils/siteEngineerProfileApi";
 import { useSelector } from "react-redux";
@@ -119,7 +118,6 @@ export default function AppNavbar({
       { label: t("navbar.add_project"), path: "/founder/add-project", icon: AddCircleOutlineIcon },
       { label: t("navbar.all_projects"), path: "/founder/project", icon: FolderOpenOutlinedIcon },
       { label: t("navbar.workers"), path: "/founder/workers", icon: GroupsOutlinedIcon },
-      { label: t("navbar.add_worker"), path: "/founder/add-worker", icon: PersonAddAltOutlinedIcon },
     ];
   const homePath = siteEngineer ? "/site-engineer/home" : "/founder/home";
 
@@ -201,7 +199,7 @@ export default function AppNavbar({
                 fontSize: "var(--font-body-font-size)",
                 border: 0,
                 cursor: "pointer",
-                display: { xs: dashboard ? "none" : "flex", md: "flex" },
+                display: "flex",
                 "&:hover": { bgcolor: "var(--color-organization-profile-nav-avatar-hover)" },
                 "&:focus-visible": { outline: "var(--control-focus-outline-width) solid var(--palette-primary-main)", outlineOffset: "var(--control-focus-outline-offset)" },
               }}

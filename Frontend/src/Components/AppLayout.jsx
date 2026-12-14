@@ -1,12 +1,11 @@
 import React, { Suspense } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Box, Drawer, Typography } from "@mui/material";
+import { Box, Drawer, Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
-import PersonAddAltOutlinedIcon from "@mui/icons-material/PersonAddAltOutlined";
 import PermMediaOutlinedIcon from "@mui/icons-material/PermMediaOutlined";
 import Button from "./atoms/Button/Button";
 import AppNavbar from "./AppNavbar";
@@ -18,10 +17,9 @@ import { logoutUser } from "../services/authService";
 const contractorMenuItems = [
   { label: "Home", path: "/founder/home", Icon: HomeOutlinedIcon },
   { label: "Projects", path: "/founder/project", Icon: FolderOpenOutlinedIcon },
-  { label: "Team", path: "/founder/workers", Icon: GroupsOutlinedIcon },
   { label: "Add New Project", path: "/founder/add-project", Icon: AddCircleRoundedIcon },
   { label: "Assets", path: "/founder/assets", Icon: PermMediaOutlinedIcon },
-  { label: "Add Worker", path: "/founder/add-worker", Icon: PersonAddAltOutlinedIcon },
+  { label: "Team", path: "/founder/workers", Icon: GroupsOutlinedIcon, comingSoon: true },
 ];
 
 export default function AppLayout() {
@@ -58,8 +56,36 @@ export default function AppLayout() {
         <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{isSiteEngineer ? "Site Engineer" : "Founder"}</Typography>
       </Box>
       <Box component="nav" sx={{ flex: 1, minHeight: 0, overflowY: "auto", p: 1.5 }}>
-        {menuItems.map(({ label, path, Icon }) => {
+        {menuItems.map(({ label, path, Icon, comingSoon }) => {
           const active = pathname === path || pathname.startsWith(`${path}/`);
+          if (comingSoon) {
+            return (
+              <Tooltip key={path} title="Coming soon" arrow placement="right">
+                <Box
+                  role="link"
+                  tabIndex={0}
+                  aria-disabled="true"
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.25,
+                    px: 1.5,
+                    py: 1.25,
+                    mb: 0.75,
+                    borderRadius: 1.5,
+                    color: "var(--color-organization-profile-nav-item-text)",
+                    borderLeft: "3px solid transparent",
+                    fontWeight: 500,
+                    opacity: "var(--effect-disabled-opacity)",
+                    cursor: "not-allowed",
+                  }}
+                >
+                  <Box component={Icon} sx={{ fontSize: 20 }} />
+                  <Typography sx={{ fontSize: 14, fontWeight: "inherit" }}>{label}</Typography>
+                </Box>
+              </Tooltip>
+            );
+          }
           return (
             <Box
               key={path}

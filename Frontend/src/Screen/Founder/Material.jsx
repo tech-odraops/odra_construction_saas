@@ -90,6 +90,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [saving, setSaving] = React.useState(false);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [indentIntro, setIndentIntro] = React.useState(false);
+  const [creatingIndent, setCreatingIndent] = React.useState(false);
   const [addingMaterial, setAddingMaterial] = React.useState(false);
   const [materialForm, setMaterialForm] = React.useState({ name: "", category: "", unit: "" });
   const [indentActionBusy, setIndentActionBusy] = React.useState(false);
@@ -107,7 +108,10 @@ export default function Material({ embedded = false, projectId, projectName, soc
       const locationUrl = projectId
         ? `/inventory/locations?projectId=${encodeURIComponent(projectId)}`
         : "/inventory/locations";
-      const locationResponse = await axios.get(locationUrl);
+      const [locationResponse, materialResponse] = await Promise.all([
+        axios.get(locationUrl),
+        axios.get("/inventory/materials")
+      ]);
       const projectSites = (locationResponse.data.locations || [])
         .filter((location) => location.type === "project_site");
       const projectLocation = projectSites.find((location) =>
@@ -126,6 +130,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
           ? current
           : projectLocation._id
       );
+      setMaterials(materialResponse.data.materials || []);
     } catch (error) {
       showPopup({
         variant: "error",
@@ -355,6 +360,19 @@ export default function Material({ embedded = false, projectId, projectName, soc
     await loadIndents(selectedLocationId);
   };
 
+  if (creatingIndent) {
+    return <CreateIndentWorkflow
+      embedded={embedded}
+      locationId={selectedLocationId}
+      onBack={() => setCreatingIndent(false)}
+      onCreated={async () => {
+        setCreatingIndent(false);
+        showPopup({ variant: "success", title: "Indent created", message: "The indent was raised for this project site." });
+        await loadIndents(selectedLocationId);
+      }}
+    />;
+  }
+
   if (selectedIndent) {
     if (creatingPO) return <CreatePurchaseOrder embedded={embedded} item={selectedIndent} step={poStep} onStepChange={setPoStep} onCreated={handlePurchaseOrderCreated} onBack={() => { if (poStep === 2) setPoStep(1); else { setCreatingPO(false); setPoStep(1); } }} />;
     return <IndentDetail
@@ -388,7 +406,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
             value={selectedLocationId}
             onChange={(event) => setSelectedLocationId(event.target.value)}
             disabled={loading}
-            sx={{ mb: 1.5 }}
+            sx={{ mb: 1.5, "& .MuiSelect-select.MuiSelect-select": { display: "block" } }}
           >
             {locations.map((location) => (
               <MenuItem key={location._id} value={location._id}>{location.name}</MenuItem>
@@ -397,7 +415,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
         )}
 
         {area === "Procurement" ? <>
-          {!deliveryDetailsOpen && <Tabs value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
+          {!deliveryDetailsOpen && <Tabs variant="scrollable" scrollButtons={false} value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
             <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
           </Tabs>}
           {tab === 0 ? <><Box sx={{ display: "grid", gap: 1 }}>
@@ -406,7 +424,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
             {!indentsLoading && indents.length === 0 && <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>No indents found for this project.</Paper>}
           </Box>
           <BottomActionBar aria-label="Indent actions">
-            <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => { setEditingIndent(null); setForm(emptyIndentForm()); setAddingMaterial(false); setIndentIntro(true); setDialogOpen(true); }}>Create Indent</Button>
+            <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setCreatingIndent(true)} disabled={loading || !selectedLocationId}>Create Indent</Button>
           </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <><SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} onDetailOpenChange={setDeliveryDetailsOpen} />
           {!deliveryDetailsOpen && <BottomActionBar aria-label="Site GRN actions">
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setGrnCreateTrigger((value) => value + 1)} disabled={!selectedLocationId || loading}>New GRN</Button>
@@ -605,7 +623,7 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
         <DetailSection flush title="Requested Items" meta={`${lines.length} ${lines.length === 1 ? "Item" : "Items"}`}>
           {lines.map((line) => (
             <Box key={String(getId(line.materialId))} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "minmax(180px, 1.2fr) minmax(175px, 1.2fr) repeat(2, minmax(120px, 1fr)) auto" }, alignItems: "center", gap: 1.5, p: 1.5, borderTop: "1px solid var(--color-dashboard-border)" }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+              <Box sx={{ display: "flex", gridColumn: { xs: "1 / -1", lg: "auto" }, alignItems: "center", gap: 1.5 }}>
                 <Avatar variant="rounded" sx={{ width: 52, height: 52, bgcolor: "var(--color-organization-profile-avatar-surface)", color: "var(--palette-primary-main)" }}><Icon variant="universal-material" size="lg" gradient="primary" /></Avatar>
                 <Box><Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>{line.materialName}</Typography><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>UOM: {line.unit}</Typography>{line.remarks && <Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>{line.remarks}</Typography>}</Box>
               </Box>

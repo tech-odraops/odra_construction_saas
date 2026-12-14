@@ -176,12 +176,13 @@ components:
         url: { type: string, description: Temporary signed URL, added in upload responses. }
     ChatConversation:
       type: object
-      description: Group chat inside a project. Participants are populated with name and role.
+      description: Group or one-to-one chat inside a project. Participants are populated with name and role.
       properties:
         _id: { type: string }
         projectId: { type: string }
         organizationId: { type: string }
-        name: { type: string, maxLength: 80 }
+        type: { type: string, enum: [group, direct], description: Missing on groups created before direct chats existed; treat as group. }
+        name: { type: string, maxLength: 80, description: Group name. Not set on direct chats; show the other participant's name instead. }
         createdBy: { type: string }
         participants:
           type: array

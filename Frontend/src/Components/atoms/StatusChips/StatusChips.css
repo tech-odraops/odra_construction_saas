@@ -23,14 +23,13 @@
 .status-chip.status-chip--compact {
   justify-content: center;
   gap: 0;
-  height: var(--status-chip-compact-height);
-  min-width: var(--status-chip-compact-min-width);
-  padding: 0 var(--status-chip-compact-padding-inline);
+  padding: var(--status-chip-compact-padding-block) var(--status-chip-compact-padding-inline);
   border: 1px solid var(--status-chip-compact-border);
   border-radius: var(--status-chip-compact-radius);
   color: var(--status-chip-compact-text);
   background-color: var(--status-chip-compact-background);
   font-size: var(--status-chip-compact-font-size);
+  font-weight: var(--status-chip-compact-font-weight);
   line-height: var(--status-chip-compact-line-height);
 }
 

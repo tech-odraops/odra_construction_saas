@@ -227,6 +227,8 @@ export default function InventoryList({
   return (
     <Box>
       <Tabs
+        variant="scrollable"
+        scrollButtons={false}
         value={tab}
         onChange={(_event, value) => {
           setTab(value);
@@ -354,7 +356,7 @@ export default function InventoryList({
                 py: 1.25
               }}
             >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0, gridColumn: { xs: "1 / -1", sm: "auto" } }}>
                 <Box sx={{
                   width: 48,
                   height: 48,
@@ -376,7 +378,7 @@ export default function InventoryList({
                   </Typography>
                 </Box>
               </Box>
-              <Box sx={{ borderLeft: { sm: "1px solid var(--color-dashboard-border)" }, pl: { sm: 2.5 } }}>
+              <Box sx={{ gridColumn: { xs: "1 / -1", sm: "auto" }, borderLeft: { sm: "1px solid var(--color-dashboard-border)" }, pl: { sm: 2.5 } }}>
                 <Typography color="text.secondary">Item code: {item.itemCode || "—"}</Typography>
                 <Typography color="text.secondary">UOM: {item.unit || "-"}</Typography>
               </Box>
