@@ -236,3 +236,12 @@
   cursor: pointer;
   appearance: auto;
 }
+
+/* Short unit text shown inside the field, after the value (e.g. "set", "kg"). */
+.input-atom__suffix {
+  flex-shrink: 0;
+  padding-inline-end: var(--input-padding-inline);
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+  white-space: nowrap;
+}

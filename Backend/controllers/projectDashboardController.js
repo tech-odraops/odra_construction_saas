@@ -5,6 +5,7 @@ const TaskIssue = require("../models/TaskIssue");
 const InventoryItem = require("../models/inventoryItem");
 const { getProjectLocation } = require("../utils/inventoryWorkflow");
 const { stockAlertState } = require("../utils/inventoryWorkflowRules");
+const { taskProgressPercent } = require("../utils/projectProgress");
 
 const DEFAULT_LIST_LIMIT = 5;
 const MAX_LIST_LIMIT = 20;
@@ -20,13 +21,6 @@ const canViewProject = (project, user) => {
         return (project.siteEngineers || []).some((id) => String(id) === userId);
     }
     return false;
-};
-
-// Same rule as the task list: completed tasks are 100%, others use reported quantity.
-const taskProgressPercent = (task) => {
-    if (task.status === "Completed") return 100;
-    if (!(task.totalQuantity > 0)) return 0;
-    return Math.min(100, Math.round(((task.progressQuantity || 0) / task.totalQuantity) * 100));
 };
 
 // Same rule as the overdue job: past endDate and not completed.

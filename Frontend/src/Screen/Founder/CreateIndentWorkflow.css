@@ -100,3 +100,104 @@
     grid-column: 2;
   }
 }
+
+/* Phone layout (matches the MUI sm breakpoint used in CreateIndentWorkflow). */
+.create-indent__add-new.button-atom {
+  justify-self: start;
+}
+
+@media (max-width: 599.98px) {
+  .create-indent__add-new.button-atom {
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .create-indent__actions > .button-atom {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* White bands on the grey page, as in the phone design. */
+  .create-indent__phone-quantities {
+    display: grid;
+    gap: var(--home-dashboard-compact-gap);
+  }
+
+  .create-indent__phone-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--home-dashboard-compact-gap);
+    padding: var(--home-dashboard-compact-gap) var(--dashboard-gap);
+    background: var(--color-dashboard-surface);
+  }
+
+  .create-indent__phone-heading h2 {
+    margin: 0;
+    font-size: var(--font-body-font-size);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .create-indent__phone-heading p {
+    margin: 0;
+    color: var(--palette-primary-main);
+    font-size: var(--font-caption-font-size);
+  }
+
+  .create-indent__phone-item {
+    display: grid;
+    gap: var(--home-dashboard-compact-gap);
+    padding: var(--dashboard-gap);
+    background: var(--color-dashboard-surface);
+  }
+
+  .create-indent__phone-item-top {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--home-dashboard-compact-gap);
+  }
+
+  .create-indent__phone-stock {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--home-dashboard-compact-gap);
+    font-size: var(--font-caption-font-size);
+  }
+
+  .create-indent__add-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--bottom-nav-item-gap);
+    padding: var(--dashboard-gap);
+    background: var(--color-dashboard-surface);
+    color: var(--palette-primary-main);
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .create-indent__add-more:focus-visible {
+    outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+    outline-offset: var(--control-focus-outline-offset);
+  }
+
+  .create-indent__attach-box {
+    display: grid;
+    justify-items: center;
+    gap: var(--bottom-nav-item-gap);
+    padding: var(--dashboard-gap);
+    text-align: center;
+    border: var(--dashboard-border-width) dashed var(--color-dashboard-border);
+    border-radius: var(--dashboard-container-radius);
+  }
+
+  .create-indent__attach-title {
+    color: var(--palette-primary-main);
+    font-weight: var(--font-weight-semibold);
+    opacity: 0.6;
+  }
+}

@@ -124,7 +124,12 @@ router.post(
  *                 projects:
  *                   type: array
  *                   items:
- *                     $ref: "#/components/schemas/Project"
+ *                     allOf:
+ *                       - $ref: "#/components/schemas/Project"
+ *                       - type: object
+ *                         properties:
+ *                           progress:
+ *                             $ref: "#/components/schemas/ProjectTaskProgress"
  *                 message:
  *                   type: string
  *                 total:
@@ -172,8 +177,14 @@ router.get('/',authen,validateRoles("Founder"),projectController.getProject);
  *                   example: true
  *                 projects:
  *                   type: array
+ *                   description: Each project has title, description, status, contractor (with name), createdAt and progress.
  *                   items:
- *                     $ref: "#/components/schemas/Project"
+ *                     allOf:
+ *                       - $ref: "#/components/schemas/Project"
+ *                       - type: object
+ *                         properties:
+ *                           progress:
+ *                             $ref: "#/components/schemas/ProjectTaskProgress"
  *                 message:
  *                   type: string
  *       "500":

@@ -65,6 +65,7 @@
   --font-caption-font-weight: 400;
   --font-control-font-size: 1rem;
   --font-control-line-height: 1.25;
+  --font-dashboard-stat-value-font-size: 1.625rem;
   --font-font-family: Inter, sans-serif;
   --font-h1-font-size: 1.875rem;
   --font-h1-font-weight: 600;
@@ -107,12 +108,16 @@
   --font-subtitle1-font-size: 1.125rem;
   --font-subtitle2-font-size: 0.875rem;
   --font-subtitle2-font-weight: 500;
+  --font-task-filter-chip-mobile-font-size: 0.6875rem;
 
   /* === SIZING & DIMENSIONS === */
   --bottom-bar-gap: 0.75rem;
   --bottom-bar-height: 4.6875rem;
   --bottom-bar-padding-block: 0.75rem;
   --bottom-bar-padding-inline: 1.375rem;
+  --bottom-nav-height: 4rem;
+  --bottom-nav-item-gap: 0.25rem;
+  --bottom-sheet-height: 85dvh;
   --button-border-radius: 0.1875rem;
   --button-border-width: 0.125rem;
   --button-focus-outline-offset: 0.125rem;
@@ -133,7 +138,9 @@
   --dashboard-content-min-height: calc(100vh - 8rem);
   --dashboard-gap: 1rem;
   --dashboard-header-height: 4rem;
+  --dashboard-project-icon-size: 2.75rem;
   --dashboard-sidebar-width: 15rem;
+  --dashboard-stat-icon-size: 2.5rem;
   --dashboard-surface-margin: 0.75rem;
   --deliveries-financial-note-height: 2.375rem;
   --deliveries-heading-min-height: 3.6875rem;
@@ -151,6 +158,9 @@
   --dialog-padding: 1.5rem;
   --dialog-subtitle-gap: 0.25rem;
   --dialog-viewport-margin: 1rem;
+  --home-dashboard-compact-gap: 0.5rem;
+  --home-dashboard-progress-height: 0.375rem;
+  --home-dashboard-search-max-width: 40rem;
   --icon-button: 1.875rem;
   --icon-lg: 1.5rem;
   --icon-md: 1.25rem;
@@ -215,6 +225,8 @@
   --popup-min-height: 4.375rem;
   --popup-padding: 0.75rem;
   --popup-width: 16rem;
+  --project-mobile-dot-size: 0.5rem;
+  --project-mobile-ring-size: 4.5rem;
   --project-overview-content-padding: 0.5rem;
   --project-page-padding-block: 2rem;
   --project-page-padding-inline: 2rem;
@@ -271,11 +283,18 @@
   --color-dashboard-nav-active: #fff3eb;
   --color-dashboard-nav-active-border: #f97316;
   --color-dashboard-sidebar-surface: #ffffff;
+  --color-dashboard-stat-completed-accent: #20a53a;
+  --color-dashboard-stat-completed-tint: #e9f7ec;
+  --color-dashboard-stat-ongoing-accent: #f5a000;
+  --color-dashboard-stat-ongoing-tint: #fff6e3;
+  --color-dashboard-stat-total-accent: #f45b0b;
+  --color-dashboard-stat-total-tint: #fff0e8;
   --color-dashboard-surface: #ffffff;
   --color-detail-header-surface: #f2f5fa;
   --color-dialog-backdrop: rgba(16, 27, 51, 0.5);
   --color-disabled-border: #E3E3E3;
   --color-disabled-text: #aaa;
+  --color-home-dashboard-progress-track: #eef0f4;
   --color-icon-disabled: #ACACAC;
   --color-icon-inverted: #FFFFFF;
   --color-icon-primary: #F55814;
@@ -393,6 +412,7 @@
   /* === EFFECTS & OPACITY === */
   --effect-active-scale: 1;
   --effect-button-icon-initial-scale: 0.7;
+  --effect-dashboard-fab-shadow: 0 0.5rem 1.25rem rgba(244, 91, 11, 0.3);
   --effect-disabled-opacity: 0.55;
   --effect-hidden-opacity: 0;
   --effect-radio-dot-initial-scale: 0.5;

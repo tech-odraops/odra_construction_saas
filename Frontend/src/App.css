@@ -12,6 +12,13 @@ html, body {
   width: 100%;
 }
 
+/* The app shell's content area is the scroll container. The global "main" rule below
+   (overflow: visible !important) would otherwise stop it scrolling, since the body is
+   locked on dashboard routes. */
+.dashboard-content-scroll {
+  overflow-y: auto !important;
+}
+
 main,
 .add-project-main,
 .projects-main,
@@ -556,6 +563,48 @@ main,
   color: #F97316;
 }
 
+/* Matches the navbar text colour instead of the Button atom's orange. */
+.contractor-appbar .contractor-notification-button {
+  color: var(--color-organization-profile-nav-text);
+  background: transparent;
+}
+
+.contractor-appbar .contractor-notification-button[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.contractor-navbar-actions {
+  display: inline-flex;
+  align-items: center;
+}
+
+.contractor-navbar-actions:empty {
+  display: none;
+}
+
+/* Phone account menu trigger: avatar plus chevron. */
+.contractor-account-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bottom-nav-item-gap);
+  margin-left: var(--home-dashboard-compact-gap);
+  padding: 0;
+  color: var(--color-organization-profile-nav-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--pill-radius);
+  cursor: pointer;
+}
+
+.contractor-account-button:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+.contractor-account-chevron.MuiSvgIcon-root {
+  font-size: var(--icon-md);
+}
+
 .contractor-desktop-menu {
   align-items: center;
   gap: clamp(16px, 2.8vw, 34px) !important;
@@ -1053,6 +1102,13 @@ main,
   padding: var(--project-overview-content-padding);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Below 900px the page fills the space between the navbar and bottom nav. */
+@media (max-width: 899.98px) {
+  .project-overview-content {
+    max-height: none;
+  }
 }
 
 .project-overview-rail {
@@ -4392,4 +4448,95 @@ main,
 .task-quick-filter:focus-visible {
   outline: 2px solid var(--palette-primary-main);
   outline-offset: 2px;
+}
+
+/* Create Task on phones (matches the MUI sm breakpoint used by CreateTaskForm). */
+@media (max-width: 599.98px) {
+  .create-task-page__phone-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--home-dashboard-compact-gap);
+    margin-bottom: var(--dashboard-gap);
+  }
+
+  .create-task-page__phone-heading h1 {
+    margin: 0;
+    font-size: var(--font-h6-font-size);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .create-task-form {
+    gap: var(--dashboard-gap);
+  }
+
+  /* Labels sit right above their field, closer than the form's normal gap. */
+  .create-task-form__label {
+    margin-bottom: calc(var(--home-dashboard-compact-gap) - var(--dashboard-gap));
+    color: var(--color-dashboard-muted-text);
+    font-size: var(--font-caption-font-size);
+  }
+
+  .create-task-form__attachment-picker {
+    width: var(--dashboard-project-icon-size);
+    height: var(--dashboard-project-icon-size);
+  }
+
+  .create-task-form__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--home-dashboard-compact-gap);
+  }
+
+  .create-task-form__chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bottom-nav-item-gap);
+    padding: var(--home-dashboard-compact-gap) var(--dashboard-gap);
+    color: var(--palette-text-primary);
+    font-size: var(--font-caption-font-size);
+    font-weight: var(--font-weight-semibold);
+    background: var(--color-dashboard-surface);
+    border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+    border-radius: var(--input-border-radius);
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .create-task-form__chip svg {
+    color: var(--palette-primary-main);
+    font-size: var(--icon-sm);
+  }
+
+  .create-task-form__chip--filled {
+    border-color: var(--palette-primary-main);
+  }
+
+  .create-task-form__chip--error {
+    border-color: var(--palette-error-main);
+  }
+
+  .create-task-form__chip:focus-within {
+    outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+    outline-offset: var(--control-focus-outline-offset);
+  }
+
+  /* The native control covers the chip invisibly, so a tap opens the device picker. */
+  .create-task-form__chip-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .create-task-form__chip-error {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--palette-error-main);
+    font-size: var(--font-caption-font-size);
+  }
 }

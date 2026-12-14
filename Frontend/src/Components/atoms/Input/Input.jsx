@@ -19,6 +19,7 @@ export default function Input({
   iconColor,
   endIcon,
   endIconColor,
+  suffix,
   id,
   label,
   looksGood = true,
@@ -175,6 +176,10 @@ export default function Input({
               <VisibilityOutlinedIcon sx={{ fontSize: 18 }} />
             )}
           </Button>
+        )}
+
+        {!isTextarea && suffix && (
+          <span className="input-atom__suffix" aria-hidden="true">{suffix}</span>
         )}
 
         {!isTextarea && (endIcon || validationState === "success") && (

@@ -1,0 +1,38 @@
+/* Page frame comes from CreatePurchaseOrder.css (po-step). */
+.add-material__form {
+  display: grid;
+  align-content: start;
+  gap: var(--dashboard-gap);
+}
+
+.add-material__sections {
+  display: grid;
+  gap: var(--home-dashboard-compact-gap);
+}
+
+.add-material__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dashboard-gap);
+}
+
+.add-material__error {
+  margin: 0;
+  padding: var(--detail-section-padding) var(--dashboard-gap);
+  color: var(--palette-error-dark);
+  background: var(--palette-error-light);
+  border: var(--dashboard-border-width) solid var(--palette-error-main);
+  border-radius: var(--dashboard-container-radius);
+}
+
+@media (max-width: 599.98px) {
+  .add-material__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Both buttons share the bar equally, as in the phone design. */
+  .add-material__actions > .button-atom {
+    flex: 1;
+    min-width: 0;
+  }
+}

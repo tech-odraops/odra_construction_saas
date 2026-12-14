@@ -16,7 +16,10 @@ import {
   ListItemText,
   Avatar,
   Select,
-  MenuItem
+  MenuItem,
+  Menu,
+  Tooltip,
+  useMediaQuery
 } from "@mui/material";
 import Button from "./atoms/Button/Button";
 
@@ -24,6 +27,8 @@ import MenuIcon from "@mui/icons-material/Menu";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
+import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import axiosInstance from "../utils/axiosInstance";
 import { getCachedOrFetchSiteEngineerProfile } from "../utils/siteEngineerProfileApi";
 import { useSelector } from "react-redux";
@@ -69,6 +74,8 @@ export default function AppNavbar({
   showMobileNavigation = true,
   showMobileDrawer = showMobileNavigation,
   onMobileMenuClick,
+  onLogout,
+  actionsSlotRef,
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -78,6 +85,22 @@ export default function AppNavbar({
   const userName = useSelector(selectUserName);
   const organizationName = useSelector(selectOrganizationName);
   const [avatarName, setAvatarName] = React.useState(() => userName || "");
+  // On phones the sidebar (and its Logout) is hidden, so the avatar opens Profile / Log out.
+  const isCompact = useMediaQuery((theme) => theme.breakpoints.down("md"));
+  const useAccountMenu = isCompact && Boolean(onLogout);
+  const [accountMenuAnchor, setAccountMenuAnchor] = React.useState(null);
+  const [loggingOut, setLoggingOut] = React.useState(false);
+  const closeAccountMenu = () => setAccountMenuAnchor(null);
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await onLogout();
+    } finally {
+      setLoggingOut(false);
+      closeAccountMenu();
+    }
+  };
 
   React.useEffect(() => {
     const handleProfileUpdate = (event) => {
@@ -120,6 +143,17 @@ export default function AppNavbar({
       { label: t("navbar.workers"), path: "/founder/workers", icon: GroupsOutlinedIcon },
     ];
   const homePath = siteEngineer ? "/site-engineer/home" : "/founder/home";
+  const profilePath = siteEngineer ? "/site-engineer/profile" : "/founder/organization-profile";
+  const accountMenuOpen = Boolean(accountMenuAnchor);
+  const avatarSx = {
+    bgcolor: "var(--color-organization-profile-avatar-surface)",
+    color: "var(--palette-primary-main)",
+    width: 40,
+    height: 40,
+    fontSize: "var(--font-body-font-size)",
+    border: 0,
+    display: "flex",
+  };
 
   return (
     <>
@@ -147,7 +181,7 @@ export default function AppNavbar({
           )}
 
           {/* Logo */}
-          <Box className="contractor-wordmark" sx={{ display: { xs: "none", md: dashboard ? "none" : "flex" }, alignItems: "center", flexGrow: 1 }} onClick={() => navigate(homePath)}>
+          <Box component={Link} to={homePath} aria-label="ODRA OPS home" className="contractor-wordmark" sx={{ display: { xs: "flex", md: dashboard ? "none" : "flex" }, alignItems: "center", ml: { xs: showMobileNavigation ? 1 : 0, md: 0 }, mr: "auto", textDecoration: "none" }}>
             ODRA<span>OPS</span>
           </Box>
 
@@ -181,29 +215,72 @@ export default function AppNavbar({
               ))}
             </Box>
 
-            {/* Avatar */}
-            <NavbarAvatar
-              component={Link}
-              to={siteEngineer ? "/site-engineer/profile" : "/founder/organization-profile"}
-              avatarUrl={avatarUrl}
-              initials={avatarInitials}
-              isProfileLoading={avatarRequestLoading}
-              aria-label={siteEngineer ? "Edit user profile" : "Edit organization profile"}
-              sx={{
-                bgcolor: "var(--color-organization-profile-avatar-surface)",
-                color: "var(--palette-primary-main)",
-                ml: 2.5,
-                mr: 1.5,
-                width: 40,
-                height: 40,
-                fontSize: "var(--font-body-font-size)",
-                border: 0,
-                cursor: "pointer",
-                display: "flex",
-                "&:hover": { bgcolor: "var(--color-organization-profile-nav-avatar-hover)" },
-                "&:focus-visible": { outline: "var(--control-focus-outline-width) solid var(--palette-primary-main)", outlineOffset: "var(--control-focus-outline-offset)" },
-              }}
-            />
+            {/* Page actions portalled in by the current screen (e.g. project chat). */}
+            {actionsSlotRef && <span ref={actionsSlotRef} className="contractor-navbar-actions" />}
+
+            {/* Notifications: not available yet */}
+            <Tooltip title="Notifications coming soon" arrow>
+              <Button
+                iconOnly
+                border={false}
+                hover={false}
+                aria-label="Notifications (coming soon)"
+                aria-disabled="true"
+                className="contractor-notification-button"
+              >
+                <NotificationsNoneOutlinedIcon />
+              </Button>
+            </Tooltip>
+
+            {/* Avatar: a profile link on desktop; on phones it opens the account menu (with a chevron). */}
+            {useAccountMenu ? (
+              <button
+                type="button"
+                className="contractor-account-button"
+                onClick={(event) => setAccountMenuAnchor(event.currentTarget)}
+                aria-label="Account menu"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                aria-controls={accountMenuOpen ? "navbar-account-menu" : undefined}
+              >
+                <NavbarAvatar
+                  component="span"
+                  avatarUrl={avatarUrl}
+                  initials={avatarInitials}
+                  isProfileLoading={avatarRequestLoading}
+                  sx={avatarSx}
+                />
+                <ExpandMoreRoundedIcon className="contractor-account-chevron" aria-hidden="true" />
+              </button>
+            ) : (
+              <NavbarAvatar
+                component={Link}
+                to={profilePath}
+                aria-label={siteEngineer ? "Edit user profile" : "Edit organization profile"}
+                avatarUrl={avatarUrl}
+                initials={avatarInitials}
+                isProfileLoading={avatarRequestLoading}
+                sx={{ ...avatarSx, ml: 1, mr: 1.5, cursor: "pointer", "&:hover": { bgcolor: "var(--color-organization-profile-nav-avatar-hover)" }, "&:focus-visible": { outline: "var(--control-focus-outline-width) solid var(--palette-primary-main)", outlineOffset: "var(--control-focus-outline-offset)" } }}
+              />
+            )}
+
+            {useAccountMenu && (
+              <Menu
+                id="navbar-account-menu"
+                anchorEl={accountMenuAnchor}
+                open={accountMenuOpen}
+                onClose={closeAccountMenu}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}
+              >
+                <MenuItem component={Link} to={profilePath} onClick={closeAccountMenu}>
+                  {siteEngineer ? "My profile" : "Organization profile"}
+                </MenuItem>
+                <MenuItem onClick={handleLogout} disabled={loggingOut}>
+                  {t("navbar.logout")}
+                </MenuItem>
+              </Menu>
+            )}
 
             <Select
               size="small"

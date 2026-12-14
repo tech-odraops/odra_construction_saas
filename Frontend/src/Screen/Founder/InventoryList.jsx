@@ -258,13 +258,13 @@ export default function InventoryList({
         {tabLabels.map((label) => <Tab key={label} label={label} />)}
       </Tabs>
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 1.25 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "nowrap", mb: 1.25 }}>
         <TextField
           size="small"
           placeholder={tab === 0 ? "Search materials..." : "Search transfers..."}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          sx={{ flex: "1 1 320px", "& .MuiOutlinedInput-root": { bgcolor: "var(--color-dashboard-surface)" } }}
+          sx={{ flex: "1 1 auto", minWidth: 0, "& .MuiOutlinedInput-root": { bgcolor: "var(--color-dashboard-surface)" } }}
           InputProps={{
             startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>
           }}
@@ -272,14 +272,14 @@ export default function InventoryList({
         <IconButton
           aria-label="Filter inventory"
           onClick={(event) => setFilterAnchor(event.currentTarget)}
-          sx={{ border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 44, height: 40 }}
+          sx={{ flexShrink: 0, border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 44, height: 40 }}
         >
           <FilterListIcon />
         </IconButton>
       </Box>
 
       {tab === 0 && (
-        <BottomActionBar aria-label="Inventory actions">
+        <BottomActionBar aria-label="Inventory actions" floatingOnPhone>
           <ActionButton
             variant="contained"
             size="compact"
@@ -320,7 +320,8 @@ export default function InventoryList({
       )}
 
       {tab === 0 ? (
-        <Box sx={{ display: "grid", gap: 1 }}>
+        // On phones the Add Material button floats, so leave room for it under the last card.
+        <Box sx={{ display: "grid", gap: 1, pb: { xs: "var(--bottom-bar-height)", sm: 0 } }}>
           {loading && Array.from({ length: 3 }, (_, index) => (
             <Paper key={`stock-skeleton-${index}`} aria-hidden="true" sx={{ ...surfaceSx, px: 1.75, py: 1.25 }}>
               <Skeleton animation="wave" width="40%" height={20} />
@@ -349,14 +350,16 @@ export default function InventoryList({
                 cursor: "pointer",
                 "&:hover, &:focus-visible": { borderColor: "var(--color-dashboard-nav-active-border)", outline: "none" },
                 display: "grid",
-                gridTemplateColumns: { xs: "1fr auto", sm: "minmax(190px, 1fr) minmax(140px, 1fr) minmax(170px, 1fr) auto" },
+                gridTemplateColumns: { xs: "minmax(0, 1fr) auto", sm: "minmax(190px, 1fr) minmax(140px, 1fr) minmax(170px, 1fr) auto" },
+                // Phones: name + Update on top, item code/UOM + stock below.
+                gridTemplateAreas: { xs: '"name action" "meta stock"', sm: "none" },
                 alignItems: "center",
                 gap: { xs: 1, sm: 2 },
                 px: { xs: 1.25, sm: 1.75 },
                 py: 1.25
               }}
             >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0, gridColumn: { xs: "1 / -1", sm: "auto" } }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0, gridArea: { xs: "name", sm: "auto" } }}>
                 <Box sx={{
                   width: 48,
                   height: 48,
@@ -378,11 +381,11 @@ export default function InventoryList({
                   </Typography>
                 </Box>
               </Box>
-              <Box sx={{ gridColumn: { xs: "1 / -1", sm: "auto" }, borderLeft: { sm: "1px solid var(--color-dashboard-border)" }, pl: { sm: 2.5 } }}>
+              <Box sx={{ gridArea: { xs: "meta", sm: "auto" }, display: { xs: "flex", sm: "block" }, flexWrap: "wrap", alignItems: "center", gap: 1, minWidth: 0, borderLeft: { sm: "1px solid var(--color-dashboard-border)" }, pl: { sm: 2.5 }, "& .MuiTypography-root": { fontSize: { xs: "var(--font-caption-font-size)", sm: "inherit" } } }}>
                 <Typography color="text.secondary">Item code: {item.itemCode || "—"}</Typography>
-                <Typography color="text.secondary">UOM: {item.unit || "-"}</Typography>
+                <Typography color="text.secondary" sx={{ borderLeft: { xs: "1px solid var(--color-dashboard-border)", sm: 0 }, pl: { xs: 1, sm: 0 } }}>UOM: {item.unit || "-"}</Typography>
               </Box>
-              <Box>
+              <Box sx={{ gridArea: { xs: "stock", sm: "auto" }, textAlign: { xs: "right", sm: "left" } }}>
                 <Typography sx={{ fontWeight: "var(--font-weight-bold)", color: "var(--color-organization-profile-text)" }}>
                   In stock: {displayQuantity(item.availableQuantity)} {item.unit}
                 </Typography>
@@ -398,7 +401,10 @@ export default function InventoryList({
                 onClick={(event) => { event.stopPropagation(); setUpdatingItem(item); }}
                 onKeyDown={(event) => event.stopPropagation()}
                 sx={{
+                  gridArea: { xs: "action", sm: "auto" },
                   justifySelf: "end",
+                  py: { xs: 0.25, sm: 0.75 },
+                  fontSize: { xs: "var(--font-caption-font-size)", sm: "inherit" },
                   borderColor: "var(--color-dashboard-border)",
                   color: "var(--palette-primary-main)",
                   textTransform: "none",
