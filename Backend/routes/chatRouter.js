@@ -194,6 +194,7 @@ chatRouter.get('/:projectId',authen,validateRoles(["Founder", "Site Engineer"]),
  */
 chatRouter.get('/:projectId/conversations',authen,validateRoles(["Founder", "Site Engineer"]),getConversations);
 chatRouter.post('/:projectId/conversations',authen,validateRoles(["Founder", "Site Engineer"]),createConversation);
+chatRouter.post('/:projectId/conversations/:conversationId/members',authen,validateRoles(["Founder", "Site Engineer"]),addConversationMembers);
 /**
  * @openapi
  * /chat/{projectId}/search:
