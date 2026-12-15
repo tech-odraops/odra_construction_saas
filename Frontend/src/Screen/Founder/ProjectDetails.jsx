@@ -8,7 +8,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Button as MuiButton, CircularProgress, Typography, useMediaQuery } from '@mui/material';
 import NavbarActionsSlotContext from '../../Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext';
 import ProjectOverviewMobile from './ProjectOverviewMobile';
-import AddMembersSheet from './AddMembersSheet';
+import ManageSiteMembersMobile from './ManageSiteMembersMobile';
 import EditProjectDialog from './EditProjectDialog';
 import Button from '../../Components/atoms/Button/Button';
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
@@ -133,7 +133,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [memberSearchLoading, setMemberSearchLoading] = useState(false);
   const [assigningMemberId, setAssigningMemberId] = useState("");
   const [openInviteDialog, setOpenInviteDialog] = useState(false);
-  const [addMembersOpen, setAddMembersOpen] = useState(false);
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("Site Engineer");
@@ -1058,6 +1057,21 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               onOpenTab={handleTabChange}
               onOpenReport={isSiteEngineer ? undefined : (reportId) => navigate(`/founder/view-report/${reportId}`)}
               onEdit={isSiteEngineer ? undefined : () => setOpenEditModal(true)}
+              membersCard={isPhone && !isSiteEngineer && project.status !== "Completed" && (
+                <ManageSiteMembersMobile
+                  projectId={id}
+                  engineers={assignedSiteEngineers}
+                  assignedIds={assignedSiteEngineerIds}
+                  onAssigned={(member) => {
+                    setProject((previous) => ({
+                      ...previous,
+                      siteEngineers: [...getAssignedSiteEngineers(previous), member],
+                    }));
+                    fetchProject();
+                  }}
+                  onInvite={() => setOpenInviteDialog(true)}
+                />
+              )}
             />
 
             {/* MANAGE SITE MEMBERS */}
@@ -1189,7 +1203,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               onManageCategories={() => setTaskCategoriesManagerOpen(true)}
               loading={taskMetaLoading}
               allowAssignment={!isSiteEngineer}
-              onAddMembers={isSiteEngineer ? undefined : () => setAddMembersOpen(true)}
+              onAddMembers={isSiteEngineer ? undefined : () => setOpenInviteDialog(true)}
               onBack={() => setShowCreateTask(false)}
               onDone={async ({ attachments, galleryAssetIds, ...taskData }) => {
                 const createdTask = await createTask({ ...taskData, projectId: id });
@@ -1223,7 +1237,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               units={taskUnits}
               canDelete={!isSiteEngineer}
               canRemoveAssignees={!isSiteEngineer}
-              onAddMembers={isSiteEngineer ? undefined : () => setAddMembersOpen(true)}
+              onAddMembers={isSiteEngineer ? undefined : () => setOpenInviteDialog(true)}
               canEdit={!isSiteEngineer || (selectedTask.assignees || []).some((person) => String(person?._id || person) === String(currentUserId))}
               socket={socket}
               onBack={() => setSelectedTask(null)}
@@ -1304,19 +1318,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             <Button variant="contained" onClick={handleAddInventory} disabled={inventorySaving} state={inventorySaving ? "running" : undefined}>Add</Button>
           </DialogActions>
         </Dialog>
-      )}
-
-      {!isSiteEngineer && isPhone && (
-        <AddMembersSheet
-          open={addMembersOpen}
-          onClose={() => setAddMembersOpen(false)}
-          onInviteByEmail={({ name, email }) => {
-            setAddMembersOpen(false);
-            setInviteName(name);
-            setInviteEmail(email);
-            setOpenInviteDialog(true);
-          }}
-        />
       )}
 
       {!isSiteEngineer && <Dialog
