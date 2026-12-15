@@ -11,7 +11,7 @@ import Input from "../../Components/atoms/Input/Input";
 import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import AddNewMaterialForm from "./AddNewMaterialForm";
-import { selectUserName } from "../../redux/slices/authSlice";
+import { selectUserId } from "../../redux/slices/authSlice";
 import axios from "../../utils/axiosInstance";
 import "./CreatePurchaseOrder.css";
 import "./CreateIndentWorkflow.css";
@@ -28,7 +28,7 @@ const getUnit = (item) => item?.materialId?.unit || item?.unit || "";
 const formatQuantity = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(Number(value || 0));
 
 export default function CreateIndentWorkflow({ embedded = false, locationId, initialIndent, onBack, onCreated }) {
-  const userName = useSelector(selectUserName);
+  const currentUserId = useSelector(selectUserId);
   const [step, setStep] = useState(initialIndent ? 2 : 1);
   const [inventory, setInventory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -44,8 +44,13 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
   const [itemRemarks, setItemRemarks] = useState({});
   const [remarksOpen, setRemarksOpen] = useState(false);
   const [requiredDate, setRequiredDate] = useState("");
-  const [indentId, setIndentId] = useState(initialIndent?.indentId || "");
-  const [assignedToName, setAssignedToName] = useState(initialIndent?.assignedToName || userName || "");
+  const [indentId, setIndentId] = useState(initialIndent?.indentNumber || "");
+  const [indentIdLoading, setIndentIdLoading] = useState(!initialIndent);
+  const [projectId, setProjectId] = useState("");
+  const [members, setMembers] = useState([]);
+  const [membersLoading, setMembersLoading] = useState(true);
+  const [membersError, setMembersError] = useState("");
+  const [assignedTo, setAssignedTo] = useState(String(initialIndent?.assignedTo?._id || initialIndent?.assignedTo || ""));
   const [notes, setNotes] = useState("");
   const [addingMaterial, setAddingMaterial] = useState(false);
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
@@ -67,6 +72,9 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
         });
         const rows = [...rowsByMaterial.values()];
         setInventory(rows);
+        const locationProjectId = String(data.location?.projectId?._id || data.location?.projectId || "");
+        setProjectId(locationProjectId);
+        if (!locationProjectId) setMembersLoading(false);
         if (initialIndent) {
           const initialItems = initialIndent.items || [];
           setSelected(Object.fromEntries(initialItems.map((item) => [getRowKey(item), true])));
@@ -78,11 +86,63 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
         }
       })
       .catch((requestError) => {
-        if (active) setError(requestError.response?.data?.message || "Project inventory could not be loaded.");
+        if (!active) return;
+        setError(requestError.response?.data?.message || "Project inventory could not be loaded.");
+        setMembersLoading(false);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [initialIndent, locationId]);
+
+  // Suggest the next indent ID (org prefix + counter). The user can keep or change it.
+  useEffect(() => {
+    if (initialIndent) return undefined;
+    let active = true;
+    setIndentIdLoading(true);
+    axios.get("/inventory/indents/next-number")
+      .then(({ data }) => {
+        if (active && data?.indentNumber) setIndentId((current) => current || data.indentNumber);
+      })
+      .catch(() => {
+        // Leave the field empty; the user can still type an ID.
+      })
+      .finally(() => { if (active) setIndentIdLoading(false); });
+    return () => { active = false; };
+  }, [initialIndent]);
+
+  // People who can be assigned: the project's Founder and its Site Engineers.
+  useEffect(() => {
+    if (!projectId) return undefined;
+    let active = true;
+    setMembersLoading(true);
+    setMembersError("");
+    axios.get(`/projects/${encodeURIComponent(projectId)}`)
+      .then(({ data }) => {
+        if (!active) return;
+        const project = data?.project || {};
+        const seen = new Set();
+        const list = [project.contractor, ...(Array.isArray(project.siteEngineers) ? project.siteEngineers : [])]
+          .filter((member) => member && typeof member === "object" && member._id)
+          .filter((member) => {
+            const id = String(member._id);
+            if (seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          })
+          .map((member) => ({ id: String(member._id), name: member.name || member.email || "Team member" }));
+        setMembers(list);
+        setAssignedTo((current) => {
+          if (current && list.some((member) => member.id === current)) return current;
+          const self = list.find((member) => member.id === String(currentUserId || ""));
+          return self ? self.id : list[0]?.id || "";
+        });
+      })
+      .catch((requestError) => {
+        if (active) setMembersError(requestError.response?.data?.message || "Project members could not be loaded. The indent will be assigned to you.");
+      })
+      .finally(() => { if (active) setMembersLoading(false); });
+    return () => { active = false; };
+  }, [projectId, currentUserId]);
 
   const selectedItems = useMemo(
     () => inventory.filter((item) => selected[getRowKey(item)]),
@@ -116,6 +176,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
   };
 
   const submit = async () => {
+    if (saving) return;
     if (!indentId.trim()) {
       setError("Enter an indent ID.");
       return;
@@ -138,8 +199,8 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
     try {
       await axios.post("/inventory/indents", {
         locationId,
-        indentId: indentId.trim(),
-        assignedToName: assignedToName.trim(),
+        indentNumber: indentId.trim(),
+        assignedTo: assignedTo || undefined,
         requiredDate: requiredDate || undefined,
         notes: [notes.trim(), ...itemNotes].filter(Boolean).join("\n"),
         items: selectedItems.map((item) => ({
@@ -262,8 +323,22 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
 
           {step === 3 && <DetailSection title="Indent Details">
             <div className="po-step__form">
-              <Input size="free" required label="Indent ID" name="indentId" value={indentId} onChange={(event) => setIndentId(event.target.value)} placeholder="Enter indent ID" />
-              <Input size="free" label="Assigned to" name="assignedToName" value={assignedToName} onChange={(event) => setAssignedToName(event.target.value)} placeholder="Enter assignee name" maxLength={100} />
+              <Input size="free" required label="Indent ID" name="indentNumber" value={indentId} onChange={(event) => setIndentId(event.target.value)} placeholder={indentIdLoading ? "Loading next indent ID…" : "Enter indent ID"} maxLength={30} />
+              <Input
+                select
+                size="free"
+                label="Assigned to"
+                name="assignedTo"
+                value={assignedTo}
+                onChange={(event) => setAssignedTo(event.target.value)}
+                disabled={membersLoading || Boolean(membersError) || !members.length}
+                validationState={membersError ? "error" : undefined}
+                validationMessage={membersError || undefined}
+              >
+                {membersLoading && <option value="">Loading team…</option>}
+                {!membersLoading && !members.length && <option value="">Assigned to you</option>}
+                {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+              </Input>
               <Input size="free" type="date" label="Delivery date" value={requiredDate} onChange={(event) => setRequiredDate(event.target.value)} />
               <Input size="free" type="textarea" label="Remarks" placeholder="Enter remarks" value={notes} onChange={(event) => setNotes(event.target.value)} />
               <div className="po-step__attachments">
