@@ -3,13 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import BusinessRoundedIcon from "@mui/icons-material/BusinessRounded";
-import HandymanRoundedIcon from "@mui/icons-material/HandymanRounded";
-import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
+import TaskAltRoundedIcon from "@mui/icons-material/TaskAltRounded";
 import axiosInstance from "../../utils/axiosInstance";
 import { createAuthenticatedSocket } from "../../utils/socket";
 import usePopup from "../../contexts/usePopup";
 import { selectRole } from "../../redux/slices/authSlice";
 import Button from "../../Components/atoms/Button/Button";
+import { Icon } from "../../Components/atoms/Icon/Icon";
 import Input from "../../Components/atoms/Input/Input";
 import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
@@ -24,9 +24,9 @@ const FILTERS = [
 ];
 
 const STAT_CARDS = [
-  { key: "totalProjects", labelKey: "total_projects", Icon: BusinessRoundedIcon, tone: "total" },
-  { key: "ongoingProjects", labelKey: "ongoing_projects", Icon: HandymanRoundedIcon, tone: "ongoing" },
-  { key: "completedProjects", labelKey: "completed_projects", Icon: CheckCircleOutlineRoundedIcon, tone: "completed" },
+  { key: "totalProjects", labelKey: "total_projects", icon: <Icon variant="building" size="lg" gradient={null} />, tone: "total" },
+  { key: "ongoingProjects", labelKey: "ongoing_projects", icon: <Icon variant="tower-crane" size="lg" gradient={null} />, tone: "ongoing" },
+  { key: "completedProjects", labelKey: "completed_projects", icon: <TaskAltRoundedIcon aria-hidden="true" />, tone: "completed" },
 ];
 
 // The founder list is paginated, so read every page that matches the search.
@@ -180,7 +180,7 @@ export default function HomeDashboard() {
         {STAT_CARDS.map((card) => (
           <div key={card.key} className={`home-dashboard__stat home-dashboard__stat--${card.tone}`}>
             <span className="home-dashboard__stat-icon">
-              <card.Icon aria-hidden="true" />
+              {card.icon}
             </span>
             <span className="home-dashboard__stat-label">{tr(card.labelKey)}</span>
             {statsLoading
@@ -275,12 +275,14 @@ export default function HomeDashboard() {
                     <span className="home-dashboard__project-icon"><BusinessRoundedIcon aria-hidden="true" /></span>
                     <span className="home-dashboard__project-body">
                       <span className="home-dashboard__project-top">
-                        <span className="home-dashboard__project-title">{project.title}</span>
+                        <span className="home-dashboard__project-heading">
+                          <span className="home-dashboard__project-title">{project.title}</span>
+                          {project.description && <span className="home-dashboard__project-description">{project.description}</span>}
+                        </span>
                         <span className="home-dashboard__project-status">
                           <StatusChips status={isCompleted ? "completed" : "ongoing"} label={project.status || filterLabels.ongoing} />
                         </span>
                       </span>
-                      {project.description && <span className="home-dashboard__project-description">{project.description}</span>}
                       <span
                         className={`home-dashboard__progress${isCompleted ? " home-dashboard__progress--completed" : ""}`}
                         role="progressbar"

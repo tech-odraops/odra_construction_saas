@@ -2889,39 +2889,6 @@ main,
   color: #F97316 !important;
 }
 
-.project-title-dialog .MuiDialog-paper {
-  border-radius: 10px;
-}
-
-.project-title-dialog .MuiDialogTitle-root {
-  color: #252a2e;
-  font-family: Poppins, Arial, sans-serif;
-  font-weight: 650;
-}
-
-.project-title-dialog .MuiButton-root {
-  color: #F97316;
-  font-weight: 650;
-}
-
-.project-title-dialog .MuiButton-contained {
-  color: #fff;
-  background: #F97316;
-  box-shadow: 0 3px 8px rgba(249, 115, 22, .25);
-}
-
-.project-title-dialog .MuiButton-contained:hover {
-  background: #e9650e;
-}
-
-.project-title-dialog .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
-  border-color: #F97316;
-}
-
-.project-title-dialog .MuiInputLabel-root.Mui-focused {
-  color: #F97316;
-}
-
 .project-details-description.MuiTypography-root {
   margin-top: 6px;
   color: #69727a;

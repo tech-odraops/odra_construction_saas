@@ -528,7 +528,7 @@ router.patch(
  *   patch:
  *     tags:
  *       - Projects
- *     summary: Update project title
+ *     summary: Update project title and dates
  *     description: >
  *       Available to the Founder who owns the project and Site Engineers
  *       assigned to the project.
@@ -552,11 +552,20 @@ router.patch(
  *               title:
  *                 type: string
  *                 example: Updated Residential Project
+ *               startDate:
+ *                 type: string
+ *                 format: date
+ *                 description: Optional. Left unchanged when omitted.
+ *               endDate:
+ *                 type: string
+ *                 format: date
+ *                 nullable: true
+ *                 description: Optional. Left unchanged when omitted; null clears it.
  *     responses:
  *       "200":
  *         description: Project title updated successfully.
  *       "400":
- *         description: Invalid project ID or title.
+ *         description: Invalid project ID, title or dates, or an end date before the start date.
  *       "403":
  *         description: User is not authorized to update this project.
  *       "404":

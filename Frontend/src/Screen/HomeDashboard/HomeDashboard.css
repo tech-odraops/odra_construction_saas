@@ -44,7 +44,7 @@
   font-size: var(--font-body-font-size);
 }
 
-/* Stat cards: three across, even on phones */
+/* Stat cards: three across, stacked on phones; icon beside the text from 600px */
 .home-dashboard__stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -61,8 +61,8 @@
   min-width: 0;
   padding: var(--dashboard-gap);
   background: var(--color-dashboard-header-surface);
-  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
   border-radius: var(--dashboard-container-radius);
+  box-shadow: var(--palette-base-shadow);
 }
 
 .home-dashboard__stat--ongoing {
@@ -209,11 +209,16 @@
 
 .home-dashboard__project-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--home-dashboard-compact-gap);
-  /* Tighter gap under the title row below desktop. */
-  margin-bottom: calc(var(--home-dashboard-compact-gap) / -2);
+}
+
+/* Title with the description close under it. */
+.home-dashboard__project-heading {
+  display: grid;
+  gap: calc(var(--home-dashboard-compact-gap) / 4);
+  min-width: 0;
 }
 
 .home-dashboard__project-title {
@@ -325,6 +330,44 @@
     gap: var(--dashboard-gap);
   }
 
+  /* Icon tile on the left; label over value, centred against it. */
+  .home-dashboard__stat {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    align-content: center;
+    gap: 0 var(--dashboard-gap);
+  }
+
+  .home-dashboard__stat-icon {
+    grid-row: 1 / -1;
+    align-self: center;
+  }
+
+  .home-dashboard__stat-label {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .home-dashboard__stat > :last-child {
+    grid-row: 3;
+    grid-column: 2;
+    margin-top: calc(var(--home-dashboard-compact-gap) / 2);
+  }
+}
+
+/* Wide screens: larger icon tile and label */
+@media (min-width: 1200px) {
+  .home-dashboard__stat-icon {
+    width: var(--home-dashboard-stat-icon-size);
+    height: var(--home-dashboard-stat-icon-size);
+  }
+
+  .home-dashboard__stat-icon svg {
+    width: var(--icon-xl);
+    height: var(--icon-xl);
+    font-size: var(--icon-xl);
+  }
+
   .home-dashboard__stat-label {
     font-size: var(--font-body-font-size);
   }
@@ -338,10 +381,6 @@
 
   .home-dashboard__project-status {
     display: flex;
-  }
-
-  .home-dashboard__project-top {
-    margin-bottom: 0;
   }
 
   .home-dashboard__fab {

@@ -9,6 +9,7 @@ import { Box, Button as MuiButton, CircularProgress, Typography, useMediaQuery }
 import NavbarActionsSlotContext from '../../Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext';
 import ProjectOverviewMobile from './ProjectOverviewMobile';
 import AddMembersSheet from './AddMembersSheet';
+import EditProjectDialog from './EditProjectDialog';
 import Button from '../../Components/atoms/Button/Button';
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { popupToast as toast } from "../../utils/popupToast.js";
@@ -127,7 +128,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [activeTab, setActiveTab] = useState(() => getLastVisitedProjectTab(id, tabRole));
   const [openWageModal, setOpenWageModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
   const [memberSearch, setMemberSearch] = useState("");
   const [siteMembers, setSiteMembers] = useState([]);
   const [memberSearchLoading, setMemberSearchLoading] = useState(false);
@@ -867,32 +867,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     }
   }, [id]);
 
-  // handle open edit modal function
-  const handleOpenEdit = () => {
-    setNewTitle(project?.title || "");
-    setOpenEditModal(true);
-  }
-
-  // update title function
-  const updateProjectTitle = async () => {
-    try {
-      await axiosInstance.patch(
-        `/projects/${id}/title`,
-        {
-          title: newTitle
-        }
-      );
-      setProject((prev) => ({
-        ...prev,
-        title: newTitle
-      }))
-      setOpenEditModal(false);
-    } catch (e) {
-      console.error(e);
-      toast.error("Unable to edit the title.");
-    }
-  }
-
   useEffect(() => {
     fetchProject();
 
@@ -1083,7 +1057,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               homePath={isSiteEngineer ? "/site-engineer/home" : "/founder/home"}
               onOpenTab={handleTabChange}
               onOpenReport={isSiteEngineer ? undefined : (reportId) => navigate(`/founder/view-report/${reportId}`)}
-              onEdit={isSiteEngineer ? undefined : handleOpenEdit}
+              onEdit={isSiteEngineer ? undefined : () => setOpenEditModal(true)}
             />
 
             {/* MANAGE SITE MEMBERS */}
@@ -1405,45 +1379,12 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         </Box>
       </Dialog>}
 
-      {!isSiteEngineer && <Dialog
-        className="project-title-dialog"
-        open={openEditModal}
+      {!isSiteEngineer && openEditModal && <EditProjectDialog
+        project={project}
+        projectId={id}
         onClose={() => setOpenEditModal(false)}
-      >
-
-        <DialogTitle>
-          Edit Project Title
-        </DialogTitle>
-
-        <DialogContent>
-
-          <TextField
-            fullWidth
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            sx={{ mt: 1 }}
-          />
-
-        </DialogContent>
-
-        <DialogActions>
-
-          <Button
-            onClick={() => setOpenEditModal(false)}
-          >
-            Cancel
-          </Button>
-
-          <Button
-            variant="contained"
-            onClick={updateProjectTitle}
-          >
-            Update
-          </Button>
-
-        </DialogActions>
-
-      </Dialog>}
+        onSaved={(changes) => setProject((previous) => ({ ...previous, ...changes }))}
+      />}
 
       <TaskCategoriesManager
         open={taskCategoriesManagerOpen}

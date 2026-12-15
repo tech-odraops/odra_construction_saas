@@ -122,7 +122,8 @@ function SectionError({ message, onRetry }) {
 }
 
 // Loads one dashboard section from its own endpoint, with its own loading, error and retry.
-function useDashboardSection(fetchSection, projectId, errorMessage) {
+// A changed refreshKey loads it again.
+function useDashboardSection(fetchSection, projectId, errorMessage, refreshKey) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -143,14 +144,14 @@ function useDashboardSection(fetchSection, projectId, errorMessage) {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [fetchSection, projectId, errorMessage, reloadKey]);
+  }, [fetchSection, projectId, errorMessage, reloadKey, refreshKey]);
 
   return { data, loading, error, retry: () => setReloadKey((key) => key + 1) };
 }
 
 // Project Overview dashboard: one column on phones, the desktop grid from 900px.
 export default function ProjectOverviewMobile({ project, projectId, homePath, onOpenTab, onOpenReport, onEdit }) {
-  const completionSection = useDashboardSection(getOverallCompletion, projectId, "Could not load overall completion.");
+  const completionSection = useDashboardSection(getOverallCompletion, projectId, "Could not load overall completion.", project?.endDate);
   const taskSection = useDashboardSection(getTaskProgress, projectId, "Could not load task progress.");
   const stockSection = useDashboardSection(getStockAlerts, projectId, "Could not load stock alerts.");
   const issueSection = useDashboardSection(getActiveIssues, projectId, "Could not load active issues.");
