@@ -22,7 +22,7 @@ require("dotenv").config();
  */
 
 // Must stay in sync with the JWT expiry so the cookie and token expire together.
-const AUTH_TOKEN_TTL_SECONDS = 60 * 60; // 1 hour
+const AUTH_TOKEN_TTL_SECONDS = 24 * 60 * 60; // 1 day
 
 const AUTH_COOKIE_NAME = process.env.AUTH_COOKIE_NAME || "odra_auth";
 
