@@ -4,7 +4,6 @@ import AddIcon from "@mui/icons-material/Add";
 import AttachFileOutlinedIcon from "@mui/icons-material/AttachFileOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
-import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
@@ -295,11 +294,6 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
             <Chip entry={DELIVERY_STATUS[order.deliveryStatus]} />
             {order.status !== "cancelled" && <Chip entry={PAYMENT_STATUS[order.paymentStatus]} />}
             {canReceive && <Button variant="contained" startIcon={<AddIcon />} onClick={openGrn} disabled={detailLoading || saving} className="deliveries-grn-button">Create GRN</Button>}
-          </div>
-
-          <div className="deliveries-financial-note">
-            <VisibilityOffOutlinedIcon aria-hidden="true" />
-            <span>Financial details aren’t displayed on this Purchase Order</span>
           </div>
 
           <div className="deliveries-detail-grid">
