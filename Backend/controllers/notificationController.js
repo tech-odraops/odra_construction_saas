@@ -9,6 +9,13 @@ exports.saveFCMToken = async (req, res) => {
                 message: "FCM token is required"
             });
         }
+        // One browser has one token. If another account signed in on this
+        // browser before, drop the token from it so pushes are not delivered
+        // twice to this device, or to the wrong person.
+        await User.updateMany(
+            { fcmToken, _id: { $ne: req.user.User_id } },
+            { $set: { fcmToken: null } }
+        );
         await User.findByIdAndUpdate(
             req.user.User_id,
             {

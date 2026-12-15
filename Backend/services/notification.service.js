@@ -8,16 +8,32 @@ const buildDataPayload = (data = {}) => {
     }, {});
 };
 
-// FCM only accepts an absolute HTTPS webpush link. Without one, the click is
-// handled by the service worker using data.url.
-const buildWebpushLink = (url) => {
-    if (typeof url !== "string" || !url) return undefined;
-    if (url.startsWith("https://")) return { fcmOptions: { link: url } };
+// Pushes are sent data-only. When a message carries a "notification" block,
+// the Firebase service worker SDK shows its own notification AND calls
+// onBackgroundMessage, which shows a second one (duplicate pushes). Its own
+// notification also ignores clicks when there is no absolute HTTPS link.
+// Data-only messages leave display and click handling to
+// public/firebase-messaging-sw.js, which uses data.url for the click.
+const buildMessage = ({ title, body, data = {} }) => ({
+    data: buildDataPayload({
+        ...data,
+        title: title || "ODRAOPS",
+        body: body || ""
+    }),
+    webpush: {
+        headers: { Urgency: "high" }
+    }
+});
 
-    const base = (process.env.APP_BASE_URL || process.env.FRONTEND_URL || "").replace(/\/+$/, "");
-    if (!base.startsWith("https://") || !url.startsWith("/")) return undefined;
-
-    return { fcmOptions: { link: `${base}${url}` } };
+// Role-aware project page link. Optional query, e.g. { tab: "Material" }.
+const projectUrlForRole = (role, projectId, query = {}) => {
+    const base = role === "Site Engineer"
+        ? `/site-engineer/projects/${projectId}`
+        : `/founder/project/${projectId}`;
+    const search = new URLSearchParams(
+        Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== "")
+    ).toString();
+    return search ? `${base}?${search}` : base;
 };
 
 /*Send notification to a single user*/
@@ -32,14 +48,8 @@ const sendToUser = async ({
     try {
         const message = {
             token,
-            notification: {
-                title,
-                body
-            },
-            data: buildDataPayload(data),
-            webpush: data.url ? { fcmOptions: { link: data.url } } : undefined
+            ...buildMessage({ title, body, data })
         };
-        console.log("FCM Notification sent")
         return await admin.messaging().send(message);
     } catch (err) {
         console.error("FCM sendToUser Error:", err.code);
@@ -74,12 +84,7 @@ const sendToUsers = async ({
         const validTokens = tokens.filter(Boolean);
         if (!validTokens.length) return;
         const message = {
-            notification: {
-                title,
-                body
-            },
-            data: buildDataPayload(data),
-            webpush: buildWebpushLink(data.url),
+            ...buildMessage({ title, body, data }),
             tokens: validTokens
         };
         const response = await admin.messaging().sendEachForMulticast(message);
@@ -131,11 +136,7 @@ const sendToTopic = async ({
     try {
         const message = {
             topic,
-            notification: {
-                title,
-                body
-            },
-            data: buildDataPayload(data)
+            ...buildMessage({ title, body, data })
         };
         return await admin.messaging().send(message);
     } catch (err) {
@@ -147,5 +148,6 @@ const sendToTopic = async ({
 module.exports = {
     sendToUser,
     sendToUsers,
-    sendToTopic
+    sendToTopic,
+    projectUrlForRole
 };

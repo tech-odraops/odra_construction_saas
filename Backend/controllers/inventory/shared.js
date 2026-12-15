@@ -3,7 +3,7 @@ const InventoryIndent = require("../../models/InventoryIndent");
 const InventoryMaterial = require("../../models/InventoryMaterial");
 const User = require("../../models/user");
 const { uploadAttachment, deleteImage, getImageUrl } = require("../../services/s3Service");
-const { sendToUser } = require("../../services/notification.service");
+const { sendToUser, projectUrlForRole } = require("../../services/notification.service");
 const { InventoryError, fail, getAccessibleLocation } = require("../../utils/inventoryWorkflow");
 const {
   applyIndentStatuses,
@@ -244,7 +244,7 @@ const notifyIndentAssignee = async (req, indent, location, action) => {
     const assignee = await User.findOne({
       _id: indent.assignedTo,
       organizationId: req.user.organizationId
-    }).select("fcmToken");
+    }).select("role fcmToken");
     if (!assignee?.fcmToken) return;
     await sendToUser({
       token: assignee.fcmToken,
@@ -253,7 +253,11 @@ const notifyIndentAssignee = async (req, indent, location, action) => {
       data: {
         type: "inventory",
         projectId: String(location.projectId || ""),
-        indentId: String(indent._id)
+        indentId: String(indent._id),
+        // Indents live in the project's Material tab. Central-store indents have no project.
+        url: location.projectId
+          ? projectUrlForRole(assignee.role, String(location.projectId), { tab: "Material" })
+          : (assignee.role === "Site Engineer" ? "/site-engineer/home" : "/founder/material")
       }
     });
   } catch (error) {
