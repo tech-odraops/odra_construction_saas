@@ -85,6 +85,7 @@
 
 .input-atom .input-atom__icon {
   background-color: var(--input-icon-color);
+  margin-left: var(--input-icon-gap);
 }
 
 .input-atom .input-atom__end-icon {

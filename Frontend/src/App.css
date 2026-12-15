@@ -2989,6 +2989,13 @@ main,
   font-weight: 700;
 }
 
+/* Fit the invite button to its text so the search field takes the rest. */
+.button-atom.project-members-invite {
+  flex-shrink: 0;
+  width: auto;
+  white-space: nowrap;
+}
+
 .overview-action.MuiButton-root {
   min-height: 34px;
   justify-content: center;

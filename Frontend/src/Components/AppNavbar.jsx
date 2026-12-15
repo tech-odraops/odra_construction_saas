@@ -18,7 +18,6 @@ import {
   Select,
   MenuItem,
   Menu,
-  Tooltip,
   useMediaQuery
 } from "@mui/material";
 import Button from "./atoms/Button/Button";
@@ -33,6 +32,7 @@ import axiosInstance from "../utils/axiosInstance";
 import { getCachedOrFetchSiteEngineerProfile } from "../utils/siteEngineerProfileApi";
 import { useSelector } from "react-redux";
 import { selectOrganizationName, selectUserName } from "../redux/slices/authSlice";
+import Tooltip from "./atoms/Tooltip/Tooltip";
 
 function getOwnerInitials(organizationName, userName) {
   const ownerName = (organizationName || userName)?.trim();
@@ -227,7 +227,7 @@ export default function AppNavbar({
             {actionsSlotRef && <span ref={actionsSlotRef} className="contractor-navbar-actions" />}
 
             {/* Notifications: not available yet */}
-            <Tooltip title="Notifications coming soon" arrow enterTouchDelay={0}>
+            <Tooltip title="Notifications coming soon">
               <Button
                 iconOnly
                 border={false}

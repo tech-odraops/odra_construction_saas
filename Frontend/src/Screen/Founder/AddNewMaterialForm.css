@@ -1,19 +1,100 @@
 /* Page frame comes from CreatePurchaseOrder.css (po-step). */
+.add-material__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--dashboard-gap);
+}
+
+.add-material__card {
+  box-sizing: border-box;
+  background: var(--palette-background-paper);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
 .add-material__form {
   display: grid;
   align-content: start;
   gap: var(--dashboard-gap);
-}
-
-.add-material__sections {
-  display: grid;
-  gap: var(--home-dashboard-compact-gap);
+  padding: var(--dashboard-gap);
 }
 
 .add-material__fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--dashboard-gap);
+}
+
+/* Optional details: one row per dialog */
+.add-material__extra {
+  display: flex;
+  align-items: center;
+  gap: var(--home-dashboard-compact-gap);
+  width: 100%;
+  padding: var(--dashboard-gap);
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-medium);
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.add-material__extra + .add-material__extra {
+  border-top: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.add-material__extra:hover:not(:disabled) {
+  background: var(--palette-action-hover);
+}
+
+.add-material__extra:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: calc(-1 * var(--control-focus-outline-width));
+}
+
+.add-material__extra:disabled {
+  cursor: not-allowed;
+  opacity: var(--effect-disabled-opacity);
+}
+
+.add-material__extra > span:first-child {
+  flex: 1;
+}
+
+.add-material__extra-meta {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+.add-material__extra-icon {
+  flex-shrink: 0;
+  background-color: var(--palette-primary-main);
+}
+
+/* Groups inside the Additional Details dialog */
+.add-material__group {
+  display: grid;
+  gap: var(--home-dashboard-compact-gap);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.add-material__group + .add-material__group {
+  padding-top: var(--dashboard-gap);
+  border-top: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.add-material__group legend {
+  padding: 0;
+  margin-bottom: var(--home-dashboard-compact-gap);
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
 }
 
 .add-material__error {
@@ -25,9 +106,62 @@
   border-radius: var(--dashboard-container-radius);
 }
 
+/* Standard material suggestions under the name field */
+.material-catalog {
+  position: relative;
+}
+
+.material-catalog__list {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: var(--material-catalog-list-layer);
+  max-height: var(--material-catalog-list-max-height);
+  margin: var(--bottom-nav-item-gap) 0 0;
+  padding: var(--bottom-nav-item-gap) 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--palette-background-paper);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  box-shadow: var(--palette-base-shadow);
+}
+
+.material-catalog__list[hidden] {
+  display: none;
+}
+
+.material-catalog__option {
+  display: grid;
+  gap: var(--bottom-nav-item-gap);
+  padding: var(--home-dashboard-compact-gap) var(--dashboard-gap);
+  cursor: pointer;
+}
+
+.material-catalog__option:hover,
+.material-catalog__option.is-active {
+  background: var(--palette-action-hover);
+}
+
+.material-catalog__name {
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.material-catalog__meta {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
 @media (max-width: 899.98px) {
+  .add-material__layout,
   .add-material__fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Pairs stay side by side in the dialogs, as in the design. */
+  .add-material__fields--pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   /* Both buttons share the bar equally, as in the phone design. */

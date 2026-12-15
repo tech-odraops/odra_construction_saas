@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Tooltip } from "@mui/material";
+import { Alert } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AttachFileOutlinedIcon from "@mui/icons-material/AttachFileOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -17,6 +17,7 @@ import usePopup from "../../contexts/usePopup";
 import axios from "../../utils/axiosInstance";
 import IndentActionsModal from "./IndentActionsModal";
 import "./InventoryDeliveries.css";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 const idOf = (value) => (value && typeof value === "object" ? value._id : value);
 const roundQuantity = (value) => Math.round(Number(value || 0) * 1e6) / 1e6;
@@ -281,7 +282,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
           <h2>{order?.poNumber || "Purchase order"}</h2>
           {order && <Chip entry={poStatusChip(order)} />}
           <span className="deliveries-heading-actions">
-            <Tooltip title="Under development" arrow enterTouchDelay={0}><RoundIconButton icon="document" aria-label="Purchase order document" aria-disabled="true" /></Tooltip>
+            <Tooltip title="Under development"><RoundIconButton icon="document" aria-label="Purchase order document" aria-disabled="true" /></Tooltip>
             <RoundIconButton icon="more-vert" aria-label={`More actions for ${order?.poNumber || "purchase order"}`} aria-haspopup="dialog" disabled={!order} onClick={() => setActionsOrder(order)} />
           </span>
         </div>

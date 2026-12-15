@@ -1,0 +1,68 @@
+/* Wraps without adding a box, so the wrapped button or row keeps its own layout. */
+.tooltip-atom {
+  display: contents;
+}
+
+.tooltip-atom--truncate {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tooltip-atom--truncate:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: var(--control-focus-outline-offset);
+  border-radius: var(--dashboard-button-radius);
+}
+
+/* Placed by the script against the viewport, then nudged off the content. */
+.tooltip-atom__bubble {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--tooltip-layer);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: var(--tooltip-max-width);
+  padding: var(--tooltip-padding-block) var(--tooltip-padding-inline);
+  color: var(--palette-primary-contrast-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--font-h1-line-height);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: var(--gray-700);
+  border-radius: var(--dashboard-button-radius);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-fast-duration) var(--motion-easing),
+    visibility var(--motion-fast-duration) var(--motion-easing);
+}
+
+.tooltip-atom__bubble--top {
+  transform: translateY(calc(-100% - var(--tooltip-offset)));
+}
+
+.tooltip-atom__bubble--bottom {
+  transform: translateY(var(--tooltip-offset));
+}
+
+.tooltip-atom__bubble--right {
+  transform: translate(var(--tooltip-offset), -50%);
+}
+
+.tooltip-atom__bubble.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip-atom__bubble {
+    transition-duration: var(--motion-reduced-motion-duration);
+  }
+}
