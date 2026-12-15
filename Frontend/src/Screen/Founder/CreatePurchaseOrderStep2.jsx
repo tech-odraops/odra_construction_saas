@@ -161,7 +161,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
         </div>
 
         <BottomActionBar align="between" aria-label="Purchase order actions">
-          <Tooltip title="Under development" arrow><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
+          <Tooltip title="Under development" arrow enterTouchDelay={0}><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
           <Button variant="contained" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
         </BottomActionBar>
       </div>

@@ -108,10 +108,16 @@
   max-width: var(--home-dashboard-search-max-width);
 }
 
+/* Desktop only; shown in the 900px media query. */
 .home-dashboard__filters {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   gap: var(--home-dashboard-compact-gap);
+}
+
+/* Desktop only; shown in the 900px media query. */
+.home-dashboard__project-status {
+  display: none;
 }
 
 /* Recent projects */
@@ -206,6 +212,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--home-dashboard-compact-gap);
+  /* Tighter gap under the title row below desktop. */
+  margin-bottom: calc(var(--home-dashboard-compact-gap) / -2);
 }
 
 .home-dashboard__project-title {
@@ -217,7 +225,7 @@
   white-space: nowrap;
 }
 
-.home-dashboard__project-top .status-chip {
+.home-dashboard__project-status {
   flex-shrink: 0;
 }
 
@@ -324,6 +332,18 @@
 
 /* Desktop has no bottom navigation. */
 @media (min-width: 900px) {
+  .home-dashboard__filters {
+    display: flex;
+  }
+
+  .home-dashboard__project-status {
+    display: flex;
+  }
+
+  .home-dashboard__project-top {
+    margin-bottom: 0;
+  }
+
   .home-dashboard__fab {
     right: calc(var(--dashboard-gap) * 2);
     bottom: calc(var(--dashboard-gap) * 2);

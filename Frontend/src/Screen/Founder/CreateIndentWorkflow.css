@@ -101,12 +101,12 @@
   }
 }
 
-/* Phone layout (matches the MUI sm breakpoint used in CreateIndentWorkflow). */
+/* Phone and tablet layout (matches the MUI md breakpoint used in CreateIndentWorkflow). */
 .create-indent__add-new.button-atom {
   justify-self: start;
 }
 
-@media (max-width: 599.98px) {
+@media (max-width: 899.98px) {
   .create-indent__add-new.button-atom {
     justify-self: stretch;
     width: 100%;

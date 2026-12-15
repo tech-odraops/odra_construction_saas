@@ -564,6 +564,7 @@ main,
 }
 
 /* Matches the navbar text colour instead of the Button atom's orange. */
+.contractor-appbar .contractor-mobile-menu,
 .contractor-appbar .contractor-notification-button {
   color: var(--color-organization-profile-nav-text);
   background: transparent;
@@ -624,6 +625,12 @@ main,
 .contractor-appbar .MuiAvatar-root.contractor-profile-avatar {
   color: #c2410c;
   font-weight: 700;
+}
+
+@media (max-width: 899.98px) {
+  .contractor-appbar .MuiAvatar-root.contractor-profile-avatar {
+    font-size: var(--font-navbar-avatar-mobile-font-size);
+  }
 }
 
 .contractor-profile-avatar--loading.MuiAvatar-root {
@@ -3824,11 +3831,15 @@ main,
 
   .task-list-row__main {
     flex-basis: 100% !important;
+    align-items: flex-start !important;
   }
 
+  /* Chips start under the task name, past the number badge. */
   .task-list-row__meta {
     width: 100%;
     flex-wrap: wrap;
+    box-sizing: border-box;
+    padding-left: calc(var(--task-list-index-size) + var(--task-list-main-gap));
   }
 
   .task-list-row__meta > :last-child {
@@ -4450,8 +4461,8 @@ main,
   outline-offset: 2px;
 }
 
-/* Create Task on phones (matches the MUI sm breakpoint used by CreateTaskForm). */
-@media (max-width: 599.98px) {
+/* Create Task on phones and tablets (matches the MUI md breakpoint used by CreateTaskForm). */
+@media (max-width: 899.98px) {
   .create-task-page__phone-heading {
     display: flex;
     align-items: center;

@@ -276,7 +276,9 @@ export default function HomeDashboard() {
                     <span className="home-dashboard__project-body">
                       <span className="home-dashboard__project-top">
                         <span className="home-dashboard__project-title">{project.title}</span>
-                        <StatusChips status={isCompleted ? "completed" : "ongoing"} label={project.status || filterLabels.ongoing} />
+                        <span className="home-dashboard__project-status">
+                          <StatusChips status={isCompleted ? "completed" : "ongoing"} label={project.status || filterLabels.ongoing} />
+                        </span>
                       </span>
                       {project.description && <span className="home-dashboard__project-description">{project.description}</span>}
                       <span

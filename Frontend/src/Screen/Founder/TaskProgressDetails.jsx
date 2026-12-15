@@ -94,7 +94,7 @@ export default function TaskProgressDetails({
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [savingAssignees, setSavingAssignees] = useState(false);
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
-  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);

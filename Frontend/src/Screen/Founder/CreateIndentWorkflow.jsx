@@ -48,7 +48,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
   const [assignedToName, setAssignedToName] = useState(initialIndent?.assignedToName || userName || "");
   const [notes, setNotes] = useState("");
   const [addingMaterial, setAddingMaterial] = useState(false);
-  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
 
   useEffect(() => {
     let active = true;

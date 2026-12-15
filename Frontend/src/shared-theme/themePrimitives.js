@@ -151,6 +151,7 @@ export const fontSizing = {
   listItemCardValueLineHeight: "1.35rem",
   listItemCardSubLineHeight: "1.1rem",
   listItemCardHeadingFontSize: "1rem",
+  navbarAvatarMobileFontSize: "1rem",
 };
 
 export const typography = {
@@ -217,6 +218,8 @@ export const sizing = {
   dashboardSidebarWidth: "15rem",
   dashboardBorderWidth: "1px",
   bottomBarHeight: "4.6875rem",
+  taskListIndexSize: "1.75rem",
+  taskListMainGap: "1.125rem",
   bottomNavHeight: "4rem",
   bottomNavItemGap: "0.25rem",
   projectMobileRingSize: "4.5rem",
