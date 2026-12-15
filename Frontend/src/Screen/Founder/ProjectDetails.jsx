@@ -5,7 +5,7 @@ import { selectUserId } from "../../redux/slices/authSlice";
 import Footer from '../../Components/Footer';
 import WageModal from "../../Components/WageModal";
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, CircularProgress, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button as MuiButton, CircularProgress, Typography, useMediaQuery } from '@mui/material';
 import NavbarActionsSlotContext from '../../Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext';
 import ProjectOverviewMobile from './ProjectOverviewMobile';
 import AddMembersSheet from './AddMembersSheet';
@@ -35,6 +35,8 @@ import ExpandMoreOutlinedIcon from "@mui/icons-material/ExpandMoreOutlined";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import { createAuthenticatedSocket, joinProjectRoom } from "../../utils/socket";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
+import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
+import { formatShortDate } from "../../utils/formatShortDate";
 import Reports from "./Reports";
 import CreateTaskForm from "./CreateTaskForm";
 import TaskProgressDetails from "./TaskProgressDetails";
@@ -122,6 +124,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [tasks, setTasks] = useState([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [taskDetailsLoading, setTaskDetailsLoading] = useState(false);
+  const [openTaskInUpdate, setOpenTaskInUpdate] = useState(false);
   const [taskSearch, setTaskSearch] = useState("");
   const [taskCategories, setTaskCategories] = useState([]);
   const [taskCategoriesManagerOpen, setTaskCategoriesManagerOpen] = useState(false);
@@ -272,6 +275,64 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     const matchesSearch = !query || `${task.taskNumber} ${task.title}`.toLowerCase().includes(query);
     return matchesQuick && matchesSchedule && matchesStatus && matchesCategory && matchesSearch;
   });
+
+  const openTask = async (task, { update = false } = {}) => {
+    setSelectedTask(null);
+    setOpenTaskInUpdate(update);
+    setTaskDetailsLoading(true);
+    try {
+      setSelectedTask(await getTask(task._id));
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not load task details.");
+    } finally {
+      setTaskDetailsLoading(false);
+    }
+  };
+
+  // Task row for the shared ListItemCard (same card as the indent list).
+  const toTaskCard = (task) => {
+    const start = formatShortDate(task.startDate, "");
+    const end = formatShortDate(task.endDate, "");
+    const assignees = (task.assignees || []).map((person) => person?.name).filter(Boolean);
+    return {
+      id: task.id,
+      title: task.name,
+      iconVariant: "done",
+      statuses: [
+        task.status === "Completed"
+          ? { label: "Completed", tone: "green", variant: "compact" }
+          : { label: `${task.progress}%`, tone: "orange", variant: "compact" },
+        ...(task.openIssueCount > 0
+          ? [{ label: `${task.openIssueCount} Open issue${task.openIssueCount === 1 ? "" : "s"}`, tone: "red", variant: "compact" }]
+          : []),
+      ],
+      details: [
+        { label: "Task ID", value: task.taskNumber || "—" },
+        { label: "Schedule", value: start || end ? `${start || "—"} – ${end || "—"}` : "—" },
+        { label: "Assigned To", value: assignees.length ? `${assignees[0]}${assignees.length > 1 ? ` +${assignees.length - 1}` : ""}` : "—" },
+      ],
+      onClick: () => openTask(task),
+      action: (
+        // Same MUI button as the material list's Update.
+        <MuiButton
+          variant="outlined"
+          startIcon={<AddOutlinedIcon />}
+          aria-label={`Update progress of ${task.name}`}
+          onClick={() => openTask(task, { update: true })}
+          sx={{
+            py: { xs: 0.25, md: 0.75 },
+            fontSize: { xs: "var(--font-caption-font-size)", md: "inherit" },
+            borderColor: "var(--color-dashboard-border)",
+            color: "var(--palette-primary-main)",
+            textTransform: "none",
+            whiteSpace: "nowrap",
+          }}
+        >
+          Update
+        </MuiButton>
+      ),
+    };
+  };
 
   useEffect(() => {
     let active = true;
@@ -649,112 +710,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
         {!tasksLoading && visibleTasks.length === 0 ? (
           <Typography sx={{ py: 3, color: "#6b7280", textAlign: "center" }}>{tasks.length ? "No tasks match the selected filters." : "No tasks have been created for this project yet."}</Typography>
-        ) : visibleTasks.map((task, index) => (
-          <Box
-            key={task.id}
-            component="button"
-            type="button"
-            onClick={async () => {
-              setSelectedTask(null);
-              setTaskDetailsLoading(true);
-              try {
-                setSelectedTask(await getTask(task._id));
-              } catch (error) {
-                toast.error(error.response?.data?.message || "Could not load task details.");
-              } finally {
-                setTaskDetailsLoading(false);
-              }
-            }}
-            aria-label={`Open ${task.name} task progress`}
-            className="task-list-row"
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 2,
-              minHeight: 76,
-              background: "#ffffff",
-              border: "1px solid #e5e7eb",
-              borderRadius: "12px",
-              px: 2,
-              py: 1.3,
-              boxSizing: "border-box",
-              width: "100%",
-              textAlign: "left",
-              font: "inherit",
-              cursor: "pointer",
-              "&:hover": { borderColor: "#ff9b75", boxShadow: "0 2px 8px rgba(249, 115, 22, 0.08)" },
-            }}
-          >
-            <Box className="task-list-row__main" sx={{ display: "flex", alignItems: "center", gap: "var(--task-list-main-gap)", minWidth: 0, flex: 1 }}>
-              <Box
-                sx={{
-                  width: "var(--task-list-index-size)",
-                  height: "var(--task-list-index-size)",
-                  minWidth: "var(--task-list-index-size)",
-                  borderRadius: "50%",
-                  background: "#f2f4f7",
-                  color: "#475467",
-                  display: "grid",
-                  placeItems: "center",
-                  fontWeight: 700,
-                  fontSize: 13,
-                }}
-              >
-                {index + 1}
-              </Box>
-
-              <Box sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: 11, fontWeight: 700, color: "#6b7280", letterSpacing: "0.12em", textTransform: "uppercase", mb: 0.2 }}>
-                  {task.taskNumber}
-                </Typography>
-                <Typography sx={{ fontSize: 16, fontWeight: 700, color: "#111827", lineHeight: 1.2 }}>
-                  {task.name}
-                </Typography>
-              </Box>
-            </Box>
-
-            <Box className="task-list-row__meta" sx={{ display: "flex", alignItems: "center", gap: 1.4, flexShrink: 0 }}>
-              {task.status === "Completed" ? (
-                <>
-                  <StatusChips status="completed" label="Completed" tone="green" variant="compact" />
-                  {task.openIssueCount > 0 && (
-                    <StatusChips status="open-issues" label={`${task.openIssueCount} Open issue${task.openIssueCount === 1 ? "" : "s"}`} tone="red" variant="compact" />
-                  )}
-                  <Box component="span" sx={{ color: "#4b5563", fontSize: 12, whiteSpace: "nowrap" }}>{task.issueRange}</Box>
-                </>
-              ) : (
-                <StatusChips status="ongoing" label={`${task.progress}%`} tone="orange" variant="compact" />
-              )}
-
-              <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
-                <Box
-                  sx={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: "50%",
-                    border: "1px solid #d1d5db",
-                    background: "#ffffff",
-                    color: "#111827",
-                    display: "grid",
-                    placeItems: "center",
-                    fontWeight: 400,
-                    fontSize: 18,
-                    lineHeight: 1,
-                    transition: "border-color 0.2s ease, box-shadow 0.2s ease",
-                    "&:hover": {
-                      borderColor: "#f97316",
-                      boxShadow: "0 0 0 1px rgba(249,115,22,0.12)",
-                    },
-                  }}
-                >
-                  +
-                </Box>
-                <Typography sx={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>Update</Typography>
-              </Box>
-            </Box>
-          </Box>
-        ))}
+        ) : (
+          <ListItemCardList sections={[{ name: "", items: visibleTasks.map(toTaskCard) }]} />
+        )}
       </Box>
 
       <BottomActionBar aria-label="Task actions" floatingOnPhone>
@@ -1496,6 +1454,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           ) : selectedTask ? (
             <TaskProgressDetails
               task={selectedTask}
+              startInProgressUpdate={openTaskInUpdate}
               assignees={getAssignedSiteEngineers(project)}
               categories={taskCategories}
               units={taskUnits}

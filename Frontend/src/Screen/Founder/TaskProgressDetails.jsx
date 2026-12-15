@@ -78,6 +78,8 @@ export default function TaskProgressDetails({
   onTaskUpdated,
   onDeleteTask,
   onAddMembers,
+  // Opens straight on the progress update (the task list's Update button); Back then returns to the list.
+  startInProgressUpdate = false,
 }) {
   const { t } = useTranslation();
   const taskPhotoInputRef = useRef(null);
@@ -90,7 +92,7 @@ export default function TaskProgressDetails({
   const [taskPhotos, setTaskPhotos] = useState([]);
   const [uploadingTaskPhotos, setUploadingTaskPhotos] = useState(false);
   const [removingPhotoId, setRemovingPhotoId] = useState("");
-  const [showProgressUpdate, setShowProgressUpdate] = useState(false);
+  const [showProgressUpdate, setShowProgressUpdate] = useState(startInProgressUpdate);
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [savingAssignees, setSavingAssignees] = useState(false);
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
@@ -329,7 +331,7 @@ export default function TaskProgressDetails({
     return <TaskProgressUpdate
       task={task}
       canEdit={taskCanEdit}
-      onBack={() => setShowProgressUpdate(false)}
+      onBack={() => (startInProgressUpdate ? onBackRef.current?.() : setShowProgressUpdate(false))}
       onSaved={async (updatedTask) => {
         let taskRefreshError;
         try {

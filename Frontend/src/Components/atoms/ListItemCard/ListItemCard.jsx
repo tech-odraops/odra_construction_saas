@@ -10,9 +10,11 @@ export default function ListItemCard({
   onMore,
   moreLabel = "More actions",
   onClick,
+  action,
 }) {
   const handleKeyDown = (event) => {
-    if (!onClick) return;
+    // Keys on an inner button (action, More) belong to that button.
+    if (!onClick || event.target !== event.currentTarget) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onClick(event);
@@ -21,7 +23,7 @@ export default function ListItemCard({
 
   return (
     <article
-      className={`list-item-card${onClick ? " list-item-card--interactive" : ""}`}
+      className={`list-item-card${onClick ? " list-item-card--interactive" : ""}${action ? " list-item-card--with-action" : ""}`}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
@@ -63,7 +65,12 @@ export default function ListItemCard({
         ))}
       </div>
 
-      {onMore ? (
+      {action ? (
+        // Clicks on the action don't open the card.
+        <div className="list-item-card__action" onClick={(event) => event.stopPropagation()}>
+          {action}
+        </div>
+      ) : onMore ? (
         <button
           className="list-item-card__more"
           type="button"
@@ -127,6 +134,7 @@ export function ListItemCardList({
                     moreLabel={item.moreLabel || `More actions for ${item.title || item.id}`}
                     onMore={item.onMore}
                     onClick={item.onClick}
+                    action={item.action}
                   />
                   {(item.sectionDate || item.date || item.created) && (
                     <div className="list-item-card-list__date">

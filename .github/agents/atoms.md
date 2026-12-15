@@ -288,8 +288,9 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 ### ListItemCard
 
 - Source: `Frontend/src/Components/atoms/ListItemCard/ListItemCard.jsx` (`ListItemCard` and `ListItemCardList`)
-- Use it for clickable list rows such as the indent and deliveries lists.
+- Use it for clickable list rows such as the indent, deliveries and task lists.
 - Below 900px the title and status chips share one row (More button on the right), and the details sit under a divider in content-sized columns spread across the card, label above value, with a detail's `sub` (for example the created date) after the value, separated by a dot.
+- `action`: an optional button (for example the task list's "+ Update" button, the same MUI button as the material list's Update) shown on the right in place of the More button. Clicks on it don't open the card; the button handles its own `onClick`. Keys pressed on inner buttons no longer trigger the card's `onClick`.
 - The More button renders only when `onMore` is given (horizontal `more-horiz` Icon); otherwise an empty spacer keeps the columns aligned.
 - Each entry in `statuses` takes `label`, plus optional `status`, `tone` and `variant`, which are passed to StatusChips. Use `variant: "compact"` with a `tone` for document statuses so list rows match the detail pages.
 
@@ -316,7 +317,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Renders only on project module routes (`/founder/project/:id`, `/founder/projects/:id/*`, `/site-engineer/projects/:id/*`); returns `null` elsewhere.
 - Inside `AppLayout` it is portalled into a slot under the scrolling content area, so it stays at the bottom of the viewport, right of the sidebar, level with the Logout row. Both use `--bottom-bar-height`. Outside `AppLayout` (e.g. Storybook) it renders inline as a sticky footer.
 - Props: `children`, `align` (`end` default, `between`, `start`), `className`, `aria-label` (default "Page actions").
-- `floatingOnPhone`: below 900px the bar loses its background and border and its buttons float over the bottom-right of the content, just above the bottom nav, like a floating action button. Use it for a page's single Add/Create action (Add Task, Add Material, Create Indent, New GRN); step forms keep the full bar. The project content area gets bottom padding automatically so the last item isn't covered.
+- `floatingOnPhone`: below 900px the bar loses its background and border and its buttons float over the bottom-right of the content, just above the bottom nav, like a floating action button. Use it for a page's single Add/Create action (Add Task, Add Material, Create Indent); step forms keep the full bar. The project content area gets bottom padding automatically so the last item isn't covered.
 - Render at most one per page. The scroll area shrinks automatically, so no extra bottom padding is needed.
 
   ```jsx

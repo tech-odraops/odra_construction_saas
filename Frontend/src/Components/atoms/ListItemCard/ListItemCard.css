@@ -138,6 +138,16 @@
   color: var(--color-organization-profile-text);
 }
 
+/* An action button (e.g. Update) takes the More button's place and sizes to its content. */
+.list-item-card--with-action {
+  grid-template-columns: var(--list-item-card-identity-width) minmax(0, 1fr) auto;
+}
+
+.list-item-card__action {
+  justify-self: end;
+  align-self: center;
+}
+
 .list-item-card--interactive {
   cursor: pointer;
 }
@@ -186,8 +196,13 @@
     padding-block: var(--list-item-card-detail-padding-end);
   }
 
+  .list-item-card--with-action {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
   .list-item-card__more,
-  .list-item-card__more-spacer {
+  .list-item-card__more-spacer,
+  .list-item-card__action {
     grid-column: 2;
     grid-row: 1;
   }
