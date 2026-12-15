@@ -62,6 +62,11 @@
   font-size: var(--font-body-font-size);
 }
 
+/* Groups the project, completion and stat cards; one card on desktop. */
+.project-mobile__summary {
+  display: contents;
+}
+
 /* Project card */
 .project-mobile__project {
   display: flex;
@@ -330,24 +335,89 @@
   font-size: var(--font-body-font-size);
 }
 
-/* Stock and issue rows */
-.project-mobile__stock,
-.project-mobile__issue {
+/* Stock rows: name | quantity | bar | chip on the first line, the state under the quantity. */
+.project-mobile__stock {
   --dot-color: var(--color-dashboard-stat-completed-accent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name qty"
+    ". state"
+    "bar chip";
+  align-items: center;
+  gap: var(--bottom-nav-item-gap) var(--dashboard-gap);
+}
+
+.project-mobile__stock--below { --dot-color: var(--palette-primary-main); }
+.project-mobile__stock--out { --dot-color: var(--palette-error-main); }
+.project-mobile__stock--none { --dot-color: var(--gray-400); }
+
+.project-mobile__stock-name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  gap: var(--home-dashboard-compact-gap);
+  min-width: 0;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Its two lines become grid items, so the rest of the row lines up with the quantity. */
+.project-mobile__stock-qty {
+  display: contents;
+}
+
+.project-mobile__stock-qty strong {
+  grid-area: qty;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.project-mobile__stock-qty small {
+  grid-area: state;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+.project-mobile__stock-bar {
+  grid-area: bar;
+  position: relative;
+  /* Lets the minimum-stock marker reach past the bar; the fill keeps its rounded ends. */
+  overflow: visible;
+}
+
+.project-mobile__stock-bar > span {
+  background: var(--dot-color);
+}
+
+.project-mobile__stock-marker {
+  position: absolute;
+  top: calc(-1 * var(--bottom-nav-item-gap));
+  bottom: calc(-1 * var(--bottom-nav-item-gap));
+  border-inline-start: var(--dashboard-border-width) dashed var(--gray-400);
+}
+
+.project-mobile__stock .status-chip {
+  grid-area: chip;
+  justify-self: end;
+}
+
+.project-mobile__section-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--home-dashboard-compact-gap);
+  border-top: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+/* Issue rows */
+.project-mobile__issue {
+  --dot-color: var(--palette-primary-main);
   display: flex;
   align-items: center;
   gap: var(--home-dashboard-compact-gap);
 }
 
-.project-mobile__stock--below,
-.project-mobile__stock--out { --dot-color: var(--palette-error-main); }
-.project-mobile__stock--none { --dot-color: var(--gray-400); }
-
-.project-mobile__stock .project-mobile__bar span {
-  background: var(--dot-color);
-}
-
-.project-mobile__issue { --dot-color: var(--palette-primary-main); }
 .project-mobile__issue--overdue { --dot-color: var(--palette-error-main); }
 
 .project-mobile__dot {
@@ -358,30 +428,20 @@
   border-radius: var(--pill-radius);
 }
 
-.project-mobile__stock-name,
 .project-mobile__issue-body {
   display: grid;
+  flex: 1;
   min-width: 0;
   font-size: var(--font-body-font-size);
   font-weight: var(--font-weight-semibold);
 }
 
-.project-mobile__stock-name {
-  flex: 0 0 40%;
-}
-
-.project-mobile__issue-body {
-  flex: 1;
-}
-
-.project-mobile__stock-name span,
 .project-mobile__issue-body span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.project-mobile__stock-name small,
 .project-mobile__issue-body small {
   color: var(--color-dashboard-muted-text);
   font-size: var(--font-caption-font-size);
@@ -469,4 +529,88 @@ button.project-mobile__report:focus-visible {
 .project-mobile__issue-action .button-atom__icon {
   width: var(--icon-sm);
   height: var(--icon-sm);
+}
+
+/* Desktop: summary card on top, then two columns of sections */
+@media (min-width: 900px) {
+  .project-mobile {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "header header"
+      "summary summary"
+      "tasks stock"
+      "report issues";
+    gap: var(--dashboard-gap);
+  }
+
+  .project-mobile__header { grid-area: header; }
+  .project-mobile__tasks { grid-area: tasks; }
+  .project-mobile__stock-alerts { grid-area: stock; }
+  .project-mobile__recent-report { grid-area: report; }
+  .project-mobile__issues { grid-area: issues; }
+
+  .project-mobile__summary {
+    grid-area: summary;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1.5fr);
+    align-items: center;
+    gap: var(--dashboard-gap);
+    padding: var(--dashboard-gap);
+    background: var(--color-dashboard-header-surface);
+    border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+    border-radius: var(--dashboard-container-radius);
+  }
+
+  .project-mobile__summary .project-mobile__card {
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .project-mobile__completion {
+    flex-direction: column;
+    gap: var(--home-dashboard-compact-gap);
+    text-align: center;
+  }
+
+  .project-mobile__ring {
+    width: var(--project-overview-desktop-ring-size);
+    height: var(--project-overview-desktop-ring-size);
+  }
+
+  .project-mobile__stats {
+    gap: 0;
+    padding-inline-start: var(--dashboard-gap);
+    border-inline-start: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  }
+
+  .project-mobile__summary .project-mobile__stat {
+    padding-inline: var(--dashboard-gap);
+  }
+
+  .project-mobile__summary .project-mobile__stat + .project-mobile__stat {
+    border-inline-start: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  }
+
+  .project-mobile__stat-label {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .project-mobile__stat-label svg {
+    font-size: var(--icon-lg);
+  }
+
+  .project-mobile__stat strong {
+    font-size: var(--font-h6-font-size);
+  }
+
+  .project-mobile__stock {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.2fr) auto;
+    grid-template-areas:
+      "name qty bar chip"
+      ". state . .";
+    row-gap: 0;
+  }
 }

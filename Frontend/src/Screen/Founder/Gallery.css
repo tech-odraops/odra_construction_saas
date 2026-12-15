@@ -224,11 +224,8 @@
   opacity: 1;
 }
 
-.gallery-image-overlay .MuiTypography-root {
-  overflow: hidden;
-  font-size: 0.75rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.gallery-image-name {
+  font-size: var(--font-caption-font-size);
 }
 
 .gallery-file-table-wrap {
@@ -280,11 +277,6 @@
 
 .gallery-file-project {
   max-width: 14rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.gallery-file-name span {
   overflow: hidden;
   text-overflow: ellipsis;
 }

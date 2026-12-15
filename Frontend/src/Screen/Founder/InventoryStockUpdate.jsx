@@ -14,7 +14,7 @@ import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
 import Button from "../../Components/atoms/Button/Button";
-import { Icon } from "../../Components/atoms/Icon/Icon";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import axios from "../../utils/axiosInstance";
 
 const surfaceSx = {
@@ -79,29 +79,8 @@ export default function InventoryStockUpdate({
   };
 
   return (
-    <Box>
-      <Paper
-        component="button"
-        type="button"
-        onClick={onBack}
-        sx={{
-          ...surfaceSx,
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          gap: 1,
-          p: 1.25,
-          mb: 1.5,
-          textAlign: "left",
-          cursor: "pointer",
-          color: "var(--color-organization-profile-text)"
-        }}
-      >
-        <Icon variant="arrow-back" size="md" gradient={null} />
-        <Typography component="span" sx={{ fontWeight: "var(--font-weight-bold)" }}>
-          Update Stock
-        </Typography>
-      </Paper>
+    <Box sx={{ display: "grid", gap: 1.5 }}>
+      <FormStepHeader eyebrow="Inventory" title="Update Stock" backLabel="Back to material list" backDisabled={saving} onBack={onBack} />
       <Paper component="form" onSubmit={submit} sx={{ ...surfaceSx, overflow: "hidden" }}>
         <Box sx={{
           display: "grid",

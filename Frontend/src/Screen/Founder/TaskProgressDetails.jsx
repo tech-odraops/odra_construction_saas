@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Tooltip, Typography, useMediaQuery } from "@mui/material";
+import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -27,6 +27,7 @@ import {
   removeTaskAssignee,
   uploadTaskAttachments,
 } from "../../services/taskService";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 function InfoCell({ icon, label, children }) {
   return (
@@ -395,8 +396,6 @@ export default function TaskProgressDetails({
                     return (
                       <Box key={personId} className="task-progress-assignee-item">
                         <Tooltip
-                          arrow
-                          placement="top"
                           title={(
                             <Box sx={{ display: "grid", gap: 0.25, color: "inherit" }}>
                               <Typography component="span" sx={{ color: "inherit", fontSize: 13, fontWeight: 700 }}>{name}</Typography>

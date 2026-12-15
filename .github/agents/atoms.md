@@ -266,6 +266,26 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   </Dialog>
   ```
 
+### Tooltip
+
+- Source: `Frontend/src/Components/atoms/Tooltip/Tooltip.jsx`
+- Styles: `Frontend/src/Components/atoms/Tooltip/Tooltip.css`
+- Import:
+
+  ```jsx
+  import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
+  ```
+
+- Use it for every tooltip instead of the MUI Tooltip. It opens on hover, keyboard focus and tap; a tap outside, Escape or scrolling closes it. The bubble is fixed to the viewport, so scrolling or clipped containers don't hide it, and it respects `prefers-reduced-motion`.
+- Props: `title` (text or a small node), `placement` (`top`, the default, which flips below when there is no room; `bottom`; or `right`, as in the sidebar), `truncate` (cuts the children off with an ellipsis, makes them focusable and only opens when the text is actually cut off), `className`, `children`.
+- Without `truncate`, wrap one element, preferably focusable (a button or link), so keyboard users can reach it; it gets `aria-describedby` while the tooltip is open. The wrapper adds no box of its own.
+- Sizing and layer come from `--tooltip-*` (`sizing` in `themePrimitives.js`).
+
+  ```jsx
+  <Tooltip title={item.name} truncate>{item.name}</Tooltip>
+  <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label="More actions" aria-disabled="true" /></Tooltip>
+  ```
+
 ### Skeleton
 
 - Source: `Frontend/src/Components/atoms/Skeleton/Skeleton.jsx`

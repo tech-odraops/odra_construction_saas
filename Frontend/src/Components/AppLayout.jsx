@@ -1,6 +1,6 @@
 import React, { Suspense } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Box, Tooltip, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
@@ -15,6 +15,7 @@ import AppBottomNav from "./molecules/AppBottomNav/AppBottomNav";
 import NavbarActionsSlotContext from "./molecules/NavbarActionsSlot/NavbarActionsSlotContext";
 import BottomActionBarSlotContext from "./molecules/BottomActionBar/BottomActionBarSlotContext";
 import { logoutUser } from "../services/authService";
+import Tooltip from "./atoms/Tooltip/Tooltip";
 
 const contractorMenuItems = [
   { label: "Home", path: "/founder/home", Icon: HomeOutlinedIcon },
@@ -61,7 +62,7 @@ export default function AppLayout() {
           const active = pathname === path || pathname.startsWith(`${path}/`);
           if (comingSoon) {
             return (
-              <Tooltip key={path} title="Coming soon" arrow placement="right">
+              <Tooltip key={path} title="Coming soon" placement="right">
                 <Box
                   role="link"
                   tabIndex={0}

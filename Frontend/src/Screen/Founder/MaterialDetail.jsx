@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Tooltip } from "@mui/material";
 import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import { Icon } from "../../Components/atoms/Icon/Icon";
@@ -8,6 +7,7 @@ import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import axios from "../../utils/axiosInstance";
 import "./MaterialDetail.css";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 const PAGE_SIZE = 20;
 const LOCATION_LABELS = { project_site: "Project Inventory", warehouse: "Warehouse Inventory", holder: "Member Inventory" };
@@ -77,8 +77,8 @@ export default function MaterialDetail({ item, location, reloadKey = 0, onBack, 
         <h1>{item.name}</h1>
         <StatusChips variant="compact" tone="orange" label={LOCATION_LABELS[location.type] || "Inventory"} />
         <span className="material-detail__heading-actions">
-          <Tooltip title="Under development" arrow enterTouchDelay={0}><RoundIconButton icon="document" aria-label="Material document" aria-disabled="true" /></Tooltip>
-          <Tooltip title="Under development" arrow enterTouchDelay={0}><RoundIconButton icon="more-vert" aria-label={`More actions for ${item.name}`} aria-disabled="true" /></Tooltip>
+          <Tooltip title="Under development"><RoundIconButton icon="document" aria-label="Material document" aria-disabled="true" /></Tooltip>
+          <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label={`More actions for ${item.name}`} aria-disabled="true" /></Tooltip>
         </span>
       </header>
 
@@ -111,7 +111,7 @@ export default function MaterialDetail({ item, location, reloadKey = 0, onBack, 
           </div>
         </DetailSection>
 
-        <DetailSection flush title="Stock History" meta={<Tooltip title="Under development" arrow enterTouchDelay={0}><span><Button variant="outlined" size="compact" aria-disabled="true" onClick={(event) => event.preventDefault()}>Filters</Button></span></Tooltip>}>
+        <DetailSection flush title="Stock History" meta={<Tooltip title="Under development"><span><Button variant="outlined" size="compact" aria-disabled="true" onClick={(event) => event.preventDefault()}>Filters</Button></span></Tooltip>}>
           <div className="material-detail__table" role="table" aria-label={`Stock history for ${item.name}`} aria-busy={loading || undefined}>
             <div className="material-detail__row material-detail__row--head" role="row">
               <span role="columnheader">Entry</span><span role="columnheader">Before</span><span role="columnheader">Qty</span><span role="columnheader">In Stock</span>
@@ -139,7 +139,7 @@ export default function MaterialDetail({ item, location, reloadKey = 0, onBack, 
       <footer className="material-detail__footer">
         {canCreateIndent
           ? <Button variant="outlined" onClick={() => onCreateIndent(materialId)}>Create Indent</Button>
-          : <Tooltip title="Indents are raised for project sites" arrow><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Create Indent</Button></span></Tooltip>}
+          : <Tooltip title="Indents are raised for project sites"><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Create Indent</Button></span></Tooltip>}
         <Button variant="contained" onClick={onUpdateStock}>Update Stock</Button>
       </footer>
     </div>
