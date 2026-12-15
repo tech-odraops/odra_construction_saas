@@ -25,6 +25,7 @@ const {
 const {
   accessibleIndent,
   emitIndentUpdate,
+  notifyProjectMembers,
   handleError,
   idOf,
   loadMaterialLines,
@@ -337,6 +338,19 @@ const emitPurchaseOrderIndent = (req, location, indent, action) => {
   if (indent) emitIndentUpdate(req, location, indent, action);
 };
 
+// Drafts are not announced; a PO is announced when it is created open or issued.
+const notifyPurchaseOrderCreated = (req, location, purchaseOrder) => {
+  if (!purchaseOrder || purchaseOrder.status === "draft") return;
+  notifyProjectMembers(req, location, {
+    type: "purchase_order_created",
+    title: "Purchase order created",
+    body: `${purchaseOrder.poNumber} for ${location?.name || "project site"}`,
+    data: { purchaseOrderId: String(purchaseOrder._id) }
+  });
+};
+
+exports.notifyPurchaseOrderCreated = notifyPurchaseOrderCreated;
+
 exports.createPurchaseOrderInternal = createPurchaseOrderInternal;
 
 exports.nextPurchaseOrderNumber = async (req, res) => {
@@ -374,6 +388,7 @@ exports.createPurchaseOrder = async (req, res) => {
       session
     }));
     emitPurchaseOrderIndent(req, result.location, result.indent, "purchase_order_created");
+    notifyPurchaseOrderCreated(req, result.location, result.purchaseOrder);
     return res.status(201).json({ success: true, purchaseOrder: result.purchaseOrder });
   } catch (error) {
     await removeAttachmentFiles(attachments.map((item) => item.key));
@@ -509,6 +524,7 @@ exports.issuePurchaseOrder = async (req, res) => {
       return { purchaseOrder, indent, location };
     });
     emitPurchaseOrderIndent(req, result.location, result.indent, "purchase_order_created");
+    notifyPurchaseOrderCreated(req, result.location, result.purchaseOrder);
     return res.status(200).json({ success: true, purchaseOrder: result.purchaseOrder });
   } catch (error) {
     return handleError(res, error);

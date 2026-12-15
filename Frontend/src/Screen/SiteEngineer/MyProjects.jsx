@@ -61,17 +61,8 @@ export default function MyProjects() {
     if (!socketRef.current) return;
 
     const handleProjectAssigned = (data) => {
+      // The app-wide notification toast already announces the assignment.
       setProjects((prev) => [...prev, data.newProject]);
-      toast.info(
-        `New project assigned: ${data.newProject.title} by Founder`,
-        {
-          onClick: () => {
-            if (data.newProject?._id) {
-              navigate(`/site-engineer/projects/${data.newProject._id}`);
-            }
-          },
-        },
-      );
     };
 
     const handleProjectDeleted = (data) => {
