@@ -320,8 +320,7 @@ export default function InventoryList({
       )}
 
       {tab === 0 ? (
-        // On phones the Add Material button floats, so leave room for it under the last card.
-        <Box sx={{ display: "grid", gap: 1, pb: { xs: "var(--bottom-bar-height)", sm: 0 } }}>
+        <Box sx={{ display: "grid", gap: 1 }}>
           {loading && Array.from({ length: 3 }, (_, index) => (
             <Paper key={`stock-skeleton-${index}`} aria-hidden="true" sx={{ ...surfaceSx, px: 1.75, py: 1.25 }}>
               <Skeleton animation="wave" width="40%" height={20} />
@@ -350,16 +349,16 @@ export default function InventoryList({
                 cursor: "pointer",
                 "&:hover, &:focus-visible": { borderColor: "var(--color-dashboard-nav-active-border)", outline: "none" },
                 display: "grid",
-                gridTemplateColumns: { xs: "minmax(0, 1fr) auto", sm: "minmax(190px, 1fr) minmax(140px, 1fr) minmax(170px, 1fr) auto" },
+                gridTemplateColumns: { xs: "minmax(0, 1fr) auto", md: "minmax(190px, 1fr) minmax(140px, 1fr) minmax(170px, 1fr) auto" },
                 // Phones: name + Update on top, item code/UOM + stock below.
-                gridTemplateAreas: { xs: '"name action" "meta stock"', sm: "none" },
+                gridTemplateAreas: { xs: '"name action" "meta stock"', md: "none" },
                 alignItems: "center",
-                gap: { xs: 1, sm: 2 },
-                px: { xs: 1.25, sm: 1.75 },
+                gap: { xs: 1, md: 2 },
+                px: { xs: 1.25, md: 1.75 },
                 py: 1.25
               }}
             >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0, gridArea: { xs: "name", sm: "auto" } }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0, gridArea: { xs: "name", md: "auto" } }}>
                 <Box sx={{
                   width: 48,
                   height: 48,
@@ -381,11 +380,11 @@ export default function InventoryList({
                   </Typography>
                 </Box>
               </Box>
-              <Box sx={{ gridArea: { xs: "meta", sm: "auto" }, display: { xs: "flex", sm: "block" }, flexWrap: "wrap", alignItems: "center", gap: 1, minWidth: 0, borderLeft: { sm: "1px solid var(--color-dashboard-border)" }, pl: { sm: 2.5 }, "& .MuiTypography-root": { fontSize: { xs: "var(--font-caption-font-size)", sm: "inherit" } } }}>
+              <Box sx={{ gridArea: { xs: "meta", md: "auto" }, display: { xs: "flex", md: "block" }, flexWrap: "wrap", alignItems: "center", gap: 1, minWidth: 0, borderLeft: { md: "1px solid var(--color-dashboard-border)" }, pl: { md: 2.5 }, "& .MuiTypography-root": { fontSize: { xs: "var(--font-caption-font-size)", md: "inherit" } } }}>
                 <Typography color="text.secondary">Item code: {item.itemCode || "—"}</Typography>
-                <Typography color="text.secondary" sx={{ borderLeft: { xs: "1px solid var(--color-dashboard-border)", sm: 0 }, pl: { xs: 1, sm: 0 } }}>UOM: {item.unit || "-"}</Typography>
+                <Typography color="text.secondary" sx={{ borderLeft: { xs: "1px solid var(--color-dashboard-border)", md: 0 }, pl: { xs: 1, md: 0 } }}>UOM: {item.unit || "-"}</Typography>
               </Box>
-              <Box sx={{ gridArea: { xs: "stock", sm: "auto" }, textAlign: { xs: "right", sm: "left" } }}>
+              <Box sx={{ gridArea: { xs: "stock", md: "auto" }, textAlign: { xs: "right", md: "left" } }}>
                 <Typography sx={{ fontWeight: "var(--font-weight-bold)", color: "var(--color-organization-profile-text)" }}>
                   In stock: {displayQuantity(item.availableQuantity)} {item.unit}
                 </Typography>
@@ -401,10 +400,10 @@ export default function InventoryList({
                 onClick={(event) => { event.stopPropagation(); setUpdatingItem(item); }}
                 onKeyDown={(event) => event.stopPropagation()}
                 sx={{
-                  gridArea: { xs: "action", sm: "auto" },
+                  gridArea: { xs: "action", md: "auto" },
                   justifySelf: "end",
-                  py: { xs: 0.25, sm: 0.75 },
-                  fontSize: { xs: "var(--font-caption-font-size)", sm: "inherit" },
+                  py: { xs: 0.25, md: 0.75 },
+                  fontSize: { xs: "var(--font-caption-font-size)", md: "inherit" },
                   borderColor: "var(--color-dashboard-border)",
                   color: "var(--palette-primary-main)",
                   textTransform: "none",

@@ -33,6 +33,13 @@ const getId = (value) => (value && typeof value === "object" ? value._id : value
 const formatDate = (value) => value
   ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value))
   : "-";
+// Leaves out the year when it is the current year (e.g. "12 Nov").
+const formatShortDate = (value) => {
+  if (!value) return "-";
+  const date = new Date(value);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(date);
+};
 
 const STATUS_LABELS = { open: "Open", closed: "Closed", deleted: "Deleted" };
 const DELIVERY_LABELS = { not_delivered: "Not Delivered", partially_delivered: "Partially Delivered", delivered: "Delivered" };
@@ -63,6 +70,7 @@ const toIndentRow = (indent) => {
     id: indent.indentNumber || "Indent",
     createdBy: indent.requestedBy?.name || "—",
     created: formatDate(indent.createdAt),
+    createdShort: formatShortDate(indent.createdAt),
     expected: formatDate(indent.requiredDate),
     material: first ? `${first.materialName}${rest.length ? ` +${rest.length} more` : ""}` : "—",
     status: STATUS_LABELS[indent.status] || indent.status,
@@ -342,7 +350,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
       title: item.id,
       statuses: item.status ? [{ label: item.status, tone: INDENT_STATUS_TONES[item.status] || "gray", variant: "compact" }] : [],
       details: [
-        { label: "Created By", value: item.createdBy, sub: item.created },
+        { label: "Created By", value: item.createdBy, sub: item.createdShort },
         { label: "Expected Delivery", value: item.expected },
         { label: "Material", value: item.material },
       ],
@@ -423,10 +431,10 @@ export default function Material({ embedded = false, projectId, projectName, soc
             {!indentsLoading && <ListItemCardList sections={indentSections} />}
             {!indentsLoading && indents.length === 0 && <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>No indents found for this project.</Paper>}
           </Box>
-          <BottomActionBar aria-label="Indent actions">
+          <BottomActionBar aria-label="Indent actions" floatingOnPhone>
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setCreatingIndent(true)} disabled={loading || !selectedLocationId}>Create Indent</Button>
           </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <><SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} onDetailOpenChange={setDeliveryDetailsOpen} />
-          {!deliveryDetailsOpen && <BottomActionBar aria-label="Site GRN actions">
+          {!deliveryDetailsOpen && <BottomActionBar aria-label="Site GRN actions" floatingOnPhone>
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setGrnCreateTrigger((value) => value + 1)} disabled={!selectedLocationId || loading}>New GRN</Button>
           </BottomActionBar>}</>}
         </> : <InventoryList

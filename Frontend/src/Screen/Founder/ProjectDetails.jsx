@@ -170,8 +170,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [socket, setSocket] = useState(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
-  // Phones get the compact overview and the chat icon in the app navbar.
-  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+  // Phones and tablets get the compact overview and the chat icon in the app navbar.
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const navbarActionsSlot = useContext(NavbarActionsSlotContext);
   const chatInNavbar = isPhone && Boolean(navbarActionsSlot);
   const projectListPath = isSiteEngineer ? "/site-engineer/projects" : "/founder/project";
@@ -323,11 +323,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         </Typography>
       </Box>
 
-          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2.25, flexWrap: { xs: "nowrap", sm: "wrap" } }}>
+          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1.5, mb: 2.25, flexWrap: { xs: "nowrap", md: "wrap" } }}>
         <Box
           sx={{
             flex: 1,
-            minWidth: { xs: 0, sm: 260 },
+            minWidth: { xs: 0, md: 260 },
             maxWidth: 700,
             display: "flex",
             alignItems: "center",
@@ -403,7 +403,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               fontSize: 15,
               minWidth: 128,
               // Display-only for now; hidden on phones so search and filter fit on one line.
-              display: { xs: "none", sm: "inline-flex" },
+              display: { xs: "none", md: "inline-flex" },
               overflow: "hidden",
               transition: "box-shadow 0.2s ease, border-color 0.2s ease",
               "&:hover": {
@@ -448,7 +448,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       </Box>
 
       {/* Phones: tighter chips so all filters fit on two lines, each line filled edge to edge. */}
-      <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, sm: 1.25 }, flexWrap: "wrap", "& > *": { flex: { xs: "1 1 auto", sm: "0 0 auto" }, whiteSpace: "nowrap" }, mb: 2.5 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.5, md: 1.25 }, flexWrap: "wrap", "& > *": { flex: { xs: "1 1 auto", md: "0 0 auto" }, whiteSpace: "nowrap" }, mb: 2.5 }}>
         {["In Progress", "Task with Work order", "Delayed", "Task open issue"].map((filter) => {
           // Work order has no data to filter on yet, so it stays display-only.
           const isToggle = filter !== "Task with Work order";
@@ -473,11 +473,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               border: "1px solid #dfe3e6",
               borderRadius: "8px",
               background: "#ffffff",
-              px: { xs: 0.75, sm: 1.5 },
+              px: { xs: 0.75, md: 1.5 },
               py: 0,
               color: "#111827",
               fontWeight: 600,
-              fontSize: { xs: "var(--font-task-filter-chip-mobile-font-size)", sm: 12 },
+              fontSize: { xs: "var(--font-task-filter-chip-mobile-font-size)", md: 12 },
               overflow: "hidden",
               transition: "border-color 0.2s ease, box-shadow 0.2s ease",
               "&:hover": {
@@ -486,7 +486,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               },
             }}
           >
-            <Box component="span" sx={{ px: { xs: 0, sm: 0.3 }, py: 0.55, display: "inline-flex", alignItems: "center" }}>
+            <Box component="span" sx={{ px: { xs: 0, md: 0.3 }, py: 0.55, display: "inline-flex", alignItems: "center" }}>
               {filter}
             </Box>
           </Box>
@@ -521,7 +521,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               py: 0,
               color: "#111827",
               fontWeight: 600,
-              fontSize: { xs: "var(--font-task-filter-chip-mobile-font-size)", sm: 12 },
+              fontSize: { xs: "var(--font-task-filter-chip-mobile-font-size)", md: 12 },
               overflow: "hidden",
               cursor: "pointer",
               fontFamily: "inherit",
@@ -529,13 +529,13 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               "&:hover": { borderColor: "#f97316", boxShadow: "0 0 0 1px rgba(249,115,22,0.12)" },
             }}
           >
-            <Box component="span" sx={{ flex: 1, justifyContent: "center", px: { xs: 0.75, sm: 1.2 }, py: 0.55, display: "inline-flex", alignItems: "center" }}>
+            <Box component="span" sx={{ flex: 1, justifyContent: "center", px: { xs: 0.75, md: 1.2 }, py: 0.55, display: "inline-flex", alignItems: "center" }}>
               {filter}
               {filter === "Schedule" && scheduleFilter.length > 0 ? ` (${scheduleFilter.length})` : ""}
               {filter === "Status" && statusFilter.length > 0 ? ` (${statusFilter.length})` : ""}
               {filter === "Category" && categoryFilter.length > 0 ? ` (${categoryFilter.length})` : ""}
             </Box>
-            <Box component="span" sx={{ width: { xs: 18, sm: 22 }, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#111827", fontSize: 12, borderLeft: "1px solid #e5e7eb", height: "100%" }}>
+            <Box component="span" sx={{ width: { xs: 18, md: 22 }, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#111827", fontSize: 12, borderLeft: "1px solid #e5e7eb", height: "100%" }}>
               <ExpandMoreOutlinedIcon sx={{ fontSize: 16 }} />
             </Box>
           </Box>
@@ -686,12 +686,12 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               "&:hover": { borderColor: "#ff9b75", boxShadow: "0 2px 8px rgba(249, 115, 22, 0.08)" },
             }}
           >
-            <Box className="task-list-row__main" sx={{ display: "flex", alignItems: "center", gap: 2.25, minWidth: 0, flex: 1 }}>
+            <Box className="task-list-row__main" sx={{ display: "flex", alignItems: "center", gap: "var(--task-list-main-gap)", minWidth: 0, flex: 1 }}>
               <Box
                 sx={{
-                  width: 28,
-                  height: 28,
-                  minWidth: 28,
+                  width: "var(--task-list-index-size)",
+                  height: "var(--task-list-index-size)",
+                  minWidth: "var(--task-list-index-size)",
                   borderRadius: "50%",
                   background: "#f2f4f7",
                   color: "#475467",
@@ -717,62 +717,14 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             <Box className="task-list-row__meta" sx={{ display: "flex", alignItems: "center", gap: 1.4, flexShrink: 0 }}>
               {task.status === "Completed" ? (
                 <>
-                  <Box
-                    sx={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 0.5,
-                      px: 1.1,
-                      py: 0.5,
-                      borderRadius: "6px",
-                      background: "#ebf9ef",
-                      color: "#1f9d63",
-                      fontWeight: 700,
-                      fontSize: 12,
-                    }}
-                  >
-                    <Box component="span" sx={{ fontSize: 13 }}>✓</Box>
-                    <Box component="span">Completed</Box>
-                  </Box>
-
-                  <Box
-                    sx={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 0.4,
-                      px: 1,
-                      py: 0.5,
-                      borderRadius: "6px",
-                      background: "#ffe5e5",
-                      color: "#dc2626",
-                      fontWeight: 700,
-                      fontSize: 12,
-                    }}
-                  >
-                    <Box component="span" sx={{ fontSize: 13 }}>!</Box>
-                    <Box component="span">2 Open issues</Box>
-                  </Box>
-
+                  <StatusChips status="completed" label="Completed" tone="green" variant="compact" />
+                  {task.openIssueCount > 0 && (
+                    <StatusChips status="open-issues" label={`${task.openIssueCount} Open issue${task.openIssueCount === 1 ? "" : "s"}`} tone="red" variant="compact" />
+                  )}
                   <Box component="span" sx={{ color: "#4b5563", fontSize: 12, whiteSpace: "nowrap" }}>{task.issueRange}</Box>
                 </>
               ) : (
-                <Box
-                  sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    minWidth: 52,
-                    px: 1,
-                    py: 0.45,
-                    borderRadius: "6px",
-                    background: "#fef1d5",
-                    color: "#b86b00",
-                    fontWeight: 700,
-                    fontSize: 12,
-                  }}
-                >
-                  {task.progress}%
-                </Box>
+                <StatusChips status="ongoing" label={`${task.progress}%`} tone="orange" variant="compact" />
               )}
 
               <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
@@ -805,7 +757,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         ))}
       </Box>
 
-      <BottomActionBar aria-label="Task actions">
+      <BottomActionBar aria-label="Task actions" floatingOnPhone>
         <Button variant="contained" size="compact" startIcon={<AddOutlinedIcon />} onClick={() => setShowCreateTask(true)}>Add Task</Button>
       </BottomActionBar>
     </Box>

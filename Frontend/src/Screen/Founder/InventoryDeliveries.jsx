@@ -281,7 +281,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
           <h2>{order?.poNumber || "Purchase order"}</h2>
           {order && <Chip entry={poStatusChip(order)} />}
           <span className="deliveries-heading-actions">
-            <Tooltip title="Under development" arrow><RoundIconButton icon="document" aria-label="Purchase order document" aria-disabled="true" /></Tooltip>
+            <Tooltip title="Under development" arrow enterTouchDelay={0}><RoundIconButton icon="document" aria-label="Purchase order document" aria-disabled="true" /></Tooltip>
             <RoundIconButton icon="more-vert" aria-label={`More actions for ${order?.poNumber || "purchase order"}`} aria-haspopup="dialog" disabled={!order} onClick={() => setActionsOrder(order)} />
           </span>
         </div>

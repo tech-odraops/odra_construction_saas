@@ -71,7 +71,7 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
   const [dateRangeError, setDateRangeError] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const formId = useId();
-  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("sm"));
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [unitsManagerOpen, setUnitsManagerOpen] = useState(false);
 
   const assignedEngineer = siteEngineers.find((engineer) => String((typeof engineer === "object" ? engineer?._id : engineer) || "") === String(assignee));

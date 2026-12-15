@@ -76,6 +76,7 @@ export default function AppNavbar({
   onMobileMenuClick,
   onLogout,
   actionsSlotRef,
+  drawerItems,
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -142,6 +143,8 @@ export default function AppNavbar({
       { label: t("navbar.all_projects"), path: "/founder/project", icon: FolderOpenOutlinedIcon },
       { label: t("navbar.workers"), path: "/founder/workers", icon: GroupsOutlinedIcon },
     ];
+  // The app layout passes its sidebar items so the phone drawer matches the sidebar.
+  const mobileDrawerItems = drawerItems ? drawerItems.filter((item) => !item.comingSoon) : menuItems;
   const homePath = siteEngineer ? "/site-engineer/home" : "/founder/home";
   const profilePath = siteEngineer ? "/site-engineer/profile" : "/founder/organization-profile";
   const accountMenuOpen = Boolean(accountMenuAnchor);
@@ -164,9 +167,13 @@ export default function AppNavbar({
           {showMobileNavigation && (
             <Button
               iconOnly
+              border={false}
+              hover={false}
               edge="start"
               color="inherit"
               className="icon-button-atom--mobile-menu contractor-mobile-menu"
+              aria-label="Open menu"
+              aria-expanded={openDrawer}
               sx={{ display: { xs: "inline-flex", md: "none" } }}
               onClick={() => {
                 if (onMobileMenuClick) {
@@ -219,7 +226,7 @@ export default function AppNavbar({
             {actionsSlotRef && <span ref={actionsSlotRef} className="contractor-navbar-actions" />}
 
             {/* Notifications: not available yet */}
-            <Tooltip title="Notifications coming soon" arrow>
+            <Tooltip title="Notifications coming soon" arrow enterTouchDelay={0}>
               <Button
                 iconOnly
                 border={false}
@@ -333,7 +340,7 @@ export default function AppNavbar({
             <Box sx={{ textAlign: "start", mb: 2 }}>
               <div className="contractor-wordmark drawer-wordmark"
                 onClick={() => {
-                  navigate("/founder/home");
+                  navigate(homePath);
                   setOpenDrawer(false);
                 }}
               >ODRA<span>OPS</span></div>
@@ -344,17 +351,18 @@ export default function AppNavbar({
 
             {/* MENU ITEMS */}
             <List>
-              {menuItems.map((item) => (
+              {mobileDrawerItems.map((item) => (
                   <ListItem
                     key={item.label}
-                    onClick={() => {
-                      navigate(item.path);
-                      setOpenDrawer(false);
-                    }}
+                    component={Link}
+                    to={item.path}
+                    onClick={() => setOpenDrawer(false)}
                     sx={{
                       borderRadius: 2,
                       mb: 1,
                       cursor: "pointer",
+                      color: "inherit",
+                      textDecoration: "none",
                       "&:hover": {
                         backgroundColor: "action.hover",
                       },

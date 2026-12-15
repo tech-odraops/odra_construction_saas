@@ -159,9 +159,9 @@ export default function AppLayout() {
               dashboard
               siteEngineer={isSiteEngineer}
               sticky={isProjectDetails}
-              showMobileNavigation={false}
               onLogout={logout}
               actionsSlotRef={setNavbarActionsSlot}
+              drawerItems={menuItems}
             />
             <Box component="main" className="dashboard-content-scroll" sx={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", borderLeft: "1px solid var(--color-dashboard-border)", boxSizing: "border-box", p: isGalleryPage ? "22px" : 0 }}>
               <Suspense fallback={<PageLoader />}>

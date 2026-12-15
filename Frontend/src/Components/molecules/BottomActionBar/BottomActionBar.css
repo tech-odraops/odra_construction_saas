@@ -35,8 +35,13 @@
   display: none;
 }
 
-/* floatingOnPhone: on phones the bar's buttons float over the bottom-right of the content. */
-@media (max-width: 599.98px) {
+/* floatingOnPhone: below desktop the bar's buttons float over the bottom-right of the content. */
+@media (max-width: 899.98px) {
+  /* Room under the last item so the floating button doesn't cover it. */
+  .dashboard-content-scroll:has(~ .bottom-action-bar-slot > .bottom-action-bar--float-phone) .project-overview-content {
+    padding-bottom: var(--bottom-bar-height);
+  }
+
   .bottom-action-bar-slot:has(> .bottom-action-bar--float-phone) {
     position: relative;
     border: 0;

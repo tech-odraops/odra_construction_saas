@@ -686,6 +686,17 @@
   }
 }
 
+/* Phones and tablets: no illustration, the form takes the full width. */
+@media (max-width: 899.98px) {
+  .report-form-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .report-sticky-panel {
+    display: none;
+  }
+}
+
 @media (max-width: 680px) {
   .report-entry-dialog .MuiDialog-paper {
     width: 300px;
@@ -827,8 +838,8 @@
   display: none;
 }
 
-/* Phones (matches the MUI sm breakpoint used by ProjectDetails). */
-@media (max-width: 599.98px) {
+/* Phones and tablets (matches the MUI md breakpoint used by ProjectDetails). */
+@media (max-width: 899.98px) {
   .report-breadcrumb {
     display: block;
     margin: 0 0 var(--bottom-nav-item-gap);

@@ -93,6 +93,7 @@
   --font-list-item-card-sub-line-height: 1.1rem;
   --font-list-item-card-value-font-size: 0.9375rem;
   --font-list-item-card-value-line-height: 1.35rem;
+  --font-navbar-avatar-mobile-font-size: 1rem;
   --font-popup-message-font-size: 0.875rem;
   --font-popup-message-font-weight: 600;
   --font-popup-message-line-height: 1.125rem;
@@ -263,6 +264,8 @@
   --status-chip-padding-block: 0.5rem;
   --status-chip-padding-inline: 1rem;
   --status-chip-radius: 999px;
+  --task-list-index-size: 1.75rem;
+  --task-list-main-gap: 1.125rem;
   --toggle-gap: 1.25rem;
   --toggle-thumb-border-radius: 50%;
   --toggle-thumb-offset: 1.25rem;

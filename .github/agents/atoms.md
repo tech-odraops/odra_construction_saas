@@ -250,6 +250,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
 - MUI pickers or menus inside it must not portal to `body` (the dialog sits in the top layer), for example `SelectProps={{ MenuProps: { disablePortal: true } }}`.
 - Children render only while open. The body is a grid with `--dialog-gap` between items.
+- Below 900px it opens as a bottom sheet: full width, rounded top corners, sliding up, with the footer buttons sharing the width. MUI dialogs get the same bottom-sheet layout from the theme (`customizations/feedback.jsx`), except `fullScreen` ones.
 
   ```jsx
   <Dialog
@@ -288,6 +289,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 
 - Source: `Frontend/src/Components/atoms/ListItemCard/ListItemCard.jsx` (`ListItemCard` and `ListItemCardList`)
 - Use it for clickable list rows such as the indent and deliveries lists.
+- Below 900px the title and status chips share one row (More button on the right), and the details sit under a divider in content-sized columns spread across the card, label above value, with a detail's `sub` (for example the created date) after the value, separated by a dot.
 - The More button renders only when `onMore` is given (horizontal `more-horiz` Icon); otherwise an empty spacer keeps the columns aligned.
 - Each entry in `statuses` takes `label`, plus optional `status`, `tone` and `variant`, which are passed to StatusChips. Use `variant: "compact"` with a `tone` for document statuses so list rows match the detail pages.
 
@@ -314,7 +316,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Renders only on project module routes (`/founder/project/:id`, `/founder/projects/:id/*`, `/site-engineer/projects/:id/*`); returns `null` elsewhere.
 - Inside `AppLayout` it is portalled into a slot under the scrolling content area, so it stays at the bottom of the viewport, right of the sidebar, level with the Logout row. Both use `--bottom-bar-height`. Outside `AppLayout` (e.g. Storybook) it renders inline as a sticky footer.
 - Props: `children`, `align` (`end` default, `between`, `start`), `className`, `aria-label` (default "Page actions").
-- `floatingOnPhone`: below 600px the bar loses its background and border and its buttons float over the bottom-right of the content, like a floating action button (used by the inventory Add Material button). Leave room under the last list item (for example `pb: var(--bottom-bar-height)` on phones) so it isn't covered.
+- `floatingOnPhone`: below 900px the bar loses its background and border and its buttons float over the bottom-right of the content, just above the bottom nav, like a floating action button. Use it for a page's single Add/Create action (Add Task, Add Material, Create Indent, New GRN); step forms keep the full bar. The project content area gets bottom padding automatically so the last item isn't covered.
 - Render at most one per page. The scroll area shrinks automatically, so no extra bottom padding is needed.
 
   ```jsx
@@ -327,7 +329,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 ### NavbarActionsSlot (molecule)
 
 - Source: `Frontend/src/Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext.js`
-- `AppLayout` exposes a spot in the app navbar (left of the bell) through this context. A screen reads it with `useContext` and portals its own action there with `createPortal`, for example the project page's chat icon on phones. The spot is hidden while empty, and the value is `null` outside `AppLayout`.
+- `AppLayout` exposes a spot in the app navbar (left of the bell) through this context. A screen reads it with `useContext` and portals its own action there with `createPortal`, for example the project page's chat icon on phones and tablets. The spot is hidden while empty, and the value is `null` outside `AppLayout`.
 
 ### AppBottomNav (molecule)
 
