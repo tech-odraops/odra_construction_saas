@@ -26,6 +26,7 @@ import InventoryList from "./InventoryList";
 import SiteGrnPanel from "./SiteGrnPanel";
 import CreateIndentWorkflow from "./CreateIndentWorkflow";
 import axios from "../../utils/axiosInstance";
+import { formatShortDate } from "../../utils/formatShortDate";
 import usePopup from "../../contexts/usePopup";
 
 const surfaceSx = { bgcolor: "var(--color-dashboard-surface)", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--dashboard-container-radius)", boxShadow: "none" };
@@ -33,13 +34,6 @@ const getId = (value) => (value && typeof value === "object" ? value._id : value
 const formatDate = (value) => value
   ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value))
   : "-";
-// Leaves out the year when it is the current year (e.g. "12 Nov").
-const formatShortDate = (value) => {
-  if (!value) return "-";
-  const date = new Date(value);
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(date);
-};
 
 const STATUS_LABELS = { open: "Open", closed: "Closed", deleted: "Deleted" };
 const DELIVERY_LABELS = { not_delivered: "Not Delivered", partially_delivered: "Partially Delivered", delivered: "Delivered" };
@@ -108,7 +102,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [creatingPO, setCreatingPO] = React.useState(false);
   const [poStep, setPoStep] = React.useState(1);
   const [deliveryDetailsOpen, setDeliveryDetailsOpen] = React.useState(false);
-  const [grnCreateTrigger, setGrnCreateTrigger] = React.useState(0);
 
   const loadCatalogAndLocations = useCallback(async () => {
     setLoading(true);
@@ -433,10 +426,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
           </Box>
           <BottomActionBar aria-label="Indent actions" floatingOnPhone>
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setCreatingIndent(true)} disabled={loading || !selectedLocationId}>Create Indent</Button>
-          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <><SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} onDetailOpenChange={setDeliveryDetailsOpen} />
-          {!deliveryDetailsOpen && <BottomActionBar aria-label="Site GRN actions" floatingOnPhone>
-            <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setGrnCreateTrigger((value) => value + 1)} disabled={!selectedLocationId || loading}>New GRN</Button>
-          </BottomActionBar>}</>}
+          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
         </> : <InventoryList
           locations={inventoryLocations}
           selectedLocationId={inventoryLocationId}

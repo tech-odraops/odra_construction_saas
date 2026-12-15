@@ -550,6 +550,13 @@ main,
  }
 }
 
+/* App layout: phones navigate with the bottom nav, so the menu button is tablet-only. */
+@media (max-width: 599.98px) {
+  .contractor-mobile-menu--tablet {
+    display: none !important;
+  }
+}
+
 .contractor-wordmark {
   color: #202326;
   cursor: pointer;
@@ -3823,27 +3830,6 @@ main,
   .project-reports-section .view-report-button {
     grid-column: 1 / -1;
     width: 100%;
-  }
-
-  .task-list-row {
-    flex-wrap: wrap;
-  }
-
-  .task-list-row__main {
-    flex-basis: 100% !important;
-    align-items: flex-start !important;
-  }
-
-  /* Chips start under the task name, past the number badge. */
-  .task-list-row__meta {
-    width: 100%;
-    flex-wrap: wrap;
-    box-sizing: border-box;
-    padding-left: calc(var(--task-list-index-size) + var(--task-list-main-gap));
-  }
-
-  .task-list-row__meta > :last-child {
-    margin-left: auto;
   }
 }
 
