@@ -8,6 +8,7 @@ export default function Dialog({
   title,
   subtitle,
   closeLabel,
+  closeIcon = "multiply",
   closeDisabled = false,
   actions,
   size = "sm",
@@ -53,7 +54,7 @@ export default function Dialog({
             {title && <h2 id={titleId} className="dialog-atom__title">{title}</h2>}
             {subtitle && <p className="dialog-atom__subtitle">{subtitle}</p>}
           </div>
-          {closeLabel && <Button variant="outlined" border={false} iconOnly icon="multiply" aria-label={closeLabel} disabled={closeDisabled} onClick={onClose} />}
+          {closeLabel && <Button variant="outlined" border={false} iconOnly icon={closeIcon} aria-label={closeLabel} disabled={closeDisabled} onClick={onClose} />}
         </div>}
         <div className={["dialog-atom__body", bodyClassName].filter(Boolean).join(" ")}>{children}</div>
         {actions && <div className="dialog-atom__actions">{actions}</div>}

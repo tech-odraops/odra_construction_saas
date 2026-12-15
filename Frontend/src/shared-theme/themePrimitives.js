@@ -372,6 +372,7 @@ export const sizing = {
   roundIconButtonRadius: "50%",
   dashboardStatIconSize: "2.5rem",
   dashboardProjectIconSize: "2.75rem",
+  homeDashboardStatIconSize: "3.25rem",
   homeDashboardProgressHeight: "0.375rem",
   homeDashboardCompactGap: "0.5rem",
   homeDashboardSearchMaxWidth: "40rem",

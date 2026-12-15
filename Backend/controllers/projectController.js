@@ -1115,11 +1115,21 @@ exports.updateMiscellaneousStatus = async (req, res) => {
 
 };
 
-// edit title
+// Accepts YYYY-MM-DD or a full ISO date. Returns null when the value is not a real date.
+const parseProjectDate = (value) => {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(T.+)?$/.test(value)) return null;
+    const day = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
+    const date = new Date(value);
+    if (Number.isNaN(day.getTime()) || Number.isNaN(date.getTime())) return null;
+    // Rejects days that roll over, such as 2026-02-30.
+    return day.toISOString().slice(0, 10) === value.slice(0, 10) ? date : null;
+};
+
+// edit title, and optionally the start and end dates
 exports.updateProjectTitle = async (req, res) => {
     try {
         const { projectId } = req.params;
-        const { title } = req.body;
+        const { title, startDate, endDate } = req.body;
         const { organizationId } = req.user;
 
         if (!mongoose.isValidObjectId(projectId)) {
@@ -1133,6 +1143,24 @@ exports.updateProjectTitle = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Project title is required"
+            });
+        }
+
+        const nextStartDate = startDate === undefined ? undefined : parseProjectDate(startDate);
+        if (nextStartDate === null) {
+            return res.status(400).json({
+                success: false,
+                message: "Start date is not valid"
+            });
+        }
+
+        // null clears the end date.
+        const clearsEndDate = endDate === null;
+        const nextEndDate = endDate === undefined || clearsEndDate ? undefined : parseProjectDate(endDate);
+        if (nextEndDate === null) {
+            return res.status(400).json({
+                success: false,
+                message: "End date is not valid"
             });
         }
 
@@ -1158,6 +1186,22 @@ exports.updateProjectTitle = async (req, res) => {
         }
 
         project.title = title.trim();
+        if (nextStartDate) project.startDate = nextStartDate;
+        if (nextEndDate) project.endDate = nextEndDate;
+        if (clearsEndDate) project.endDate = null;
+
+        // Compared by day, because stored dates can carry a time.
+        const dayOf = (date) => date.toISOString().slice(0, 10);
+        if (
+            (nextStartDate || nextEndDate) &&
+            project.startDate && project.endDate &&
+            dayOf(project.endDate) < dayOf(project.startDate)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "End date cannot be before the start date"
+            });
+        }
 
         await project.save();
 

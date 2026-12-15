@@ -72,7 +72,6 @@
 
 .add-material__extra-icon {
   flex-shrink: 0;
-  background-color: var(--palette-primary-main);
 }
 
 /* Groups inside the Additional Details dialog */

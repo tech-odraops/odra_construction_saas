@@ -98,7 +98,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   import { Icon } from "../../Components/atoms/Icon/Icon";
   ```
 
-- Use a name from `ICON_NAMES`. Available names include `add-user-male`, `calendar`, `check-mark`, `done`, `file`, `lock`, `multiply`, `pencil`, `plus-math`, `spinner`, `user`, and `worker`.
+- Use a name from `ICON_NAMES`. Available names include `add-user-male`, `building`, `calendar`, `check-mark`, `close`, `done`, `file`, `lock`, `multiply`, `pencil`, `plus-math`, `spinner`, `tower-crane`, `user`, and `worker`.
 - `size` supports `xs`, `sm`, `md`, `lg`, `xl`, `xxl`, and `button`.
 - `gradient` supports `primary`, `inverted`, `disabled`, and `success`; pass `gradient={null}` when the SVG sprite should be used without the gradient background.
 - Decorative icons are `aria-hidden` by default. Supply `label` when the icon itself conveys information.
@@ -247,7 +247,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Use it for every modal form or confirmation instead of the MUI Dialog. It uses the native `<dialog>` with `showModal()`, so focus moves into it, the page behind is inert, and Escape asks to close.
-- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
+- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeIcon` (icon name for that button, default `multiply`; `close` is a thin × that takes the text color), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
 - MUI pickers or menus inside it must not portal to `body` (the dialog sits in the top layer), for example `SelectProps={{ MenuProps: { disablePortal: true } }}`.
 - Children render only while open. The body is a grid with `--dialog-gap` between items.
 - Below 900px it opens as a bottom sheet: full width, rounded top corners, sliding up, with the footer buttons sharing the width. MUI dialogs get the same bottom-sheet layout from the theme (`customizations/feedback.jsx`), except `fullScreen` ones.
