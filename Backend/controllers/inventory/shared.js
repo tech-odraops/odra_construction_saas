@@ -3,7 +3,8 @@ const InventoryIndent = require("../../models/InventoryIndent");
 const InventoryMaterial = require("../../models/InventoryMaterial");
 const User = require("../../models/user");
 const { uploadAttachment, deleteImage, getImageUrl } = require("../../services/s3Service");
-const { sendToUser, projectUrlForRole } = require("../../services/notification.service");
+const { sendToUser, notifyUsers, projectUrlForRole } = require("../../services/notification.service");
+const Project = require("../../models/project");
 const { InventoryError, fail, getAccessibleLocation } = require("../../utils/inventoryWorkflow");
 const {
   applyIndentStatuses,
@@ -265,8 +266,36 @@ const notifyIndentAssignee = async (req, indent, location, action) => {
   }
 };
 
+// Push + in-app toast to the project's Founder and Site Engineers (not the actor).
+// Members come from the project in the actor's own organization, never from the request.
+const notifyProjectMembers = async (req, location, { type, title, body, data = {} }) => {
+  try {
+    if (!location?.projectId) return;
+    const project = await Project.findOne({
+      _id: location.projectId,
+      organizationId: req.user.organizationId
+    }).select("_id contractor siteEngineers").lean();
+    if (!project) return;
+    const projectId = String(project._id);
+    await notifyUsers({
+      io: req.app.get("io"),
+      organizationId: req.user.organizationId,
+      userIds: [project.contractor, ...(project.siteEngineers || [])],
+      excludeUserId: req.user.User_id,
+      type,
+      title,
+      body,
+      url: (role) => projectUrlForRole(role, projectId, { tab: "Material" }),
+      data: { ...data, projectId }
+    });
+  } catch (error) {
+    console.error(`${type} notification failed`, error.message);
+  }
+};
+
 module.exports = {
   accessibleIndent,
+  notifyProjectMembers,
   emitIndentUpdate,
   emitStockUpdate,
   emitToProject,

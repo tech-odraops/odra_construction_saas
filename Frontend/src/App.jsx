@@ -68,8 +68,9 @@ function NotificationHandler() {
   const role = useSelector(selectRole);
   const shownOverdueRef = useRef(new Map());
 
-  // Returns false if this task's overdue alert was already shown recently.
-  const claimOverdueAlert = useCallback((taskId) => {
+  // Returns false if this alert (task overdue by taskId, others by notificationId)
+  // was already shown recently.
+  const claimAlert = useCallback((taskId) => {
     if (!taskId) return true;
     const now = Date.now();
     const shownAt = shownOverdueRef.current.get(String(taskId));
@@ -85,7 +86,7 @@ function NotificationHandler() {
 
     const handleTaskOverdue = (payload = {}) => {
       if (!payload.taskId || !payload.projectId) return;
-      if (!claimOverdueAlert(payload.taskId)) return;
+      if (!claimAlert(payload.taskId)) return;
       const targetUrl = overdueTaskUrl(role, payload.projectId, payload.taskId);
 
       showPopup({
@@ -101,12 +102,30 @@ function NotificationHandler() {
       });
     };
 
+    // Project / task / issue / GRN / PO notifications. The push for the same
+    // action carries the same notificationId, so only one toast is shown.
+    const handleNotification = (payload = {}) => {
+      if (!payload.title) return;
+      if (!claimAlert(payload.notificationId)) return;
+      showPopup({
+        variant: "success",
+        title: payload.title,
+        message: payload.body || "",
+        onClick: (event) => {
+          if (event.target.closest?.(".popup__close")) return;
+          if (payload.url) navigate(payload.url);
+        },
+      });
+    };
+
     socket.on("task:overdue", handleTaskOverdue);
+    socket.on("notification:new", handleNotification);
     return () => {
       socket.off("task:overdue", handleTaskOverdue);
+      socket.off("notification:new", handleNotification);
       socket.disconnect();
     };
-  }, [isLogin, role, navigate, showPopup, claimOverdueAlert]);
+  }, [isLogin, role, navigate, showPopup, claimAlert]);
 
   useEffect(() => {
     // 1. Listen for background notification clicks sent via postMessage from Service Worker
@@ -135,7 +154,9 @@ function NotificationHandler() {
     // 2. Listen for push notifications while the app is in the foreground
     const unsubscribe = onForegroundMessage((payload) => {
       // Skip if the socket already showed this overdue alert.
-      if (payload.data?.type === "task_overdue" && !claimOverdueAlert(payload.data.taskId)) return;
+      if (payload.data?.type === "task_overdue" && !claimAlert(payload.data.taskId)) return;
+      // Skip if the socket already showed this notification as a toast.
+      if (payload.data?.notificationId && !claimAlert(payload.data.notificationId)) return;
 
       const title = payload.notification?.title || payload.data?.title || "ODRAOPS Notification";
       const body = payload.notification?.body || payload.data?.body || "";
@@ -156,7 +177,7 @@ function NotificationHandler() {
       }
       if (unsubscribe) unsubscribe();
     };
-  }, [navigate, showPopup, claimOverdueAlert]);
+  }, [navigate, showPopup, claimAlert]);
 
   return null;
 }

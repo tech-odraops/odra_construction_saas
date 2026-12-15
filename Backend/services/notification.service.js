@@ -1,5 +1,7 @@
+const crypto = require("crypto");
 const admin = require("../utils/firebase");
 const User = require("../models/user");
+const { userRoom } = require("../utils/socketRooms");
 
 const buildDataPayload = (data = {}) => {
     return Object.keys(data).reduce((acc, key) => {
@@ -145,7 +147,82 @@ const sendToTopic = async ({
 
 };
 
+/*
+ * Push (FCM) + in-app toast for one action.
+ * - Recipients are re-checked here: active users of the actor's organization only.
+ * - The actor never gets their own notification.
+ * - The socket event "notification:new" shows the in-app toast. The same
+ *   notificationId rides on the push, so an open app shows only one toast.
+ * - url is a string or (role) => string, for role-specific pages.
+ * Never throws: a failed notification must not fail the action.
+ */
+const notifyUsers = async ({
+    io,
+    organizationId,
+    userIds = [],
+    excludeUserId,
+    type,
+    title,
+    body,
+    url,
+    data = {}
+}) => {
+    try {
+        if (!organizationId) return;
+        const exclude = excludeUserId ? String(excludeUserId) : null;
+        const ids = [...new Set(
+            userIds
+                .map(id => (id && typeof id === "object" && id._id ? id._id : id))
+                .filter(Boolean)
+                .map(String)
+        )].filter(id => id !== exclude);
+        if (!ids.length) return;
+
+        const recipients = await User.find({
+            _id: { $in: ids },
+            organizationId,
+            status: "active"
+        }).select("_id role fcmToken").lean();
+        if (!recipients.length) return;
+
+        const notificationId = crypto.randomUUID();
+        const urlFor = role => (typeof url === "function" ? url(role) : url) || "";
+        const tokensByUrl = new Map();
+
+        recipients.forEach(user => {
+            const target = urlFor(user.role);
+            if (io) {
+                io.to(userRoom(user._id)).emit("notification:new", {
+                    notificationId,
+                    type,
+                    title,
+                    body,
+                    url: target
+                });
+            }
+            if (user.fcmToken) {
+                if (!tokensByUrl.has(target)) tokensByUrl.set(target, []);
+                tokensByUrl.get(target).push(user.fcmToken);
+            }
+        });
+
+        await Promise.allSettled(
+            [...tokensByUrl].map(([target, tokens]) =>
+                sendToUsers({
+                    tokens,
+                    title,
+                    body,
+                    data: { ...data, type, notificationId, url: target }
+                })
+            )
+        );
+    } catch (error) {
+        console.error(`Notification "${type}" failed:`, error.message);
+    }
+};
+
 module.exports = {
+    notifyUsers,
     sendToUser,
     sendToUsers,
     sendToTopic,

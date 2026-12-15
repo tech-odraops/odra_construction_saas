@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const mongoose = require("mongoose");
 const { emitToRooms } = require("../utils/socketRooms");
+const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
 const { Resend } = require("resend");
 
 const User = require("../models/user");
@@ -729,6 +730,18 @@ exports.assignSiteMember = async (req, res) => {
                 { userIds: [member._id] }
             );
         }
+
+        notifyUsers({
+            io,
+            organizationId,
+            userIds: [member._id],
+            excludeUserId: requesterId,
+            type: "project_assigned",
+            title: "New project assigned",
+            body: `${requester.name || "Founder"} assigned you to ${project.title}`,
+            url: role => projectUrlForRole(role, String(project._id)),
+            data: { projectId: String(project._id) }
+        });
 
         return res.status(200).json({
             success: true,

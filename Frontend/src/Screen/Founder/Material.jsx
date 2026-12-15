@@ -56,6 +56,10 @@ const INDENT_EVENT_MESSAGES = {
   goods_returned: "Material was returned to the vendor."
 };
 
+// These already arrive as a push + app-wide toast (notification:new), so the
+// screen only refreshes for them instead of showing a second popup.
+const APP_NOTIFIED_INDENT_ACTIONS = new Set(["purchase_order_created", "goods_received"]);
+
 const toIndentRow = (indent) => {
   const [first, ...rest] = indent.items || [];
   return {
@@ -179,7 +183,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
     if (!socket) return undefined;
     const handleIndentUpdated = (event) => {
       if (String(event.locationId) !== String(selectedLocationId)) return;
-      if (String(event.actorId) !== String(currentUserId)) {
+      if (String(event.actorId) !== String(currentUserId) && !APP_NOTIFIED_INDENT_ACTIONS.has(event.action)) {
         showPopup({
           variant: "success",
           title: "Indent updated",
