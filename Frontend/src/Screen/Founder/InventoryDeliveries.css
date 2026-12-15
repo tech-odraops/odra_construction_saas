@@ -157,18 +157,6 @@
   margin-left: auto;
 }
 
-.deliveries-financial-note {
-  display: flex;
-  align-items: center;
-  gap: var(--deliveries-section-padding);
-  box-sizing: border-box;
-  min-height: var(--deliveries-financial-note-height);
-  padding: var(--deliveries-value-gap) var(--dashboard-gap);
-  color: var(--color-dashboard-muted-text);
-  background: var(--gray-100);
-  border-radius: var(--dashboard-container-radius);
-}
-
 .deliveries-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
