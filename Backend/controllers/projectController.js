@@ -1,4 +1,5 @@
 const Project = require('../models/project');
+const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
 const User = require('../models/user');
 const Report = require('../models/report');
 const Worker = require('../models/Worker');
@@ -137,7 +138,7 @@ exports.createProject = async (req, res) => {
             organizationId,
             role: creatorRole,
             status: "active"
-        }).select("_id role");
+        }).select("_id role name");
 
         if (!creator) {
             return res.status(403).json({
@@ -243,6 +244,21 @@ exports.createProject = async (req, res) => {
                 }
             }
         });
+
+        // A Site Engineer created the project: tell the Founder.
+        if (creatorRole === "Site Engineer") {
+            notifyUsers({
+                io: req.app.get("io"),
+                organizationId,
+                userIds: [founderId],
+                excludeUserId: creatorId,
+                type: "project_created",
+                title: "New project created",
+                body: `${creator.name || "A site engineer"} created ${newProject.title}`,
+                url: role => projectUrlForRole(role, String(newProject._id)),
+                data: { projectId: String(newProject._id) }
+            });
+        }
 
         return res.status(201).json({
             success: true,

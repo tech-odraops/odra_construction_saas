@@ -27,6 +27,7 @@ const {
     removeUserFromTaskRoom,
     clearRoom
 } = require("../utils/socketRooms");
+const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
 const { shouldResetOverdueFlag } = require("../jobs/overdueTaskJob");
 
 // Create a new task
@@ -319,6 +320,18 @@ exports.createTask = async (req, res) => {
         }, {
             userIds: [founderId, creatorId, ...(createdTask.assignees || [])],
             taskId: createdTask._id
+        });
+
+        notifyUsers({
+            io: req.app.get("io"),
+            organizationId,
+            userIds: createdTask.assignees || [],
+            excludeUserId: creatorId,
+            type: "task_assigned",
+            title: "New task assigned",
+            body: `${createdTask.taskNumber} · ${createdTask.title}`,
+            url: role => projectUrlForRole(role, String(createdTask.projectId), { taskId: String(createdTask._id) }),
+            data: { projectId: String(createdTask.projectId), taskId: String(createdTask._id) }
         });
 
         return res.status(201).json({
@@ -1509,6 +1522,19 @@ exports.addTaskAssignees = async (req, res) => {
             }, {
                 userIds: recipientIds,
                 taskId: updatedTask._id
+            });
+
+            const taskProjectId = String(updatedTask.projectId?._id || updatedTask.projectId);
+            notifyUsers({
+                io: req.app.get("io"),
+                organizationId,
+                userIds: newlyAssignedIds,
+                excludeUserId: creatorId,
+                type: "task_assigned",
+                title: "New task assigned",
+                body: `${updatedTask.taskNumber} · ${updatedTask.title}`,
+                url: role => projectUrlForRole(role, taskProjectId, { taskId: String(updatedTask._id) }),
+                data: { projectId: taskProjectId, taskId: String(updatedTask._id) }
             });
         }
 

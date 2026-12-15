@@ -134,7 +134,7 @@ export default function HomeDashboard() {
         showPopup({ variant: "success", title: tr("report_received", "New report received"), message: data?.projectTitle || "" });
         return;
       }
-      showPopup({ variant: "success", title: tr("project_assigned", "New project assigned"), message: data?.newProject?.title || "" });
+      // The app-wide notification toast already announces the assignment.
       setReloadKey((key) => key + 1);
     };
     socket.on(event, handleEvent);

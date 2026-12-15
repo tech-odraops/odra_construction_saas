@@ -17,6 +17,7 @@ const {
     emitToRooms,
     taskParticipantIds
 } = require("../utils/socketRooms");
+const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
 
 // Create an issue for a task
 exports.createTaskIssue = async (req, res) => {
@@ -241,6 +242,19 @@ exports.createTaskIssue = async (req, res) => {
                 assignedEngineer._id
             ]),
             taskId: task._id
+        });
+
+        // The assignee and the Founder hear about a new issue (never the person who raised it).
+        notifyUsers({
+            io: req.app.get("io"),
+            organizationId,
+            userIds: [assignedEngineer._id, project.contractor],
+            excludeUserId: creatorId,
+            type: "task_issue_created",
+            title: "New issue raised",
+            body: `${populatedIssue.title} · ${task.taskNumber}`,
+            url: role => projectUrlForRole(role, String(project._id), { taskId: String(task._id) }),
+            data: { projectId: String(project._id), taskId: String(task._id), issueId: String(createdIssue._id) }
         });
 
         return res.status(201).json({
@@ -993,6 +1007,18 @@ exports.reassignTaskIssue = async (req, res) => {
                 newAssignee._id
             ]),
             taskId: task._id
+        });
+
+        notifyUsers({
+            io: req.app.get("io"),
+            organizationId,
+            userIds: [newAssignee._id],
+            excludeUserId: userId,
+            type: "task_issue_assigned",
+            title: "Issue assigned to you",
+            body: `${req.updatedIssue?.title || issue.title} · ${task.taskNumber}`,
+            url: role => projectUrlForRole(role, String(project._id), { taskId: String(task._id) }),
+            data: { projectId: String(project._id), taskId: String(task._id), issueId: String(issue._id) }
         });
 
         return res.status(200).json({

@@ -98,6 +98,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedTaskId = searchParams.get("taskId");
+  const linkedTab = searchParams.get("tab");
+  const linkedChat = searchParams.get("chat") === "1";
   const currentUserId = useSelector(selectUserId);
   const tabRole = isSiteEngineer ? "site-engineer" : "founder";
   const [openMiscModal, setOpenMiscModal] = useState(false);
@@ -183,6 +185,29 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     const tab = rail?.querySelector(".project-overview-rail-item.active");
     if (tab) rail.scrollLeft = tab.offsetLeft - (rail.clientWidth - tab.offsetWidth) / 2;
   }, [activeTab, loading]);
+
+  // Deep link from a notification (e.g. an indent push): open that tab.
+  useEffect(() => {
+    if (!linkedTab) return;
+    if (actionTabs.some((tab) => tab.label === linkedTab)) {
+      setActiveTab(linkedTab);
+      saveLastVisitedProjectTab(id, tabRole, linkedTab);
+    }
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      next.delete("tab");
+      return next;
+    }, { replace: true });
+  }, [linkedTab, id, tabRole, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Chat push: the chat opens from the link, then the flag is dropped from the URL.
+  const clearLinkedChat = useCallback(() => {
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      next.delete("chat");
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
 
   // Deep link from a notification (e.g. task overdue): open that task.
   useEffect(() => {
@@ -1016,11 +1041,15 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 participants={[project?.contractor, ...getAssignedSiteEngineers(project)].filter(Boolean)}
                 socket={socket}
                 iconOnly
+                autoOpen={linkedChat}
+                onAutoOpened={clearLinkedChat}
               />,
               navbarActionsSlot
             ) : <ChatModal
               projectId={id}
               participants={[project?.contractor, ...getAssignedSiteEngineers(project)].filter(Boolean)}
+              autoOpen={linkedChat}
+              onAutoOpened={clearLinkedChat}
               showIcon
               socket={socket}
               buttonClassName="project-overview-rail-chat"

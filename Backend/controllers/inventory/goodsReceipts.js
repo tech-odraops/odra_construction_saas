@@ -23,6 +23,7 @@ const {
 const {
   emitIndentUpdate,
   emitStockUpdate,
+  notifyProjectMembers,
   handleError,
   idOf,
   loadMaterialsById,
@@ -219,6 +220,12 @@ exports.createGoodsReceipt = async (req, res) => {
 
     if (result.indent) emitIndentUpdate(req, result.location, result.indent, "goods_received");
     emitStockUpdate(req, result.location, result.rows, { added: true });
+    notifyProjectMembers(req, result.location, {
+      type: "goods_receipt_created",
+      title: "Goods received",
+      body: `${result.receipt.grnNumber || "GRN"} against ${result.purchaseOrder.poNumber} at ${result.location?.name || "project site"}`,
+      data: { goodsReceiptId: String(result.receipt._id), purchaseOrderId: String(result.purchaseOrder._id) }
+    });
     return res.status(201).json({ success: true, receipt: result.receipt, purchaseOrder: result.purchaseOrder });
   } catch (error) {
     await removeAttachmentFiles(attachments.map((item) => item.key));

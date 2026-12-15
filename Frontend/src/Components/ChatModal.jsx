@@ -39,6 +39,8 @@ export default function ChatModal({
   buttonSx = {},
   buttonStyle = {},
   iconOnly = false,
+  autoOpen = false,
+  onAutoOpened,
 }) {
 
   const isLogin = useSelector(selectIsLogin);
@@ -125,6 +127,13 @@ export default function ChatModal({
     setOpen(true);
     markAsRead();
   };
+
+  // Opened from a chat push notification link.
+  React.useEffect(() => {
+    if (!autoOpen || !projectId) return;
+    handleOpen();
+    if (typeof onAutoOpened === "function") onAutoOpened();
+  }, [autoOpen, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleClose = async () => {
     await markAsRead();
