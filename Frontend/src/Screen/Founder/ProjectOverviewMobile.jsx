@@ -150,7 +150,7 @@ function useDashboardSection(fetchSection, projectId, errorMessage, refreshKey) 
 }
 
 // Project Overview dashboard: one column on phones, the desktop grid from 900px.
-export default function ProjectOverviewMobile({ project, projectId, homePath, onOpenTab, onOpenReport, onEdit }) {
+export default function ProjectOverviewMobile({ project, projectId, homePath, onOpenTab, onOpenReport, onEdit, membersCard }) {
   const completionSection = useDashboardSection(getOverallCompletion, projectId, "Could not load overall completion.", project?.endDate);
   const taskSection = useDashboardSection(getTaskProgress, projectId, "Could not load task progress.");
   const stockSection = useDashboardSection(getStockAlerts, projectId, "Could not load stock alerts.");
@@ -384,6 +384,8 @@ export default function ProjectOverviewMobile({ project, projectId, homePath, on
           </section>
 
       <RecentReport report={latestReport(project?.reports)} onViewAll={() => onOpenTab("Report")} onOpenReport={onOpenReport} />
+
+          {membersCard}
     </div>
   );
 }
