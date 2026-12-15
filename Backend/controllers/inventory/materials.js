@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const InventoryMaterial = require("../../models/InventoryMaterial");
 const InventoryPurchaseOrder = require("../../models/InventoryPurchaseOrder");
 const InventoryItem = require("../../models/inventoryItem");
+const MATERIAL_CATALOG = require("../../data/materialCatalog.json");
 const {
   assertProjectNotCompleted,
   fail,
@@ -22,6 +23,9 @@ const DEFAULT_CATEGORIES = [
   "Hardware",
   "Other"
 ];
+
+const CATALOG_CATEGORIES = [...new Set(MATERIAL_CATALOG.map((item) => item.category))];
+const CATALOG_LIMIT = 20;
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -124,7 +128,7 @@ exports.listCategories = async (req, res) => {
       category: { $nin: [null, ""] }
     });
     const seen = new Set();
-    const categories = [...DEFAULT_CATEGORIES, ...used.sort((a, b) => a.localeCompare(b))].filter((category) => {
+    const categories = [...DEFAULT_CATEGORIES, ...CATALOG_CATEGORIES, ...used.sort((a, b) => a.localeCompare(b))].filter((category) => {
       const key = category.trim().toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
@@ -134,6 +138,20 @@ exports.listCategories = async (req, res) => {
   } catch (error) {
     return handleError(res, error);
   }
+};
+
+// Standard construction materials (name, category, HSN codes, units) used to prefill the add form.
+exports.searchCatalog = (req, res) => {
+  const search = typeof req.query.search === "string" ? req.query.search.trim().toLowerCase() : "";
+  if (!search) return res.status(200).json({ success: true, items: [] });
+  const items = MATERIAL_CATALOG
+    .map((item) => ({ item, position: item.name.toLowerCase().indexOf(search) }))
+    .filter(({ position }) => position !== -1)
+    // Names that start with the search come first.
+    .sort((a, b) => Number(b.position === 0) - Number(a.position === 0) || a.item.name.localeCompare(b.item.name))
+    .slice(0, CATALOG_LIMIT)
+    .map(({ item }) => item);
+  return res.status(200).json({ success: true, items });
 };
 
 exports.createMaterial = async (req, res) => {

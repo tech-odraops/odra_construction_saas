@@ -3,10 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   InputAdornment,
   IconButton,
   Menu,
@@ -19,7 +15,6 @@ import {
   Typography
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import CloseIcon from "@mui/icons-material/Close";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import SearchIcon from "@mui/icons-material/Search";
@@ -27,6 +22,7 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import axios from "../../utils/axiosInstance";
 import { getId, stockRowView } from "../../utils/inventoryApi";
 import InventoryStockUpdate from "./InventoryStockUpdate";
+import AddNewMaterialForm from "./AddNewMaterialForm";
 import MaterialDetail from "./MaterialDetail";
 import InventorySelectorModal from "./InventorySelectorModal";
 import ActionButton from "../../Components/atoms/Button/Button";
@@ -38,8 +34,6 @@ const surfaceSx = {
   borderRadius: "var(--dashboard-container-radius)",
   boxShadow: "none"
 };
-
-const emptyMaterialForm = () => ({ name: "", unit: "", category: "", itemCode: "", quantity: "", unitPrice: "" });
 
 const displayQuantity = (quantity) =>
   Number(quantity || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -63,16 +57,13 @@ export default function InventoryList({
   const [inventorySearch, setInventorySearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [dialogError, setDialogError] = useState("");
+  const [addingMaterial, setAddingMaterial] = useState(false);
   const [updatingItem, setUpdatingItem] = useState(null);
   const [detailKey, setDetailKey] = useState("");
   const [detailReloadKey, setDetailReloadKey] = useState(0);
 
-  useEffect(() => { onDetailOpenChange?.(Boolean(detailKey || updatingItem)); }, [onDetailOpenChange, detailKey, updatingItem]);
+  useEffect(() => { onDetailOpenChange?.(Boolean(detailKey || updatingItem || addingMaterial)); }, [onDetailOpenChange, detailKey, updatingItem, addingMaterial]);
   useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
-  const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState(emptyMaterialForm);
 
   const selectedLocation = locations.find(
     (location) => String(location._id) === String(selectedLocationId)
@@ -141,59 +132,26 @@ export default function InventoryList({
     return matchesTab && matchesSearch && matchesFilter;
   }), [filter, search, tab, transfers]);
 
-  const openMaterialDialog = () => {
-    setDialogError("");
-    setForm(emptyMaterialForm());
-    setDialogOpen(true);
-  };
-
-  const closeMaterialDialog = () => {
-    if (saving) return;
-    setDialogOpen(false);
-  };
-
-  // Adds a catalogue material with optional opening stock at the selected location.
-  const submitMaterial = async (event) => {
-    event.preventDefault();
-    if (saving) return;
-    const quantity = form.quantity === "" ? 0 : Number(form.quantity);
-    if (!form.name.trim() || !Number.isFinite(quantity) || quantity < 0) {
-      setDialogError("Enter the material name and a quantity of zero or more.");
-      return;
-    }
-    if (quantity > 0 && (form.unitPrice === "" || !(Number(form.unitPrice) >= 0))) {
-      setDialogError("Enter a unit price for the opening stock.");
-      return;
-    }
-
-    setSaving(true);
-    setDialogError("");
-    try {
-      await axios.post("/inventory/materials", {
-        name: form.name.trim(),
-        unit: form.unit.trim() || "nos",
-        category: form.category.trim(),
-        itemCode: form.itemCode.trim(),
-        stock: {
-          locationId: selectedLocation._id,
-          openingQuantity: quantity,
-          unitPrice: quantity > 0 ? Number(form.unitPrice) : undefined
-        }
-      });
-      await loadInventory(selectedLocation._id);
-      setDialogOpen(false);
-    } catch (error) {
-      setDialogError(error.response?.data?.message || error.message || "Material could not be saved.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const tabLabels = ["Material List", "Transfer Order", "Transfer Requests"];
   const filters = tab === 0
     ? [["all", "All materials"], ["low", "Low stock"]]
     : [["all", "All statuses"], ...Array.from(new Set(transfers.map((entry) => entry.status)))
       .map((status) => [status, status.replaceAll("_", " ")])];
+
+  if (addingMaterial && selectedLocation) {
+    return (
+      <AddNewMaterialForm
+        locationId={selectedLocation._id}
+        eyebrow="Inventory"
+        onBack={() => setAddingMaterial(false)}
+        onSaved={async (_saved, { createNew }) => {
+          if (!createNew) setAddingMaterial(false);
+          // The material is saved; a failed refresh only leaves the list stale.
+          await loadInventory(selectedLocation._id).catch(() => {});
+        }}
+      />
+    );
+  }
 
   if (updatingItem) {
     return (
@@ -258,13 +216,13 @@ export default function InventoryList({
         {tabLabels.map((label) => <Tab key={label} label={label} />)}
       </Tabs>
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 1.25 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "nowrap", mb: 1.25 }}>
         <TextField
           size="small"
           placeholder={tab === 0 ? "Search materials..." : "Search transfers..."}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          sx={{ flex: "1 1 320px", "& .MuiOutlinedInput-root": { bgcolor: "var(--color-dashboard-surface)" } }}
+          sx={{ flex: "1 1 auto", minWidth: 0, "& .MuiOutlinedInput-root": { bgcolor: "var(--color-dashboard-surface)" } }}
           InputProps={{
             startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>
           }}
@@ -272,19 +230,19 @@ export default function InventoryList({
         <IconButton
           aria-label="Filter inventory"
           onClick={(event) => setFilterAnchor(event.currentTarget)}
-          sx={{ border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 44, height: 40 }}
+          sx={{ flexShrink: 0, border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 44, height: 40 }}
         >
           <FilterListIcon />
         </IconButton>
       </Box>
 
       {tab === 0 && (
-        <BottomActionBar aria-label="Inventory actions">
+        <BottomActionBar aria-label="Inventory actions" floatingOnPhone>
           <ActionButton
             variant="contained"
             size="compact"
             startIcon={<AddIcon />}
-            onClick={openMaterialDialog}
+            onClick={() => setAddingMaterial(true)}
             disabled={!selectedLocation || locationsLoading}
           >
             Add Material
@@ -349,14 +307,16 @@ export default function InventoryList({
                 cursor: "pointer",
                 "&:hover, &:focus-visible": { borderColor: "var(--color-dashboard-nav-active-border)", outline: "none" },
                 display: "grid",
-                gridTemplateColumns: { xs: "1fr auto", sm: "minmax(190px, 1fr) minmax(140px, 1fr) minmax(170px, 1fr) auto" },
+                gridTemplateColumns: { xs: "minmax(0, 1fr) auto", md: "minmax(190px, 1fr) minmax(140px, 1fr) minmax(170px, 1fr) auto" },
+                // Phones: name + Update on top, item code/UOM + stock below.
+                gridTemplateAreas: { xs: '"name action" "meta stock"', md: "none" },
                 alignItems: "center",
-                gap: { xs: 1, sm: 2 },
-                px: { xs: 1.25, sm: 1.75 },
+                gap: { xs: 1, md: 2 },
+                px: { xs: 1.25, md: 1.75 },
                 py: 1.25
               }}
             >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0, gridColumn: { xs: "1 / -1", sm: "auto" } }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0, gridArea: { xs: "name", md: "auto" } }}>
                 <Box sx={{
                   width: 48,
                   height: 48,
@@ -378,11 +338,11 @@ export default function InventoryList({
                   </Typography>
                 </Box>
               </Box>
-              <Box sx={{ gridColumn: { xs: "1 / -1", sm: "auto" }, borderLeft: { sm: "1px solid var(--color-dashboard-border)" }, pl: { sm: 2.5 } }}>
+              <Box sx={{ gridArea: { xs: "meta", md: "auto" }, display: { xs: "flex", md: "block" }, flexWrap: "wrap", alignItems: "center", gap: 1, minWidth: 0, borderLeft: { md: "1px solid var(--color-dashboard-border)" }, pl: { md: 2.5 }, "& .MuiTypography-root": { fontSize: { xs: "var(--font-caption-font-size)", md: "inherit" } } }}>
                 <Typography color="text.secondary">Item code: {item.itemCode || "—"}</Typography>
-                <Typography color="text.secondary">UOM: {item.unit || "-"}</Typography>
+                <Typography color="text.secondary" sx={{ borderLeft: { xs: "1px solid var(--color-dashboard-border)", md: 0 }, pl: { xs: 1, md: 0 } }}>UOM: {item.unit || "-"}</Typography>
               </Box>
-              <Box>
+              <Box sx={{ gridArea: { xs: "stock", md: "auto" }, textAlign: { xs: "right", md: "left" } }}>
                 <Typography sx={{ fontWeight: "var(--font-weight-bold)", color: "var(--color-organization-profile-text)" }}>
                   In stock: {displayQuantity(item.availableQuantity)} {item.unit}
                 </Typography>
@@ -398,7 +358,10 @@ export default function InventoryList({
                 onClick={(event) => { event.stopPropagation(); setUpdatingItem(item); }}
                 onKeyDown={(event) => event.stopPropagation()}
                 sx={{
+                  gridArea: { xs: "action", md: "auto" },
                   justifySelf: "end",
+                  py: { xs: 0.25, md: 0.75 },
+                  fontSize: { xs: "var(--font-caption-font-size)", md: "inherit" },
                   borderColor: "var(--color-dashboard-border)",
                   color: "var(--palette-primary-main)",
                   textTransform: "none",
@@ -487,29 +450,6 @@ export default function InventoryList({
         }}
       />
 
-      <Dialog open={dialogOpen} onClose={closeMaterialDialog} fullWidth maxWidth="xs">
-        <Box component="form" onSubmit={submitMaterial}>
-          <DialogTitle sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            Add material
-            <IconButton aria-label="Close dialog" onClick={closeMaterialDialog} disabled={saving}><CloseIcon /></IconButton>
-          </DialogTitle>
-          <DialogContent sx={{ display: "grid", gap: 1.5, pt: "8px !important" }}>
-            <TextField required label="Material name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} />
-            <TextField label="Unit" placeholder="nos" value={form.unit} onChange={(event) => setForm((current) => ({ ...current, unit: event.target.value }))} />
-            <TextField label="Category" value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value }))} />
-            <TextField label="Item code" value={form.itemCode} onChange={(event) => setForm((current) => ({ ...current, itemCode: event.target.value }))} />
-            <TextField label="Opening stock" type="number" inputProps={{ min: 0, step: "any" }} value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} />
-            <TextField label="Unit price" type="number" inputProps={{ min: 0, step: "any" }} value={form.unitPrice} onChange={(event) => setForm((current) => ({ ...current, unitPrice: event.target.value }))} helperText="Required with opening stock" />
-            {dialogError && <Alert severity="error">{dialogError}</Alert>}
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button onClick={closeMaterialDialog} disabled={saving}>Cancel</Button>
-            <Button type="submit" variant="contained" disabled={saving}>
-              {saving ? "Saving..." : "Add material"}
-            </Button>
-          </DialogActions>
-        </Box>
-      </Dialog>
     </Box>
   );
 }

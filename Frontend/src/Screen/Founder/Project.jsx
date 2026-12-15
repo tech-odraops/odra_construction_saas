@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axiosInstance from "../../utils/axiosInstance";
 import { Link, useNavigate } from "react-router-dom";
-import { Box, CircularProgress, Typography, Tabs, Tab, Tooltip } from "@mui/material";
+import { Box, CircularProgress, Typography, Tabs, Tab } from "@mui/material";
 import Button from "../../Components/atoms/Button/Button";
 import { Icon } from "../../Components/atoms/Icon/Icon";
 import { popupToast as toast } from "../../utils/popupToast.js";
@@ -9,6 +9,7 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteForeverRoundedIcon from "@mui/icons-material/DeleteForeverRounded";
 import { useTranslation } from "react-i18next";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 function ProjectBuildingIcon() {
   return (

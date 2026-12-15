@@ -2,7 +2,17 @@ const express = require("express");
 const { authen } = require("../middleware/tokenValidatorsMiddleware");
 const { validateRoles } = require("../middleware/roles");
 const attachments = require("../middleware/inventoryAttachmentUpload");
-const controller = require("../controllers/inventoryWorkflowController");
+const controller = Object.assign(
+  {},
+  require("../controllers/inventory/materials"),
+  require("../controllers/inventory/locations"),
+  require("../controllers/inventory/indents"),
+  require("../controllers/inventory/transfers"),
+  require("../controllers/inventory/vendors"),
+  require("../controllers/inventory/billingAddresses"),
+  require("../controllers/inventory/purchaseOrders"),
+  require("../controllers/inventory/goodsReceipts")
+);
 
 const router = express.Router();
 const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"])];
@@ -63,13 +73,21 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *                       estimatedQuantity: { type: number, minimum: 0 }
  *     responses:
  *       "201": { description: Material created; stockItem is set when stock details were sent. }
- *       "409": { description: Name + unit or item code already exists. }
+ *       "409": { description: A material with this name and unit already exists. }
  * /inventory/materials/categories:
  *   get:
  *     tags: [Inventory]
- *     summary: Default categories merged with categories already used in the organization
+ *     summary: Default and standard-catalogue categories merged with categories already used in the organization
  *     responses:
  *       "200": { description: Category names. }
+ * /inventory/materials/catalog:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Search the standard construction material list used to prefill a new material
+ *     parameters:
+ *       - { name: search, in: query, required: true, schema: { type: string }, description: Part of the material name, case ignored. }
+ *     responses:
+ *       "200": { description: "Up to 20 items, names starting with the search first: items[{ name, category, hsnCodes[], units[] }]." }
  * /inventory/materials/{materialId}:
  *   get:
  *     tags: [Inventory]
@@ -760,6 +778,7 @@ for (const path of [
 router.get("/materials", controller.listMaterials);
 router.post("/materials", controller.createMaterial);
 router.get("/materials/categories", controller.listCategories);
+router.get("/materials/catalog", controller.searchCatalog);
 router.get("/materials/:materialId", controller.getMaterial);
 router.patch("/materials/:materialId", controller.updateMaterial);
 router.get("/materials/:materialId/price-history", controller.getPriceHistory);

@@ -1,5 +1,4 @@
 import React from "react";
-import { Tooltip } from "@mui/material";
 import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import Button from "../../Components/atoms/Button/Button";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
@@ -9,6 +8,7 @@ import Input from "../../Components/atoms/Input/Input";
 import RadioButton from "../../Components/atoms/RadioButton/RadioButton";
 import { IndentStatusChip } from "./CreatePurchaseOrderStep1";
 import "./CreatePurchaseOrder.css";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 const NEW_OPTION = "__new__";
 const money = (value) => `\u20b9${value.toFixed(2)}`;
@@ -161,7 +161,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
         </div>
 
         <BottomActionBar align="between" aria-label="Purchase order actions">
-          <Tooltip title="Under development" arrow><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
+          <Tooltip title="Under development"><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
           <Button variant="contained" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
         </BottomActionBar>
       </div>

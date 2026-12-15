@@ -26,6 +26,7 @@ import InventoryList from "./InventoryList";
 import SiteGrnPanel from "./SiteGrnPanel";
 import CreateIndentWorkflow from "./CreateIndentWorkflow";
 import axios from "../../utils/axiosInstance";
+import { formatShortDate } from "../../utils/formatShortDate";
 import usePopup from "../../contexts/usePopup";
 
 const surfaceSx = { bgcolor: "var(--color-dashboard-surface)", border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--dashboard-container-radius)", boxShadow: "none" };
@@ -63,6 +64,7 @@ const toIndentRow = (indent) => {
     id: indent.indentNumber || "Indent",
     createdBy: indent.requestedBy?.name || "—",
     created: formatDate(indent.createdAt),
+    createdShort: formatShortDate(indent.createdAt),
     expected: formatDate(indent.requiredDate),
     material: first ? `${first.materialName}${rest.length ? ` +${rest.length} more` : ""}` : "—",
     status: STATUS_LABELS[indent.status] || indent.status,
@@ -100,7 +102,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [creatingPO, setCreatingPO] = React.useState(false);
   const [poStep, setPoStep] = React.useState(1);
   const [deliveryDetailsOpen, setDeliveryDetailsOpen] = React.useState(false);
-  const [grnCreateTrigger, setGrnCreateTrigger] = React.useState(0);
 
   const loadCatalogAndLocations = useCallback(async () => {
     setLoading(true);
@@ -342,7 +343,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
       title: item.id,
       statuses: item.status ? [{ label: item.status, tone: INDENT_STATUS_TONES[item.status] || "gray", variant: "compact" }] : [],
       details: [
-        { label: "Created By", value: item.createdBy, sub: item.created },
+        { label: "Created By", value: item.createdBy, sub: item.createdShort },
         { label: "Expected Delivery", value: item.expected },
         { label: "Material", value: item.material },
       ],
@@ -393,7 +394,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
     <Box sx={{ minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height))", p: embedded ? 0 : "var(--dashboard-surface-margin)", bgcolor: embedded ? "transparent" : "var(--color-dashboard-canvas)" }}>
       <Paper sx={{ ...surfaceSx, minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height) - 2 * var(--dashboard-surface-margin))", p: { xs: 1.25, sm: 2 }, boxSizing: "border-box" }}>
         {!deliveryDetailsOpen && <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap", mb: 1.25 }}>
-          <ToggleButtonGroup exclusive value={area} onChange={(_e, value) => value && setArea(value)} aria-label="Material section" sx={{ p: 0.5, bgcolor: "var(--gray-100)", borderRadius: "var(--input-border-radius)", "& .MuiToggleButton-root": { border: 0, borderRadius: "var(--input-border-radius) !important", px: { xs: 2, sm: 5 }, py: 0.75, color: "var(--color-dashboard-muted-text)", fontWeight: "var(--font-weight-semibold)", textTransform: "none" }, "& .Mui-selected": { bgcolor: "var(--palette-background-paper) !important", color: "var(--color-organization-profile-text) !important", boxShadow: "var(--palette-base-shadow)" } }}>
+          <ToggleButtonGroup exclusive value={area} onChange={(_e, value) => value && setArea(value)} aria-label="Material section" sx={{ width: { xs: "100%", sm: "auto" }, p: 0.5, bgcolor: "var(--gray-100)", borderRadius: "var(--input-border-radius)", "& .MuiToggleButton-root": { flex: { xs: 1, sm: "initial" }, border: 0, borderRadius: "var(--input-border-radius) !important", px: { xs: 2, sm: 5 }, py: 0.75, color: "var(--color-dashboard-muted-text)", fontWeight: "var(--font-weight-semibold)", textTransform: "none" }, "& .Mui-selected": { bgcolor: "var(--palette-background-paper) !important", color: "var(--color-organization-profile-text) !important", boxShadow: "var(--palette-base-shadow)" } }}>
             <ToggleButton value="Procurement">Procurement</ToggleButton><ToggleButton value="Inventory">Inventory</ToggleButton>
           </ToggleButtonGroup>
         </Box>}
@@ -423,12 +424,9 @@ export default function Material({ embedded = false, projectId, projectName, soc
             {!indentsLoading && <ListItemCardList sections={indentSections} />}
             {!indentsLoading && indents.length === 0 && <Paper sx={{ ...surfaceSx, p: 4, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>No indents found for this project.</Paper>}
           </Box>
-          <BottomActionBar aria-label="Indent actions">
+          <BottomActionBar aria-label="Indent actions" floatingOnPhone>
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setCreatingIndent(true)} disabled={loading || !selectedLocationId}>Create Indent</Button>
-          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <><SiteGrnPanel locationId={selectedLocationId} createTrigger={grnCreateTrigger} onDetailOpenChange={setDeliveryDetailsOpen} />
-          {!deliveryDetailsOpen && <BottomActionBar aria-label="Site GRN actions">
-            <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setGrnCreateTrigger((value) => value + 1)} disabled={!selectedLocationId || loading}>New GRN</Button>
-          </BottomActionBar>}</>}
+          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
         </> : <InventoryList
           locations={inventoryLocations}
           selectedLocationId={inventoryLocationId}

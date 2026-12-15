@@ -34,10 +34,8 @@ inventoryMaterialSchema.index(
   { organizationId: 1, normalizedName: 1, normalizedUnit: 1 },
   { unique: true }
 );
-inventoryMaterialSchema.index(
-  { organizationId: 1, itemCode: 1 },
-  { unique: true, partialFilterExpression: { itemCode: { $type: "string", $gt: "" } } }
-);
+// Not unique: the item code is often an HSN code, which many materials share.
+inventoryMaterialSchema.index({ organizationId: 1, itemCode: 1 });
 
 const InventoryMaterial = mongoose.model("InventoryMaterial", inventoryMaterialSchema);
 InventoryMaterial.GST_RATES = GST_RATES;

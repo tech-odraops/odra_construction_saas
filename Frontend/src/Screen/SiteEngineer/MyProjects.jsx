@@ -10,7 +10,6 @@ import { popupToast as toast } from "../../utils/popupToast.js";
 import Tabs from "@mui/material/Tabs";
 import Tab from "@mui/material/Tab";
 import { useTranslation } from "react-i18next";
-import Tooltip from "@mui/material/Tooltip";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Button from "../../Components/atoms/Button/Button";
 import { Icon } from "../../Components/atoms/Icon/Icon";
@@ -18,6 +17,7 @@ import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import { createAuthenticatedSocket } from "../../utils/socket";
 import { useSelector } from "react-redux";
 import { selectIsLogin } from "../../redux/slices/authSlice";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 function ProjectBuildingIcon() {
   return (

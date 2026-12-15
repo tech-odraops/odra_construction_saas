@@ -1,0 +1,51 @@
+/* Header and labels follow the Edit Project design, for this dialog only. */
+.edit-project .dialog-atom__panel {
+  padding-top: var(--dialog-gap);
+}
+
+.edit-project .dialog-atom__header {
+  align-items: center;
+}
+
+.edit-project .dialog-atom__title {
+  font-weight: var(--font-weight-bold);
+}
+
+/* Dark close icon; the negative margin keeps its large tap area from stretching the header. */
+.edit-project .dialog-atom__header .button-atom {
+  margin: calc((var(--icon-button) - var(--button-icon-only-width)) / 2);
+  color: var(--color-organization-profile-text);
+}
+
+/* Flex drops the space before the asterisk. */
+.edit-project .input-atom__label {
+  display: flex;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.edit-project .input-atom__required {
+  color: var(--palette-primary-main);
+}
+
+.edit-project__form {
+  display: grid;
+  gap: var(--dialog-gap);
+  /* Stretches over the dialog padding so the line under the header runs edge to edge. */
+  margin-inline: calc(-1 * var(--dialog-padding));
+  padding: var(--dialog-gap) var(--dialog-padding) 0;
+  border-top: var(--dashboard-border-width) solid var(--palette-divider);
+}
+
+.edit-project__dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--dialog-gap);
+}
+
+.edit-project__error {
+  margin: 0;
+  color: var(--color-input-error);
+  font-size: var(--font-caption-font-size);
+}

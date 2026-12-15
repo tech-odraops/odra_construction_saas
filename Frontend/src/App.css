@@ -12,6 +12,13 @@ html, body {
   width: 100%;
 }
 
+/* The app shell's content area is the scroll container. The global "main" rule below
+   (overflow: visible !important) would otherwise stop it scrolling, since the body is
+   locked on dashboard routes. */
+.dashboard-content-scroll {
+  overflow-y: auto !important;
+}
+
 main,
 .add-project-main,
 .projects-main,
@@ -543,6 +550,13 @@ main,
  }
 }
 
+/* App layout: phones navigate with the bottom nav, so the menu button is tablet-only. */
+@media (max-width: 599.98px) {
+  .contractor-mobile-menu--tablet {
+    display: none !important;
+  }
+}
+
 .contractor-wordmark {
   color: #202326;
   cursor: pointer;
@@ -554,6 +568,49 @@ main,
 
 .contractor-wordmark span {
   color: #F97316;
+}
+
+/* Matches the navbar text colour instead of the Button atom's orange. */
+.contractor-appbar .contractor-mobile-menu,
+.contractor-appbar .contractor-notification-button {
+  color: var(--color-organization-profile-nav-text);
+  background: transparent;
+}
+
+.contractor-appbar .contractor-notification-button[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.contractor-navbar-actions {
+  display: inline-flex;
+  align-items: center;
+}
+
+.contractor-navbar-actions:empty {
+  display: none;
+}
+
+/* Phone account menu trigger: avatar plus chevron. */
+.contractor-account-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bottom-nav-item-gap);
+  margin-left: var(--home-dashboard-compact-gap);
+  padding: 0;
+  color: var(--color-organization-profile-nav-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--pill-radius);
+  cursor: pointer;
+}
+
+.contractor-account-button:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+.contractor-account-chevron.MuiSvgIcon-root {
+  font-size: var(--icon-md);
 }
 
 .contractor-desktop-menu {
@@ -575,6 +632,12 @@ main,
 .contractor-appbar .MuiAvatar-root.contractor-profile-avatar {
   color: #c2410c;
   font-weight: 700;
+}
+
+@media (max-width: 899.98px) {
+  .contractor-appbar .MuiAvatar-root.contractor-profile-avatar {
+    font-size: var(--font-navbar-avatar-mobile-font-size);
+  }
 }
 
 .contractor-profile-avatar--loading.MuiAvatar-root {
@@ -1053,6 +1116,13 @@ main,
   padding: var(--project-overview-content-padding);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Below 900px the page fills the space between the navbar and bottom nav. */
+@media (max-width: 899.98px) {
+  .project-overview-content {
+    max-height: none;
+  }
 }
 
 .project-overview-rail {
@@ -2435,6 +2505,48 @@ main,
   min-height: 118px;
 }
 
+.task-progress-photo-grid {
+  display: grid;
+  grid-auto-columns: 104px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 74px);
+  gap: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 8px;
+  scrollbar-width: thin;
+}
+
+.task-progress-photo-grid__item {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.task-progress-photo-grid__item a,
+.task-progress-photo-grid__item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.task-progress-photo-grid__item img {
+  object-fit: cover;
+}
+
+.task-progress-photo-grid__item .MuiIconButton-root {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(255, 255, 255, .94);
+}
+
+.task-progress-photo-grid__item .MuiIconButton-root:hover {
+  background: #fff;
+}
+
 .task-progress-empty-photos {
   display: flex;
   min-height: 48px;
@@ -2511,6 +2623,27 @@ main,
   min-width: 0;
   flex-direction: column;
   gap: 3px;
+}
+
+.task-progress-timeline__list {
+  height: 220px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.task-progress-timeline__list .task-progress-timeline-item {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  overflow: hidden;
+}
+
+.task-progress-timeline__list .task-progress-timeline-item span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .task-progress-submit {
@@ -2756,39 +2889,6 @@ main,
   color: #F97316 !important;
 }
 
-.project-title-dialog .MuiDialog-paper {
-  border-radius: 10px;
-}
-
-.project-title-dialog .MuiDialogTitle-root {
-  color: #252a2e;
-  font-family: Poppins, Arial, sans-serif;
-  font-weight: 650;
-}
-
-.project-title-dialog .MuiButton-root {
-  color: #F97316;
-  font-weight: 650;
-}
-
-.project-title-dialog .MuiButton-contained {
-  color: #fff;
-  background: #F97316;
-  box-shadow: 0 3px 8px rgba(249, 115, 22, .25);
-}
-
-.project-title-dialog .MuiButton-contained:hover {
-  background: #e9650e;
-}
-
-.project-title-dialog .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
-  border-color: #F97316;
-}
-
-.project-title-dialog .MuiInputLabel-root.Mui-focused {
-  color: #F97316;
-}
-
 .project-details-description.MuiTypography-root {
   margin-top: 6px;
   color: #69727a;
@@ -2854,6 +2954,13 @@ main,
   font-family: Poppins, Arial, sans-serif;
   font-size: .95rem;
   font-weight: 700;
+}
+
+/* Fit the invite button to its text so the search field takes the rest. */
+.button-atom.project-members-invite {
+  flex-shrink: 0;
+  width: auto;
+  white-space: nowrap;
 }
 
 .overview-action.MuiButton-root {
@@ -3698,23 +3805,6 @@ main,
     grid-column: 1 / -1;
     width: 100%;
   }
-
-  .task-list-row {
-    flex-wrap: wrap;
-  }
-
-  .task-list-row__main {
-    flex-basis: 100% !important;
-  }
-
-  .task-list-row__meta {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .task-list-row__meta > :last-child {
-    margin-left: auto;
-  }
 }
 
 @media (max-width: 800px) {
@@ -4329,4 +4419,95 @@ main,
 .task-quick-filter:focus-visible {
   outline: 2px solid var(--palette-primary-main);
   outline-offset: 2px;
+}
+
+/* Create Task on phones and tablets (matches the MUI md breakpoint used by CreateTaskForm). */
+@media (max-width: 899.98px) {
+  .create-task-page__phone-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--home-dashboard-compact-gap);
+    margin-bottom: var(--dashboard-gap);
+  }
+
+  .create-task-page__phone-heading h1 {
+    margin: 0;
+    font-size: var(--font-h6-font-size);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .create-task-form {
+    gap: var(--dashboard-gap);
+  }
+
+  /* Labels sit right above their field, closer than the form's normal gap. */
+  .create-task-form__label {
+    margin-bottom: calc(var(--home-dashboard-compact-gap) - var(--dashboard-gap));
+    color: var(--color-dashboard-muted-text);
+    font-size: var(--font-caption-font-size);
+  }
+
+  .create-task-form__attachment-picker {
+    width: var(--dashboard-project-icon-size);
+    height: var(--dashboard-project-icon-size);
+  }
+
+  .create-task-form__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--home-dashboard-compact-gap);
+  }
+
+  .create-task-form__chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bottom-nav-item-gap);
+    padding: var(--home-dashboard-compact-gap) var(--dashboard-gap);
+    color: var(--palette-text-primary);
+    font-size: var(--font-caption-font-size);
+    font-weight: var(--font-weight-semibold);
+    background: var(--color-dashboard-surface);
+    border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+    border-radius: var(--input-border-radius);
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .create-task-form__chip svg {
+    color: var(--palette-primary-main);
+    font-size: var(--icon-sm);
+  }
+
+  .create-task-form__chip--filled {
+    border-color: var(--palette-primary-main);
+  }
+
+  .create-task-form__chip--error {
+    border-color: var(--palette-error-main);
+  }
+
+  .create-task-form__chip:focus-within {
+    outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+    outline-offset: var(--control-focus-outline-offset);
+  }
+
+  /* The native control covers the chip invisibly, so a tap opens the device picker. */
+  .create-task-form__chip-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .create-task-form__chip-error {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--palette-error-main);
+    font-size: var(--font-caption-font-size);
+  }
 }

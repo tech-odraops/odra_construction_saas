@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const projectController = require("../controllers/projectController");
+const projectDashboardController = require("../controllers/projectDashboardController");
 const {validateRoles} = require("../middleware/roles");
 const {authen} = require("../middleware/tokenValidatorsMiddleware");
 
@@ -123,7 +124,12 @@ router.post(
  *                 projects:
  *                   type: array
  *                   items:
- *                     $ref: "#/components/schemas/Project"
+ *                     allOf:
+ *                       - $ref: "#/components/schemas/Project"
+ *                       - type: object
+ *                         properties:
+ *                           progress:
+ *                             $ref: "#/components/schemas/ProjectTaskProgress"
  *                 message:
  *                   type: string
  *                 total:
@@ -171,8 +177,14 @@ router.get('/',authen,validateRoles("Founder"),projectController.getProject);
  *                   example: true
  *                 projects:
  *                   type: array
+ *                   description: Each project has title, description, status, contractor (with name), createdAt and progress.
  *                   items:
- *                     $ref: "#/components/schemas/Project"
+ *                     allOf:
+ *                       - $ref: "#/components/schemas/Project"
+ *                       - type: object
+ *                         properties:
+ *                           progress:
+ *                             $ref: "#/components/schemas/ProjectTaskProgress"
  *                 message:
  *                   type: string
  *       "500":
@@ -516,7 +528,7 @@ router.patch(
  *   patch:
  *     tags:
  *       - Projects
- *     summary: Update project title
+ *     summary: Update project title and dates
  *     description: >
  *       Available to the Founder who owns the project and Site Engineers
  *       assigned to the project.
@@ -540,11 +552,20 @@ router.patch(
  *               title:
  *                 type: string
  *                 example: Updated Residential Project
+ *               startDate:
+ *                 type: string
+ *                 format: date
+ *                 description: Optional. Left unchanged when omitted.
+ *               endDate:
+ *                 type: string
+ *                 format: date
+ *                 nullable: true
+ *                 description: Optional. Left unchanged when omitted; null clears it.
  *     responses:
  *       "200":
  *         description: Project title updated successfully.
  *       "400":
- *         description: Invalid project ID or title.
+ *         description: Invalid project ID, title or dates, or an end date before the start date.
  *       "403":
  *         description: User is not authorized to update this project.
  *       "404":
@@ -617,6 +638,203 @@ router.get(
     authen,
     validateRoles("Site Engineer"),
     projectController.getSiteEngineerDashboard
+);
+
+// Dashboard Info: keep below /site-engineer/dashboard so that route is not shadowed.
+/**
+ * @openapi
+ * /projects/{projectId}/dashboard:
+ *   get:
+ *     tags:
+ *       - Dashboard Info
+ *     summary: Get every dashboard card at once
+ *     description: >
+ *       Founder who owns the project, or a site engineer assigned to it. Returns
+ *       overall completion, task progress, stock alerts and active issues in one
+ *       response, so a screen needs a single request. Each list is cut to limit
+ *       items; the summaries always count everything.
+ *     parameters:
+ *       - $ref: "#/components/parameters/projectId"
+ *       - $ref: "#/components/parameters/dashboardLimit"
+ *     responses:
+ *       "200":
+ *         description: Every dashboard card.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/DashboardResponse"
+ *       "400":
+ *         $ref: "#/components/responses/DashboardBadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/DashboardForbidden"
+ *       "404":
+ *         $ref: "#/components/responses/DashboardNotFound"
+ *       "500":
+ *         $ref: "#/components/responses/InternalServerError"
+ */
+router.get(
+    "/:projectId/dashboard",
+    authen,
+    validateRoles(["Founder", "Site Engineer"]),
+    projectDashboardController.getProjectDashboard
+);
+
+/**
+ * @openapi
+ * /projects/{projectId}/dashboard/overall-completion:
+ *   get:
+ *     tags:
+ *       - Dashboard Info
+ *     summary: Get overall completion
+ *     description: >
+ *       The Overall Completion card. completionPercent is the average progress of
+ *       all tasks: a completed task counts as 100%, any other task as
+ *       progressQuantity / totalQuantity, or 0% when it has no total. daysLeft
+ *       counts calendar days to the project end date.
+ *     parameters:
+ *       - $ref: "#/components/parameters/projectId"
+ *     responses:
+ *       "200":
+ *         description: Overall completion.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/DashboardOverallCompletionResponse"
+ *       "400":
+ *         $ref: "#/components/responses/DashboardBadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/DashboardForbidden"
+ *       "404":
+ *         $ref: "#/components/responses/DashboardNotFound"
+ *       "500":
+ *         $ref: "#/components/responses/InternalServerError"
+ */
+router.get(
+    "/:projectId/dashboard/overall-completion",
+    authen,
+    validateRoles(["Founder", "Site Engineer"]),
+    projectDashboardController.getOverallCompletion
+);
+
+/**
+ * @openapi
+ * /projects/{projectId}/dashboard/task-progress:
+ *   get:
+ *     tags:
+ *       - Dashboard Info
+ *     summary: Get task progress
+ *     description: >
+ *       The Task Progress card. Tasks are ordered by start date with a progress
+ *       percent each. A task is delayed when its end date has passed and it is
+ *       not completed. The summary counts all tasks.
+ *     parameters:
+ *       - $ref: "#/components/parameters/projectId"
+ *       - $ref: "#/components/parameters/dashboardLimit"
+ *     responses:
+ *       "200":
+ *         description: Task progress.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/DashboardTaskProgressResponse"
+ *       "400":
+ *         $ref: "#/components/responses/DashboardBadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/DashboardForbidden"
+ *       "404":
+ *         $ref: "#/components/responses/DashboardNotFound"
+ *       "500":
+ *         $ref: "#/components/responses/InternalServerError"
+ */
+router.get(
+    "/:projectId/dashboard/task-progress",
+    authen,
+    validateRoles(["Founder", "Site Engineer"]),
+    projectDashboardController.getTaskProgress
+);
+
+/**
+ * @openapi
+ * /projects/{projectId}/dashboard/stock-alerts:
+ *   get:
+ *     tags:
+ *       - Dashboard Info
+ *     summary: Get material stock alerts
+ *     description: >
+ *       The Stock Alerts and Material Stock Alerts cards, for the project's site
+ *       location. A material is low when its available quantity is under its
+ *       minimum stock level. Low-stock materials come first, emptiest first.
+ *     parameters:
+ *       - $ref: "#/components/parameters/projectId"
+ *       - $ref: "#/components/parameters/dashboardLimit"
+ *     responses:
+ *       "200":
+ *         description: Material stock alerts.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/DashboardStockAlertsResponse"
+ *       "400":
+ *         $ref: "#/components/responses/DashboardBadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/DashboardForbidden"
+ *       "404":
+ *         $ref: "#/components/responses/DashboardNotFound"
+ *       "500":
+ *         $ref: "#/components/responses/InternalServerError"
+ */
+router.get(
+    "/:projectId/dashboard/stock-alerts",
+    authen,
+    validateRoles(["Founder", "Site Engineer"]),
+    projectDashboardController.getStockAlerts
+);
+
+/**
+ * @openapi
+ * /projects/{projectId}/dashboard/active-issues:
+ *   get:
+ *     tags:
+ *       - Dashboard Info
+ *     summary: Get active site issues
+ *     description: >
+ *       The Active Issues and Active Site Issues cards: task issues that are Open
+ *       or In Progress, newest first. Task issues have no priority field, so none
+ *       is returned.
+ *     parameters:
+ *       - $ref: "#/components/parameters/projectId"
+ *       - $ref: "#/components/parameters/dashboardLimit"
+ *     responses:
+ *       "200":
+ *         description: Active site issues.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/DashboardActiveIssuesResponse"
+ *       "400":
+ *         $ref: "#/components/responses/DashboardBadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/DashboardForbidden"
+ *       "404":
+ *         $ref: "#/components/responses/DashboardNotFound"
+ *       "500":
+ *         $ref: "#/components/responses/InternalServerError"
+ */
+router.get(
+    "/:projectId/dashboard/active-issues",
+    authen,
+    validateRoles(["Founder", "Site Engineer"]),
+    projectDashboardController.getActiveIssues
 );
 
 module.exports = router;

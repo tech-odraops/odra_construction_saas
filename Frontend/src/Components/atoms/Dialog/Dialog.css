@@ -78,6 +78,41 @@
   to { opacity: var(--effect-visible-opacity); }
 }
 
+/* Phones and tablets: a bottom sheet with a full-width footer. */
+@media (max-width: 899.98px) {
+  .dialog-atom,
+  .dialog-atom--xs,
+  .dialog-atom--sm,
+  .dialog-atom--md {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100% - var(--dialog-viewport-margin));
+    margin: auto 0 0;
+    border-radius: var(--dashboard-container-radius) var(--dashboard-container-radius) 0 0;
+  }
+
+  .dialog-atom__panel {
+    padding-bottom: calc(var(--dialog-padding) + env(safe-area-inset-bottom));
+  }
+
+  .dialog-atom__actions {
+    flex-wrap: nowrap;
+  }
+
+  .dialog-atom__actions > * {
+    flex: 1 1 0;
+  }
+
+  .dialog-atom[open] {
+    animation-name: dialog-atom-sheet-in;
+  }
+}
+
+@keyframes dialog-atom-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dialog-atom[open] {
     animation: none;

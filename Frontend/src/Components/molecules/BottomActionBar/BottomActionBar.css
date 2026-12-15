@@ -34,3 +34,33 @@
 .bottom-action-bar-slot:empty {
   display: none;
 }
+
+/* floatingOnPhone: below desktop the bar's buttons float over the bottom-right of the content. */
+@media (max-width: 899.98px) {
+  /* Room under the last item so the floating button doesn't cover it. */
+  .dashboard-content-scroll:has(~ .bottom-action-bar-slot > .bottom-action-bar--float-phone) .project-overview-content {
+    padding-bottom: var(--bottom-bar-height);
+  }
+
+  .bottom-action-bar-slot:has(> .bottom-action-bar--float-phone) {
+    position: relative;
+    border: 0;
+  }
+
+  .bottom-action-bar--float-phone {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    min-height: 0;
+    background-color: transparent;
+    border-top: 0;
+    pointer-events: none;
+  }
+
+  .bottom-action-bar--float-phone > * {
+    pointer-events: auto;
+    border-radius: var(--dashboard-container-radius);
+    box-shadow: var(--effect-dashboard-fab-shadow);
+  }
+}

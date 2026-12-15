@@ -1,0 +1,1137 @@
+[
+  {
+    "name": "OPC / PPC cement",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2523"
+    ],
+    "units": [
+      "Bag"
+    ]
+  },
+  {
+    "name": "White cement",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2523"
+    ],
+    "units": [
+      "Bag"
+    ]
+  },
+  {
+    "name": "River sand",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2505"
+    ],
+    "units": [
+      "CFT",
+      "CUM"
+    ]
+  },
+  {
+    "name": "M-sand",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2505",
+      "2517"
+    ],
+    "units": [
+      "CFT",
+      "CUM"
+    ]
+  },
+  {
+    "name": "10 mm stone aggregate",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2517"
+    ],
+    "units": [
+      "CFT",
+      "CUM"
+    ]
+  },
+  {
+    "name": "20 mm stone aggregate",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2517"
+    ],
+    "units": [
+      "CFT",
+      "CUM"
+    ]
+  },
+  {
+    "name": "Stone chips / metal",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2517"
+    ],
+    "units": [
+      "CFT",
+      "CUM"
+    ]
+  },
+  {
+    "name": "Fly ash bricks",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "6815"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Red clay bricks",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "6904"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Concrete blocks",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "6810"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "AAC blocks",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "6810",
+      "6815"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Lime",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2522"
+    ],
+    "units": [
+      "Kg",
+      "Bag"
+    ]
+  },
+  {
+    "name": "Gypsum",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "2520"
+    ],
+    "units": [
+      "Kg",
+      "Bag"
+    ]
+  },
+  {
+    "name": "Ready-mix concrete (RMC)",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "3824"
+    ],
+    "units": [
+      "CUM"
+    ]
+  },
+  {
+    "name": "Concrete cover blocks",
+    "category": "Civil construction",
+    "hsnCodes": [
+      "6810"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "TMT bars / reinforcement steel",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7214"
+    ],
+    "units": [
+      "Kg",
+      "MT"
+    ]
+  },
+  {
+    "name": "Steel rods in coils",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7213"
+    ],
+    "units": [
+      "Kg",
+      "MT"
+    ]
+  },
+  {
+    "name": "MS angles",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7216"
+    ],
+    "units": [
+      "Kg",
+      "MT"
+    ]
+  },
+  {
+    "name": "MS channels",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7216"
+    ],
+    "units": [
+      "Kg",
+      "MT"
+    ]
+  },
+  {
+    "name": "MS plates",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7208",
+      "7209"
+    ],
+    "units": [
+      "Kg",
+      "MT"
+    ]
+  },
+  {
+    "name": "Binding wire",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7217"
+    ],
+    "units": [
+      "Kg"
+    ]
+  },
+  {
+    "name": "GI wire",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7217"
+    ],
+    "units": [
+      "Kg"
+    ]
+  },
+  {
+    "name": "Nails",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7317"
+    ],
+    "units": [
+      "Kg",
+      "Box"
+    ]
+  },
+  {
+    "name": "Nuts and bolts",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7318"
+    ],
+    "units": [
+      "Kg",
+      "Nos"
+    ]
+  },
+  {
+    "name": "Steel pipes",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7304",
+      "7306"
+    ],
+    "units": [
+      "RFT",
+      "Kg"
+    ]
+  },
+  {
+    "name": "Structural steel fabrication",
+    "category": "Steel & reinforcement",
+    "hsnCodes": [
+      "7308"
+    ],
+    "units": [
+      "Kg",
+      "MT"
+    ]
+  },
+  {
+    "name": "Vitrified tiles",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "6907"
+    ],
+    "units": [
+      "Sq ft",
+      "Box"
+    ]
+  },
+  {
+    "name": "Ceramic floor tiles",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "6907"
+    ],
+    "units": [
+      "Sq ft",
+      "Box"
+    ]
+  },
+  {
+    "name": "Wall tiles",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "6907"
+    ],
+    "units": [
+      "Sq ft",
+      "Box"
+    ]
+  },
+  {
+    "name": "Granite slabs",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "6802"
+    ],
+    "units": [
+      "Sq ft"
+    ]
+  },
+  {
+    "name": "Marble slabs",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "6802"
+    ],
+    "units": [
+      "Sq ft"
+    ]
+  },
+  {
+    "name": "Kota stone",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "6802"
+    ],
+    "units": [
+      "Sq ft"
+    ]
+  },
+  {
+    "name": "Mosaic tiles",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "6802",
+      "6907"
+    ],
+    "units": [
+      "Sq ft"
+    ]
+  },
+  {
+    "name": "Tile adhesive",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3214",
+      "3506"
+    ],
+    "units": [
+      "Kg",
+      "Bag"
+    ]
+  },
+  {
+    "name": "Tile grout",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3214"
+    ],
+    "units": [
+      "Kg"
+    ]
+  },
+  {
+    "name": "Wall putty",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3214"
+    ],
+    "units": [
+      "Kg",
+      "Bag"
+    ]
+  },
+  {
+    "name": "Plaster of Paris (POP)",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "2520"
+    ],
+    "units": [
+      "Kg",
+      "Bag"
+    ]
+  },
+  {
+    "name": "Gypsum board",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "6809"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "Waterproofing chemicals",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3824",
+      "3214"
+    ],
+    "units": [
+      "Litre",
+      "Kg"
+    ]
+  },
+  {
+    "name": "Primer",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3208",
+      "3209"
+    ],
+    "units": [
+      "Litre"
+    ]
+  },
+  {
+    "name": "Emulsion paint",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3209"
+    ],
+    "units": [
+      "Litre"
+    ]
+  },
+  {
+    "name": "Enamel paint",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3208"
+    ],
+    "units": [
+      "Litre"
+    ]
+  },
+  {
+    "name": "Distemper",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3209"
+    ],
+    "units": [
+      "Kg",
+      "Litre"
+    ]
+  },
+  {
+    "name": "Paint thinner",
+    "category": "Flooring & finishing",
+    "hsnCodes": [
+      "3814"
+    ],
+    "units": [
+      "Litre"
+    ]
+  },
+  {
+    "name": "PVC pipes",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "3917"
+    ],
+    "units": [
+      "RFT",
+      "Length"
+    ]
+  },
+  {
+    "name": "CPVC pipes",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "3917"
+    ],
+    "units": [
+      "RFT",
+      "Length"
+    ]
+  },
+  {
+    "name": "UPVC pipes",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "3917"
+    ],
+    "units": [
+      "RFT",
+      "Length"
+    ]
+  },
+  {
+    "name": "SWR pipes",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "3917"
+    ],
+    "units": [
+      "RFT",
+      "Length"
+    ]
+  },
+  {
+    "name": "HDPE pipes",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "3917"
+    ],
+    "units": [
+      "RFT",
+      "Length"
+    ]
+  },
+  {
+    "name": "GI pipes",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "7306"
+    ],
+    "units": [
+      "RFT",
+      "Kg"
+    ]
+  },
+  {
+    "name": "PVC pipe fittings",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "3917"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Brass pipe fittings",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "7412"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Bathroom taps / faucets",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "8481"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Shower fittings",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "8481"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Wash basin (ceramic)",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "6910"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Western toilet / WC",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "6910"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Indian toilet pan",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "6910"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Bathroom accessories",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "7324",
+      "7418"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Plastic water tanks",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "3925"
+    ],
+    "units": [
+      "Nos",
+      "Litre"
+    ]
+  },
+  {
+    "name": "Floor traps",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "3917",
+      "7324"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "CP fittings",
+    "category": "Plumbing & sanitary",
+    "hsnCodes": [
+      "8481"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Copper electrical wires",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8544"
+    ],
+    "units": [
+      "M",
+      "Coil"
+    ]
+  },
+  {
+    "name": "Electrical cables",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8544"
+    ],
+    "units": [
+      "M",
+      "Coil"
+    ]
+  },
+  {
+    "name": "PVC conduit pipes",
+    "category": "Electrical",
+    "hsnCodes": [
+      "3917"
+    ],
+    "units": [
+      "RFT",
+      "Length"
+    ]
+  },
+  {
+    "name": "Electrical switches",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8536"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Switch sockets",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8536"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "MCB",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8536"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Distribution board (DB)",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8537"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Ceiling fans",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8414"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Exhaust fans",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8414"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "LED bulbs / lamps",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8539"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "LED lights / fittings",
+    "category": "Electrical",
+    "hsnCodes": [
+      "9405"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "LED panel lights",
+    "category": "Electrical",
+    "hsnCodes": [
+      "9405"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Electrical holders",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8536"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Earthing electrodes",
+    "category": "Electrical",
+    "hsnCodes": [
+      "7326",
+      "7215"
+    ],
+    "units": [
+      "Nos",
+      "Kg"
+    ]
+  },
+  {
+    "name": "Modular switch plates",
+    "category": "Electrical",
+    "hsnCodes": [
+      "8538"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Plywood",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "4412"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "Commercial plywood",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "4412"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "Blockboard",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "4412"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "MDF boards",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "4411"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "Particle boards",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "4410"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "Wooden doors",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "4418"
+    ],
+    "units": [
+      "Sq ft",
+      "Nos"
+    ]
+  },
+  {
+    "name": "Flush doors",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "4418"
+    ],
+    "units": [
+      "Sq ft",
+      "Nos"
+    ]
+  },
+  {
+    "name": "Wooden frames",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "4418"
+    ],
+    "units": [
+      "RFT",
+      "Nos"
+    ]
+  },
+  {
+    "name": "Aluminium sections",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "7604"
+    ],
+    "units": [
+      "Kg",
+      "RFT"
+    ]
+  },
+  {
+    "name": "Aluminium doors and windows",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "7610"
+    ],
+    "units": [
+      "Sq ft",
+      "Nos"
+    ]
+  },
+  {
+    "name": "UPVC doors and windows",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "3925"
+    ],
+    "units": [
+      "Sq ft",
+      "Nos"
+    ]
+  },
+  {
+    "name": "Toughened glass",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "7007"
+    ],
+    "units": [
+      "Sq ft"
+    ]
+  },
+  {
+    "name": "Float glass",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "7005"
+    ],
+    "units": [
+      "Sq ft"
+    ]
+  },
+  {
+    "name": "Decorative laminates",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "3920",
+      "3921"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "Door handles",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "8302"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Door locks",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "8301"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Hinges",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "8302"
+    ],
+    "units": [
+      "Nos"
+    ]
+  },
+  {
+    "name": "Screws",
+    "category": "Doors, windows & interiors",
+    "hsnCodes": [
+      "7318"
+    ],
+    "units": [
+      "Kg",
+      "Box"
+    ]
+  },
+  {
+    "name": "Bitumen",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "2713"
+    ],
+    "units": [
+      "Kg",
+      "Drum"
+    ]
+  },
+  {
+    "name": "Waterproofing membrane",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "6807",
+      "3920"
+    ],
+    "units": [
+      "Sq ft",
+      "Roll"
+    ]
+  },
+  {
+    "name": "Construction adhesive",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "3506"
+    ],
+    "units": [
+      "Kg",
+      "Tube"
+    ]
+  },
+  {
+    "name": "Silicone sealant",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "3214"
+    ],
+    "units": [
+      "Tube"
+    ]
+  },
+  {
+    "name": "Aluminium foil",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "7607"
+    ],
+    "units": [
+      "Kg",
+      "Roll"
+    ]
+  },
+  {
+    "name": "PVC sheets",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "3920",
+      "3921"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "Stainless steel railing",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "7308",
+      "7326"
+    ],
+    "units": [
+      "RFT",
+      "Kg"
+    ]
+  },
+  {
+    "name": "Mild steel railing",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "7308"
+    ],
+    "units": [
+      "RFT",
+      "Kg"
+    ]
+  },
+  {
+    "name": "GI roofing sheets",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "7210"
+    ],
+    "units": [
+      "Sq ft",
+      "Kg"
+    ]
+  },
+  {
+    "name": "Fibre cement sheets",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "6811"
+    ],
+    "units": [
+      "Sq ft",
+      "Sheet"
+    ]
+  },
+  {
+    "name": "Tarpaulin",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "6306"
+    ],
+    "units": [
+      "Sq ft",
+      "Nos"
+    ]
+  },
+  {
+    "name": "Safety nets",
+    "category": "Other construction materials",
+    "hsnCodes": [
+      "5608"
+    ],
+    "units": [
+      "Sq ft",
+      "Kg"
+    ]
+  }
+]

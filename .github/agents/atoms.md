@@ -24,6 +24,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   - `icon`: icon name rendered through the Icon atom
   - `startIcon` and `endIcon`: custom React nodes
   - `iconOnly`, `fullWidth`, `disabled`, `state`, and `type`
+- With `variant="contained"`, the `icon` is drawn white so it shows on the filled background.
 - Use `state="running"` for a busy action when the existing state behavior is appropriate. The atom supplies the busy icon and `aria-busy`.
 - Prefer an accessible text label. Use `iconOnly` only when an accessible `aria-label` is provided.
 
@@ -84,6 +85,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
     required
   />
   ```
+- `suffix`: short text shown inside the field after the value, such as a unit (`suffix="set"`). It is decorative (`aria-hidden`), so put the unit in the label or `aria-label` too. Not shown on textareas.
 
 ### Icon
 
@@ -96,7 +98,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   import { Icon } from "../../Components/atoms/Icon/Icon";
   ```
 
-- Use a name from `ICON_NAMES`. Available names include `add-user-male`, `calendar`, `check-mark`, `done`, `file`, `lock`, `multiply`, `pencil`, `plus-math`, `spinner`, `user`, and `worker`.
+- Use a name from `ICON_NAMES`. Available names include `add-user-male`, `building`, `calendar`, `check-mark`, `close`, `done`, `file`, `lock`, `multiply`, `pencil`, `plus-math`, `spinner`, `tower-crane`, `user`, and `worker`.
 - `size` supports `xs`, `sm`, `md`, `lg`, `xl`, `xxl`, and `button`.
 - `gradient` supports `primary`, `inverted`, `disabled`, and `success`; pass `gradient={null}` when the SVG sprite should be used without the gradient background.
 - Decorative icons are `aria-hidden` by default. Supply `label` when the icon itself conveys information.
@@ -245,9 +247,10 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Use it for every modal form or confirmation instead of the MUI Dialog. It uses the native `<dialog>` with `showModal()`, so focus moves into it, the page behind is inert, and Escape asks to close.
-- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
+- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeIcon` (icon name for that button, default `multiply`; `close` is a thin × that takes the text color), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
 - MUI pickers or menus inside it must not portal to `body` (the dialog sits in the top layer), for example `SelectProps={{ MenuProps: { disablePortal: true } }}`.
 - Children render only while open. The body is a grid with `--dialog-gap` between items.
+- Below 900px it opens as a bottom sheet: full width, rounded top corners, sliding up, with the footer buttons sharing the width. MUI dialogs get the same bottom-sheet layout from the theme (`customizations/feedback.jsx`), except `fullScreen` ones.
 
   ```jsx
   <Dialog
@@ -261,6 +264,26 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   >
     <Input required label="Vendor name" value={name} onChange={(event) => setName(event.target.value)} />
   </Dialog>
+  ```
+
+### Tooltip
+
+- Source: `Frontend/src/Components/atoms/Tooltip/Tooltip.jsx`
+- Styles: `Frontend/src/Components/atoms/Tooltip/Tooltip.css`
+- Import:
+
+  ```jsx
+  import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
+  ```
+
+- Use it for every tooltip instead of the MUI Tooltip. It opens on hover, keyboard focus and tap; a tap outside, Escape or scrolling closes it. The bubble is fixed to the viewport, so scrolling or clipped containers don't hide it, and it respects `prefers-reduced-motion`.
+- Props: `title` (text or a small node), `placement` (`top`, the default, which flips below when there is no room; `bottom`; or `right`, as in the sidebar), `truncate` (cuts the children off with an ellipsis, makes them focusable and only opens when the text is actually cut off), `className`, `children`.
+- Without `truncate`, wrap one element, preferably focusable (a button or link), so keyboard users can reach it; it gets `aria-describedby` while the tooltip is open. The wrapper adds no box of its own.
+- Sizing and layer come from `--tooltip-*` (`sizing` in `themePrimitives.js`).
+
+  ```jsx
+  <Tooltip title={item.name} truncate>{item.name}</Tooltip>
+  <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label="More actions" aria-disabled="true" /></Tooltip>
   ```
 
 ### Skeleton
@@ -285,7 +308,9 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 ### ListItemCard
 
 - Source: `Frontend/src/Components/atoms/ListItemCard/ListItemCard.jsx` (`ListItemCard` and `ListItemCardList`)
-- Use it for clickable list rows such as the indent and deliveries lists.
+- Use it for clickable list rows such as the indent, deliveries and task lists.
+- Below 900px the title and status chips share one row (More button on the right), and the details sit under a divider in content-sized columns spread across the card, label above value, with a detail's `sub` (for example the created date) after the value, separated by a dot.
+- `action`: an optional button (for example the task list's "+ Update" button, the same MUI button as the material list's Update) shown on the right in place of the More button. Clicks on it don't open the card; the button handles its own `onClick`. Keys pressed on inner buttons no longer trigger the card's `onClick`.
 - The More button renders only when `onMore` is given (horizontal `more-horiz` Icon); otherwise an empty spacer keeps the columns aligned.
 - Each entry in `statuses` takes `label`, plus optional `status`, `tone` and `variant`, which are passed to StatusChips. Use `variant: "compact"` with a `tone` for document statuses so list rows match the detail pages.
 
@@ -312,6 +337,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Renders only on project module routes (`/founder/project/:id`, `/founder/projects/:id/*`, `/site-engineer/projects/:id/*`); returns `null` elsewhere.
 - Inside `AppLayout` it is portalled into a slot under the scrolling content area, so it stays at the bottom of the viewport, right of the sidebar, level with the Logout row. Both use `--bottom-bar-height`. Outside `AppLayout` (e.g. Storybook) it renders inline as a sticky footer.
 - Props: `children`, `align` (`end` default, `between`, `start`), `className`, `aria-label` (default "Page actions").
+- `floatingOnPhone`: below 900px the bar loses its background and border and its buttons float over the bottom-right of the content, just above the bottom nav, like a floating action button. Use it for a page's single Add/Create action (Add Task, Add Material, Create Indent); step forms keep the full bar. The project content area gets bottom padding automatically so the last item isn't covered.
 - Render at most one per page. The scroll area shrinks automatically, so no extra bottom padding is needed.
 
   ```jsx
@@ -320,6 +346,19 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
     <Button variant="contained" size="compact" onClick={submit} disabled={!canSubmit}>Create Purchase Order</Button>
   </BottomActionBar>
   ```
+
+### NavbarActionsSlot (molecule)
+
+- Source: `Frontend/src/Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext.js`
+- `AppLayout` exposes a spot in the app navbar (left of the bell) through this context. A screen reads it with `useContext` and portals its own action there with `createPortal`, for example the project page's chat icon on phones and tablets. The spot is hidden while empty, and the value is `null` outside `AppLayout`.
+
+### AppBottomNav (molecule)
+
+- Source: `Frontend/src/Components/molecules/AppBottomNav/AppBottomNav.jsx`
+- Styles: `Frontend/src/Components/molecules/AppBottomNav/AppBottomNav.css`
+- The phone and tablet tab bar (Home, Projects, Assets). Founders add projects from the dashboard's floating Add Project button instead. `AppLayout` renders it under the content area; it hides from 900px up, where the sidebar takes over. Screens don't render it themselves.
+- Props: `items`, each `{ label, shortLabel?, path, Icon }` (`shortLabel` is shown when given). `AppLayout` leaves out items marked `comingSoon` or `hideInBottomNav`. The active tab follows the current route and gets `aria-current="page"`.
+- Height comes from `--bottom-nav-height` (`bottomNavHeight` in `themePrimitives.js`), plus the device's bottom safe area.
 
 ### FormStepHeader (molecule)
 
