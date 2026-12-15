@@ -550,6 +550,13 @@ main,
  }
 }
 
+/* App layout: phones navigate with the bottom nav, so the menu button is tablet-only. */
+@media (max-width: 599.98px) {
+  .contractor-mobile-menu--tablet {
+    display: none !important;
+  }
+}
+
 .contractor-wordmark {
   color: #202326;
   cursor: pointer;

@@ -143,8 +143,9 @@ export default function AppNavbar({
       { label: t("navbar.all_projects"), path: "/founder/project", icon: FolderOpenOutlinedIcon },
       { label: t("navbar.workers"), path: "/founder/workers", icon: GroupsOutlinedIcon },
     ];
-  // The app layout passes its sidebar items so the phone drawer matches the sidebar.
+  // With drawerItems (the app layout's sidebar items) the menu button is tablet-only; phones use the bottom nav.
   const mobileDrawerItems = drawerItems ? drawerItems.filter((item) => !item.comingSoon) : menuItems;
+  const menuButtonDisplay = drawerItems ? { xs: "none", sm: "inline-flex", md: "none" } : { xs: "inline-flex", md: "none" };
   const homePath = siteEngineer ? "/site-engineer/home" : "/founder/home";
   const profilePath = siteEngineer ? "/site-engineer/profile" : "/founder/organization-profile";
   const accountMenuOpen = Boolean(accountMenuAnchor);
@@ -171,10 +172,10 @@ export default function AppNavbar({
               hover={false}
               edge="start"
               color="inherit"
-              className="icon-button-atom--mobile-menu contractor-mobile-menu"
+              className={`icon-button-atom--mobile-menu contractor-mobile-menu${drawerItems ? " contractor-mobile-menu--tablet" : ""}`}
               aria-label="Open menu"
               aria-expanded={openDrawer}
-              sx={{ display: { xs: "inline-flex", md: "none" } }}
+              sx={{ display: menuButtonDisplay }}
               onClick={() => {
                 if (onMobileMenuClick) {
                   onMobileMenuClick();
@@ -188,7 +189,7 @@ export default function AppNavbar({
           )}
 
           {/* Logo */}
-          <Box component={Link} to={homePath} aria-label="ODRA OPS home" className="contractor-wordmark" sx={{ display: { xs: "flex", md: dashboard ? "none" : "flex" }, alignItems: "center", ml: { xs: showMobileNavigation ? 1 : 0, md: 0 }, mr: "auto", textDecoration: "none" }}>
+          <Box component={Link} to={homePath} aria-label="ODRA OPS home" className="contractor-wordmark" sx={{ display: { xs: "flex", md: dashboard ? "none" : "flex" }, alignItems: "center", ml: showMobileNavigation ? { xs: drawerItems ? 0 : 1, sm: 1, md: 0 } : 0, mr: "auto", textDecoration: "none" }}>
             ODRA<span>OPS</span>
           </Box>
 
