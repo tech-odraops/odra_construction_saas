@@ -233,9 +233,27 @@
   resize: vertical;
 }
 
+.input-atom--select {
+  position: relative;
+}
+
+/* The native arrow sits differently per browser, so the atom draws its own chevron. */
 .input-atom--select .input-atom__control {
   cursor: pointer;
-  appearance: auto;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: calc(var(--input-padding-inline) * 2 + var(--input-select-arrow-width));
+}
+
+.input-atom__select-arrow.icon {
+  position: absolute;
+  inset-inline-end: var(--input-padding-inline);
+  top: 50%;
+  width: var(--input-select-arrow-width);
+  height: var(--input-select-arrow-height);
+  color: var(--input-icon-color);
+  transform: translateY(-50%) rotate(180deg);
+  pointer-events: none;
 }
 
 /* Short unit text shown inside the field, after the value (e.g. "set", "kg"). */

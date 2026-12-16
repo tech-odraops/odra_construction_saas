@@ -5,6 +5,7 @@ import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomAc
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
 import Input from "../../Components/atoms/Input/Input";
+import Checkbox from "../../Components/atoms/Checkbox/Checkbox";
 import RadioButton from "../../Components/atoms/RadioButton/RadioButton";
 import { IndentStatusChip } from "./CreatePurchaseOrderStep1";
 import "./CreatePurchaseOrder.css";
@@ -154,15 +155,15 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
                 <strong>Order amount</strong>
                 <strong className="po-step__amount">{money(orderAmount)}</strong>
               </div>
-              <label className="po-step__agree"><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I agree to the terms &amp; conditions</label>
+              <label className="po-step__agree"><Checkbox checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I agree to the terms &amp; conditions</label>
               <span className="po-step__muted">Add or review vendor terms before creating the PO.</span>
             </div>
           </DetailSection>
         </div>
 
         <BottomActionBar align="between" aria-label="Purchase order actions">
-          <Tooltip title="Under development"><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
-          <Button variant="contained" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
+          <Tooltip title="Under development"><span><Button variant="outlined" size="compact" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
+          <Button variant="contained" size="compact" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
         </BottomActionBar>
       </div>
 

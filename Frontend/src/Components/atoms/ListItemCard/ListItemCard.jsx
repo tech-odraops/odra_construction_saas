@@ -54,10 +54,13 @@ export default function ListItemCard({
 
       <div
         className="list-item-card__details"
-        style={{ "--list-item-card-detail-count": details.length }}
+        style={{
+          "--list-item-card-detail-count": details.length,
+          "--list-item-card-detail-mobile-count": details.filter((item) => !item.hideOnMobile).length,
+        }}
       >
         {details.map((item, index) => (
-          <div className="list-item-card__detail" key={`${item.label}-${index}`}>
+          <div className={`list-item-card__detail${item.hideOnMobile ? " list-item-card__detail--hide-mobile" : ""}`} key={`${item.label}-${index}`}>
             <span className="list-item-card__detail-label">{item.label}</span>
             <span className="list-item-card__detail-value">{item.value}</span>
             {item.sub && <span className="list-item-card__detail-sub">{item.sub}</span>}

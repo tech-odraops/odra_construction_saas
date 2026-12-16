@@ -17,11 +17,6 @@ import "./HomeDashboard.css";
 
 const RECENT_LIMIT = 5;
 const FOUNDER_PAGE_SIZE = 20;
-const FILTERS = [
-  { key: "all", status: null },
-  { key: "ongoing", status: "Ongoing" },
-  { key: "completed", status: "Completed" },
-];
 
 const STAT_CARDS = [
   { key: "totalProjects", labelKey: "total_projects", icon: <Icon variant="building" size="lg" gradient={null} />, tone: "total" },
@@ -90,7 +85,6 @@ export default function HomeDashboard() {
   const [projectsError, setProjectsError] = useState("");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [filter, setFilter] = useState("all");
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -144,27 +138,12 @@ export default function HomeDashboard() {
     };
   }, [isFounder, showPopup, tr]);
 
-  const counts = useMemo(() => ({
-    all: projects.length,
-    ongoing: projects.filter((project) => project.status === "Ongoing").length,
-    completed: projects.filter((project) => project.status === "Completed").length,
-  }), [projects]);
-
-  const recentProjects = useMemo(() => {
-    const status = FILTERS.find((item) => item.key === filter)?.status;
-    return projects
-      .filter((project) => !status || project.status === status)
-      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-      .slice(0, RECENT_LIMIT);
-  }, [filter, projects]);
+  const recentProjects = useMemo(() => [...projects]
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+    .slice(0, RECENT_LIMIT), [projects]);
 
   const retry = () => setReloadKey((key) => key + 1);
-  const filterLabels = {
-    all: tr("filter_all", "All"),
-    ongoing: tr("filter_ongoing", "Ongoing"),
-    completed: tr("filter_completed", "Completed"),
-  };
-  const hasNoProjectsAtAll = !debouncedSearch && filter === "all" && !projects.length;
+  const hasNoProjectsAtAll = !debouncedSearch && !projects.length;
 
   return (
     <div className={`home-dashboard${config.addProjectPath ? " home-dashboard--has-fab" : ""}`}>
@@ -207,20 +186,6 @@ export default function HomeDashboard() {
         />
       </div>
 
-      <div className="home-dashboard__filters" role="group" aria-label={tr("filter_label", "Filter projects by status")}>
-        {FILTERS.map(({ key }) => (
-          <Button
-            key={key}
-            size="compact"
-            variant={filter === key ? "contained" : "outlined"}
-            aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
-          >
-            {filterLabels[key]} ({projectsLoading ? "…" : counts[key]})
-          </Button>
-        ))}
-      </div>
-
       <section className="home-dashboard__projects" aria-labelledby="home-dashboard-recent" aria-busy={projectsLoading}>
         <div className="home-dashboard__section-heading">
           <h2 id="home-dashboard-recent">{tr("recent_projects", "Recent Projects")}</h2>
@@ -252,7 +217,7 @@ export default function HomeDashboard() {
             <p>
               {debouncedSearch
                 ? tr("no_search_results", "No projects match your search.")
-                : filter === "all" ? tr("no_projects") : tr("no_filtered_projects", "No projects with this status.")}
+                : tr("no_projects")}
             </p>
             {hasNoProjectsAtAll && config.addProjectPath && (
               <Button icon="plus-math" component={Link} to={config.addProjectPath} variant="contained" size="wide">
@@ -280,7 +245,7 @@ export default function HomeDashboard() {
                           {project.description && <span className="home-dashboard__project-description">{project.description}</span>}
                         </span>
                         <span className="home-dashboard__project-status">
-                          <StatusChips status={isCompleted ? "completed" : "ongoing"} label={project.status || filterLabels.ongoing} />
+                          <StatusChips status={isCompleted ? "completed" : "ongoing"} label={project.status || tr("filter_ongoing", "Ongoing")} />
                         </span>
                       </span>
                       <span

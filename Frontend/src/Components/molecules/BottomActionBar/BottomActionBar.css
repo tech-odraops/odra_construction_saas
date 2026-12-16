@@ -64,3 +64,20 @@
     box-shadow: var(--effect-dashboard-fab-shadow);
   }
 }
+
+/* Phones: the bar's buttons share one row instead of stacking. */
+@media (max-width: 599.98px) {
+  .bottom-action-bar:not(.bottom-action-bar--float-phone) {
+    flex-wrap: nowrap;
+  }
+
+  .bottom-action-bar:not(.bottom-action-bar--float-phone) > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .bottom-action-bar:not(.bottom-action-bar--float-phone) .button-atom {
+    width: 100%;
+    min-width: 0;
+  }
+}

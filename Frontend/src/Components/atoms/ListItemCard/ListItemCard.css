@@ -1,7 +1,6 @@
 .list-item-card {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--list-item-card-width);
   min-width: 0;
   height: var(--list-item-card-height);
   display: grid;
@@ -189,7 +188,6 @@
 
 @media (max-width: 64rem) {
   .list-item-card {
-    max-width: none;
     height: auto;
     grid-template-columns: minmax(0, 1fr) var(--list-item-card-more-size);
     row-gap: var(--list-item-card-detail-padding-end);
@@ -229,7 +227,7 @@
 
   /* Columns size to their content, so "Name · Date" stays on one line. */
   .list-item-card__details {
-    grid-template-columns: repeat(var(--list-item-card-detail-count, 3), minmax(0, auto));
+    grid-template-columns: repeat(var(--list-item-card-detail-mobile-count, 3), minmax(0, auto));
     justify-content: space-between;
     gap: var(--list-item-card-detail-padding-end);
     padding-top: var(--list-item-card-detail-padding-end);
@@ -248,8 +246,22 @@
     overflow-wrap: break-word;
   }
 
+  .list-item-card__detail--hide-mobile {
+    display: none;
+  }
+
   .list-item-card__detail-label {
     flex-basis: 100%;
+  }
+
+  .list-item-card__detail-label,
+  .list-item-card__detail-sub {
+    font-size: var(--font-list-item-card-label-mobile-font-size);
+  }
+
+  .list-item-card__detail-value {
+    font-size: var(--font-list-item-card-value-mobile-font-size);
+    line-height: var(--font-list-item-card-value-mobile-line-height);
   }
 
   /* The date sits after the value, separated by a dot. */

@@ -66,6 +66,9 @@
   --font-control-font-size: 1rem;
   --font-control-line-height: 1.25;
   --font-dashboard-stat-value-font-size: 1.625rem;
+  --font-detail-label-mobile-font-size: 0.6875rem;
+  --font-detail-section-title-mobile-font-size: 1rem;
+  --font-detail-value-mobile-font-size: 0.8125rem;
   --font-font-family: Inter, sans-serif;
   --font-h1-font-size: 1.875rem;
   --font-h1-font-weight: 600;
@@ -90,9 +93,12 @@
   --font-input-message-line-height: 100%;
   --font-list-item-card-heading-font-size: 1rem;
   --font-list-item-card-label-line-height: 1.25rem;
+  --font-list-item-card-label-mobile-font-size: 0.6875rem;
   --font-list-item-card-sub-line-height: 1.1rem;
   --font-list-item-card-value-font-size: 0.9375rem;
   --font-list-item-card-value-line-height: 1.35rem;
+  --font-list-item-card-value-mobile-font-size: 0.8125rem;
+  --font-list-item-card-value-mobile-line-height: 1.15rem;
   --font-navbar-avatar-mobile-font-size: 1rem;
   --font-popup-message-font-size: 0.875rem;
   --font-popup-message-font-weight: 600;
@@ -130,6 +136,9 @@
   --button-padding-block: 0.75rem;
   --button-padding-inline: 1rem;
   --button-width: 10.3125rem;
+  --checkbox-label-gap: 0.5rem;
+  --coming-soon-min-height: 13.75rem;
+  --coming-soon-padding: 2rem;
   --control-focus-outline-offset: 0.125rem;
   --control-focus-outline-width: 0.1875rem;
   --dashboard-border-width: 1px;
@@ -176,6 +185,8 @@
   --input-message-margin-top: 0.375rem;
   --input-padding-block: 0.625rem;
   --input-padding-inline: 0.75rem;
+  --input-select-arrow-height: 0.375rem;
+  --input-select-arrow-width: 0.75rem;
   --input-width: 13.5625rem;
   --list-item-card-border-width: 0.0625rem;
   --list-item-card-detail-height: 3.25rem;
@@ -205,7 +216,6 @@
   --list-item-card-status-padding-block: 0.125rem;
   --list-item-card-status-padding-inline: 0.625rem;
   --list-item-card-title-gap: 0.375rem;
-  --list-item-card-width: 67.5rem;
   --material-catalog-list-layer: 10;
   --material-catalog-list-max-height: 16rem;
   --material-detail-qty-column-max-width: 8rem;

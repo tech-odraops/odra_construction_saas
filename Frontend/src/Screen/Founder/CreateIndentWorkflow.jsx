@@ -16,14 +16,16 @@ import axios from "../../utils/axiosInstance";
 import "./CreatePurchaseOrder.css";
 import "./CreateIndentWorkflow.css";
 
+// An indent holds one material for now; turn on when indents take several.
+const MULTI_ITEM_INDENTS = false;
 const getMaterialId = (item) => item?.materialId?._id || item?.materialId || "";
 const getRowKey = (item) => String(getMaterialId(item) || `custom-${item?._id || item?.name || "stock"}`);
 const isCatalogMaterial = (item) => Boolean(getMaterialId(item));
 const getSpecs = (item) => item?.materialId?.specifications || {};
 const getName = (item) => String(item?.materialId?.name || item?.name || "Material");
-const getCode = (item) => String(getSpecs(item).itemCode || getSpecs(item).code || item?.materialId?.code || item?.code || "—");
-const getBrand = (item) => String(getSpecs(item).brand || item?.brand || "");
-const getColor = (item) => String(getSpecs(item).color || item?.color || "");
+const getCode = (item) => String(item?.materialId?.itemCode || getSpecs(item).itemCode || getSpecs(item).code || item?.materialId?.code || item?.code || "—");
+const getBrand = (item) => String(item?.materialId?.brand || getSpecs(item).brand || item?.brand || "");
+const getColor = (item) => String(item?.materialId?.color || getSpecs(item).color || item?.color || "");
 const getUnit = (item) => item?.materialId?.unit || item?.unit || "";
 const formatQuantity = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(Number(value || 0));
 
@@ -169,9 +171,10 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
     });
   }, [brandFilter, colorFilter, inventory, itemCodeFilter, search, sortBy]);
 
+  // An indent holds one material for now, so picking one replaces the previous pick.
   const toggleItem = (item) => {
     const id = getRowKey(item);
-    setSelected((current) => ({ ...current, [id]: !current[id] }));
+    setSelected((current) => (current[id] ? {} : { [id]: true }));
     setQuantities((current) => ({ ...current, [id]: current[id] || "1" }));
   };
 
@@ -219,12 +222,12 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
   const stepTitle = step === 1 ? "Select Material" : step === 2 ? "Add Quantity" : isPhone ? "Add details of Indent" : "Indent Details";
   const goBack = () => step > 1 ? setStep((current) => current - 1) : onBack();
 
-  // A newly created material joins the list already selected, ready for its quantity.
+  // A newly created material joins the list as the selected one, ready for its quantity.
   const handleMaterialSaved = ({ material, stockItem }, { createNew }) => {
     const row = stockItem ? { ...stockItem, materialId: material } : { _id: material._id, materialId: material, availableQuantity: 0 };
     const id = getRowKey(row);
     setInventory((current) => [...current.filter((item) => getRowKey(item) !== id), row]);
-    setSelected((current) => ({ ...current, [id]: true }));
+    setSelected({ [id]: true });
     setQuantities((current) => ({ ...current, [id]: current[id] || "1" }));
     if (!createNew) setAddingMaterial(false);
   };
@@ -291,7 +294,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
                 {remarksOpen && <Input size="free" aria-label={`Remark for ${getName(item)}`} placeholder="Add a remark (optional)" value={itemRemarks[id] || ""} onChange={(event) => setItemRemarks((current) => ({ ...current, [id]: event.target.value }))} />}
               </article>;
             })}
-            <button type="button" className="create-indent__add-more" onClick={() => { setError(""); setStep(1); }}><AddIcon aria-hidden="true" />Add More Material</button>
+            {MULTI_ITEM_INDENTS && <button type="button" className="create-indent__add-more" onClick={() => { setError(""); setStep(1); }}><AddIcon aria-hidden="true" />Add More Material</button>}
           </section>}
 
           {step === 2 && !isPhone && <DetailSection title="Additional details on Material" icon={<Icon variant="universal-material" size="sm" gradient="primary" />}>
@@ -316,7 +319,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
               })}
             </div>
             <div className="create-indent__section-actions">
-              <Button variant="outlined" size="compact" onClick={() => { setError(""); setStep(1); }}>+ Add More Material</Button>
+              {MULTI_ITEM_INDENTS && <Button variant="outlined" size="compact" onClick={() => { setError(""); setStep(1); }}>+ Add More Material</Button>}
               <Button variant="outlined" size="compact" aria-expanded={remarksOpen} onClick={() => setRemarksOpen((open) => !open)}>{remarksOpen ? "Hide remarks" : "Add remarks"}</Button>
             </div>
           </DetailSection>}

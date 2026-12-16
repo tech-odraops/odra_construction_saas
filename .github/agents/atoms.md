@@ -69,6 +69,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Supports text inputs, password inputs, textareas (`type="textarea"`), and selects (`select`).
+- A select draws its own down chevron (the `collapse` icon) instead of the browser arrow, inset by `--input-padding-inline` and sized by `--input-select-arrow-width` / `--input-select-arrow-height`.
 - A textarea starts at the same height as a text input and grows with its content. The vertical resize handle stays as the visual cue that it is multi-line; a height the user drags to is kept until the content needs more. `rows` sets the minimum number of lines (default 1); omit it unless a taller empty box is wanted.
 - Relevant props include `label`, `id`, `required`, `disabled`, `icon`, `endIcon`, `validationState`, `validationMessage`, `aria-describedby`, and native input props such as `value`, `onChange`, `name`, and `placeholder`.
 - Use `validationState="error"` or `validationState="success"` with a meaningful `validationMessage` rather than rendering an unrelated validation label.
@@ -309,6 +310,8 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 
 - Source: `Frontend/src/Components/atoms/ListItemCard/ListItemCard.jsx` (`ListItemCard` and `ListItemCardList`)
 - Use it for clickable list rows such as the indent, deliveries and task lists.
+- The card fills the full width of its container (no max width).
+- Below 900px the detail text is smaller (`--font-list-item-card-value-mobile-font-size`, `--font-list-item-card-label-mobile-font-size`). A detail with `hideOnMobile: true` is hidden below 900px (for example the deliveries list's Vendor).
 - Below 900px the title and status chips share one row (More button on the right), and the details sit under a divider in content-sized columns spread across the card, label above value, with a detail's `sub` (for example the created date) after the value, separated by a dot.
 - `action`: an optional button (for example the task list's "+ Update" button, the same MUI button as the material list's Update) shown on the right in place of the More button. Clicks on it don't open the card; the button handles its own `onClick`. Keys pressed on inner buttons no longer trigger the card's `onClick`.
 - The More button renders only when `onMore` is given (horizontal `more-horiz` Icon); otherwise an empty spacer keeps the columns aligned.
@@ -321,6 +324,16 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
     details={[{ label: "Material", value: "Brick" }]}
     onClick={openIndent}
   />
+  ```
+
+### ComingSoon (molecule)
+
+- Source: `Frontend/src/Components/molecules/ComingSoon/ComingSoon.jsx`
+- Styles: `Frontend/src/Components/molecules/ComingSoon/ComingSoon.css`
+- Placeholder card for a section that is not built yet (project Report and Misc Expenses tabs, Inventory transfer tabs). Optional `title` and `message` props; defaults read "This page will come soon".
+
+  ```jsx
+  <ComingSoon />
   ```
 
 ### BottomActionBar (molecule)
@@ -338,6 +351,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Inside `AppLayout` it is portalled into a slot under the scrolling content area, so it stays at the bottom of the viewport, right of the sidebar, level with the Logout row. Both use `--bottom-bar-height`. Outside `AppLayout` (e.g. Storybook) it renders inline as a sticky footer.
 - Props: `children`, `align` (`end` default, `between`, `start`), `className`, `aria-label` (default "Page actions").
 - `floatingOnPhone`: below 900px the bar loses its background and border and its buttons float over the bottom-right of the content, just above the bottom nav, like a floating action button. Use it for a page's single Add/Create action (Add Task, Add Material, Create Indent); step forms keep the full bar. The project content area gets bottom padding automatically so the last item isn't covered.
+- Below 600px a full (non-floating) bar keeps its buttons in one row; each button takes an equal share of the width instead of stacking.
 - Render at most one per page. The scroll area shrinks automatically, so no extra bottom padding is needed.
 
   ```jsx
@@ -350,7 +364,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 ### NavbarActionsSlot (molecule)
 
 - Source: `Frontend/src/Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext.js`
-- `AppLayout` exposes a spot in the app navbar (left of the bell) through this context. A screen reads it with `useContext` and portals its own action there with `createPortal`, for example the project page's chat icon on phones and tablets. The spot is hidden while empty, and the value is `null` outside `AppLayout`.
+- `AppLayout` exposes a spot in the app navbar (left of the bell) through this context. A screen reads it with `useContext` and portals its own action there with `createPortal`, for example the project page's chat icon (on every screen size). The spot is hidden while empty, and the value is `null` outside `AppLayout`.
 
 ### AppBottomNav (molecule)
 

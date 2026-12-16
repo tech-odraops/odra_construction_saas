@@ -26,6 +26,7 @@ import AddNewMaterialForm from "./AddNewMaterialForm";
 import MaterialDetail from "./MaterialDetail";
 import InventorySelectorModal from "./InventorySelectorModal";
 import ActionButton from "../../Components/atoms/Button/Button";
+import ComingSoon from "../../Components/molecules/ComingSoon/ComingSoon";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 
 const surfaceSx = {
@@ -117,21 +118,6 @@ export default function InventoryList({
     return matchesSearch && (filter === "all" || (filter === "low" && item.isLowStock));
   }), [filter, inventory, search]);
 
-  const visibleTransfers = useMemo(() => transfers.filter((transfer) => {
-    const matchesTab = tab === 1 ? transfer.kind === "order" : transfer.kind === "request";
-    const query = search.trim().toLowerCase();
-    const materialNames = (transfer.items || []).map((item) => item.materialName).join(" ");
-    const matchesSearch = !query || [
-      materialNames,
-      transfer.status,
-      transfer.sourceLocationId?.name,
-      transfer.destinationLocationId?.name,
-      transfer.indentId?.indentNumber
-    ].some((value) => String(value || "").toLowerCase().includes(query));
-    const matchesFilter = filter === "all" || transfer.status === filter;
-    return matchesTab && matchesSearch && matchesFilter;
-  }), [filter, search, tab, transfers]);
-
   const tabLabels = ["Material List", "Transfer Order", "Transfer Requests"];
   const filters = tab === 0
     ? [["all", "All materials"], ["low", "Low stock"]]
@@ -216,6 +202,8 @@ export default function InventoryList({
         {tabLabels.map((label) => <Tab key={label} label={label} />)}
       </Tabs>
 
+      {/* Transfers are not built yet; their tabs show a coming-soon page. */}
+      {tab !== 0 ? <ComingSoon /> : <>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "nowrap", mb: 1.25 }}>
         <TextField
           size="small"
@@ -277,7 +265,6 @@ export default function InventoryList({
         <Alert severity="info" sx={{ mb: 1.25 }}>No inventory location is available for your account.</Alert>
       )}
 
-      {tab === 0 ? (
         <Box sx={{ display: "grid", gap: 1 }}>
           {loading && Array.from({ length: 3 }, (_, index) => (
             <Paper key={`stock-skeleton-${index}`} aria-hidden="true" sx={{ ...surfaceSx, px: 1.75, py: 1.25 }}>
@@ -373,39 +360,7 @@ export default function InventoryList({
             </Paper>
           ))}
         </Box>
-      ) : (
-        <Box sx={{ display: "grid", gap: 1 }}>
-          {loading && <Typography color="text.secondary">Loading transfers...</Typography>}
-          {!loading && !errorMessage && visibleTransfers.length === 0 && (
-            <Paper sx={{ ...surfaceSx, p: 3, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>
-              No {tab === 1 ? "transfer orders" : "transfer requests"} found.
-            </Paper>
-          )}
-          {!loading && visibleTransfers.map((transfer) => (
-            <Paper
-              key={transfer._id}
-              sx={{ ...surfaceSx, display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1.2fr 1fr 1fr auto" }, alignItems: "center", gap: 1.5, px: 1.75, py: 1.5 }}
-            >
-              <Box>
-                <Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>
-                  {(transfer.items || []).map((item) => item.materialName).join(", ") || "Material transfer"}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {[
-                    transfer.direction === "incoming" ? "Incoming" : transfer.direction === "outgoing" ? "Outgoing" : "",
-                    transfer.indentId?.indentNumber ? `Indent ${transfer.indentId.indentNumber}` : ""
-                  ].filter(Boolean).join(" · ")}
-                </Typography>
-              </Box>
-              <Typography color="text.secondary">From: {transfer.sourceLocationId?.name || "-"}</Typography>
-              <Typography color="text.secondary">To: {transfer.destinationLocationId?.name || "-"}</Typography>
-              <Typography sx={{ textTransform: "capitalize", fontWeight: "var(--font-weight-semibold)" }}>
-                {String(transfer.status || "").replaceAll("_", " ")}
-              </Typography>
-            </Paper>
-          ))}
-        </Box>
-      )}
+      </>}
 
       <Menu anchorEl={filterAnchor} open={Boolean(filterAnchor)} onClose={() => setFilterAnchor(null)}>
         {filters.map(([value, label]) => (

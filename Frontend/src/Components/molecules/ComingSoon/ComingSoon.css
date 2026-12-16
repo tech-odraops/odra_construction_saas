@@ -1,0 +1,25 @@
+.coming-soon {
+  box-sizing: border-box;
+  min-height: var(--coming-soon-min-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--coming-soon-padding);
+  text-align: center;
+  background: var(--palette-background-paper);
+  border-radius: var(--dashboard-container-radius);
+  box-shadow: var(--palette-base-shadow);
+}
+
+.coming-soon__title {
+  margin: 0 0 var(--detail-section-padding);
+  font-size: var(--font-h5-font-size);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-organization-profile-text);
+}
+
+.coming-soon__message {
+  margin: 0;
+  font-size: var(--font-body-font-size);
+  color: var(--color-dashboard-muted-text);
+}
