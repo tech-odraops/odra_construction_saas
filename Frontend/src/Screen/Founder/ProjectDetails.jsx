@@ -37,6 +37,7 @@ import { formatShortDate } from "../../utils/formatShortDate";
 import CreateTaskForm from "./CreateTaskForm";
 import TaskProgressDetails from "./TaskProgressDetails";
 import MaterialPage from "./Material";
+import ComingSoon from "../../Components/molecules/ComingSoon/ComingSoon";
 import PageLoader from "../../Components/PageLoader";
 import {
   getLastVisitedProjectTab,
@@ -157,7 +158,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   // Phones and tablets get the compact overview and the chat icon in the app navbar.
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const navbarActionsSlot = useContext(NavbarActionsSlotContext);
-  const chatInNavbar = isPhone && Boolean(navbarActionsSlot);
+  // Chat sits next to the bell on every screen size, like on phones.
+  const chatInNavbar = Boolean(navbarActionsSlot);
   const projectListPath = isSiteEngineer ? "/site-engineer/projects" : "/founder/project";
   const assignedSiteEngineers = getAssignedSiteEngineers(project);
   const assignedSiteEngineerIds = getAssignedSiteEngineerIds(project);
@@ -723,31 +725,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     </Box>
   );
 
-  const renderComingSoonSection = () => (
-    <Box
-      sx={{
-        backgroundColor: "#fff",
-        borderRadius: "16px",
-        p: { xs: 3, md: 4 },
-        boxShadow: "0 12px 30px rgba(0,0,0,0.06)",
-        textAlign: "center",
-        minHeight: "220px",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Box>
-        <Typography variant="h5" sx={{ fontWeight: 700, color: "#111827", mb: 1 }}>
-          This page will come soon
-        </Typography>
-        <Typography variant="body1" sx={{ color: "#6b7280" }}>
-          We’re preparing this section for you.
-        </Typography>
-      </Box>
-    </Box>
-  );
-
   const handleInventoryChange = (event) => {
     setInventoryForm((previous) => ({
       ...previous,
@@ -1011,8 +988,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     <Box
       className="project-overview-page"
       sx={{
-        // Below md the bottom nav takes space too, so fill the scroll area instead of the viewport.
-        height: { xs: "100%", md: "calc(100dvh - var(--dashboard-header-height))" },
+        // Fill AppLayout's scroll area; the bottom nav and bottom action bar take space from the viewport.
+        height: "100%",
         minHeight: 0,
         display: "flex",
         flexDirection: "column",
@@ -1299,7 +1276,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         ) : activeTab === "Material" ? (
           <MaterialPage embedded projectId={id} projectName={project?.title} socket={socket} />
         ) : activeTab !== "Overview" ? (
-          renderComingSoonSection()
+          <ComingSoon />
         ) : null}
         </Box>
 

@@ -213,15 +213,6 @@
   border-top: 1px solid var(--color-dashboard-border);
 }
 
-.material-detail__footer {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: var(--dashboard-gap);
-  padding-top: var(--dashboard-gap);
-  border-top: 1px solid var(--color-dashboard-border);
-}
-
 @media (max-width: 900px) {
   .material-detail__summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -253,10 +244,6 @@
     white-space: normal;
     overflow-wrap: anywhere;
     font-size: var(--font-h6-font-size);
-  }
-
-  .material-detail__heading .status-chip {
-    order: 1;
   }
 
   .material-detail__row {

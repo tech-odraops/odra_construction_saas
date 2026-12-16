@@ -159,6 +159,13 @@
   overflow-wrap: anywhere;
 }
 
+.po-step__agree {
+  display: flex;
+  align-items: center;
+  gap: var(--checkbox-label-gap);
+  cursor: pointer;
+}
+
 .po-step__summary {
   display: grid;
   gap: var(--dashboard-gap);

@@ -102,17 +102,10 @@
   line-height: var(--font-h1-line-height);
 }
 
-/* Search and filters */
+/* Search */
 .home-dashboard__search {
   width: 100%;
   max-width: var(--home-dashboard-search-max-width);
-}
-
-/* Desktop only; shown in the 900px media query. */
-.home-dashboard__filters {
-  display: none;
-  flex-wrap: wrap;
-  gap: var(--home-dashboard-compact-gap);
 }
 
 /* Desktop only; shown in the 900px media query. */
@@ -375,10 +368,6 @@
 
 /* Desktop has no bottom navigation. */
 @media (min-width: 900px) {
-  .home-dashboard__filters {
-    display: flex;
-  }
-
   .home-dashboard__project-status {
     display: flex;
   }

@@ -76,6 +76,12 @@
   display: none;
 }
 
+@media (max-width: 899.98px) {
+  .detail-section__header {
+    font-size: var(--font-detail-section-title-mobile-font-size);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .detail-section__chevron {
     transition: none;

@@ -19,6 +19,7 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import CreatePurchaseOrder from "./CreatePurchaseOrder";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import { INDENT_PROGRESS_TONES, INDENT_STATUS_TONES } from "./indentStatus";
 import IndentActionsModal from "./IndentActionsModal";
 import InventoryDeliveries from "./InventoryDeliveries";
@@ -517,6 +518,9 @@ export default function Material({ embedded = false, projectId, projectName, soc
   );
 }
 
+// Transfers are not finished yet; flip on when they are.
+const TRANSFERS_ENABLED = false;
+
 function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCreatePO, onMarkClosed, onDelete, onEdit, onChanged }) {
   const { showPopup } = usePopup();
   const [actionsOpen, setActionsOpen] = React.useState(false);
@@ -624,28 +628,31 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
 
         <DetailSection flush title="Requested Items" meta={`${lines.length} ${lines.length === 1 ? "Item" : "Items"}`}>
           {lines.map((line) => (
-            <Box key={String(getId(line.materialId))} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "minmax(180px, 1.2fr) minmax(175px, 1.2fr) repeat(2, minmax(120px, 1fr)) auto" }, alignItems: "center", gap: 1.5, p: 1.5, borderTop: "1px solid var(--color-dashboard-border)" }}>
-              <Box sx={{ display: "flex", gridColumn: { xs: "1 / -1", lg: "auto" }, alignItems: "center", gap: 1.5 }}>
+            <Box key={String(getId(line.materialId))} sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr) minmax(0, 1fr) auto", lg: "minmax(180px, 1.2fr) minmax(175px, 1.2fr) repeat(2, minmax(120px, 1fr)) auto" }, alignItems: "center", gap: 1.5, p: 1.5, borderTop: "1px solid var(--color-dashboard-border)" }}>
+              <Box sx={{ display: "flex", gridColumn: { xs: "1 / 3", lg: "auto" }, alignItems: "center", gap: 1.5 }}>
                 <Avatar variant="rounded" sx={{ width: 52, height: 52, bgcolor: "var(--color-organization-profile-avatar-surface)", color: "var(--palette-primary-main)" }}><Icon variant="universal-material" size="lg" gradient="primary" /></Avatar>
-                <Box><Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>{line.materialName}</Typography><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>UOM: {line.unit}</Typography>{line.remarks && <Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: "var(--font-caption-font-size)" }}>{line.remarks}</Typography>}</Box>
+                <Box><Typography sx={{ fontSize: DETAIL_VALUE_SIZE, fontWeight: "var(--font-weight-bold)" }}>{line.materialName}</Typography><Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: DETAIL_LABEL_SIZE }}>UOM: {line.unit}</Typography>{line.remarks && <Typography sx={{ color: "var(--color-dashboard-muted-text)", fontSize: DETAIL_LABEL_SIZE }}>{line.remarks}</Typography>}</Box>
               </Box>
               <Box sx={{ display: "flex", gridColumn: { xs: "1 / -1", lg: "auto" }, alignItems: "center", gap: 0.75, flexWrap: "nowrap", whiteSpace: "nowrap" }}><Status label={FULFILMENT_LABELS[line.fulfilmentStatus] || "Not Fulfilled"} /><Status label={DELIVERY_LABELS[line.deliveryStatus] || "Not Delivered"} /></Box>
               <DetailValue label="Approved Fulfilled Qty" value={`${line.approvedQuantity || 0} ${line.unit}`} />
               <DetailValue label="Delivered Qty" value={`${line.deliveredQuantity || 0} ${line.unit}`} />
-              <Status label={`${line.requestedQuantity} ${line.unit}`} quantity />
+              {/* Phones: requested qty sits at the item's top right. */}
+              <Box sx={{ gridColumn: { xs: 3, lg: "auto" }, gridRow: { xs: 1, lg: "auto" }, alignSelf: { xs: "start", lg: "center" }, justifySelf: "end" }}><Status label={`${line.requestedQuantity} ${line.unit}`} quantity /></Box>
             </Box>
           ))}
         </DetailSection>
 
         <DetailSection title="Remarks and Attachments">
-          <Box sx={{ borderRadius: "var(--input-border-radius)", bgcolor: "var(--color-dashboard-canvas)", p: 1.25 }}><Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)" }}>Remark</Typography><Typography sx={{ fontWeight: "var(--font-weight-semibold)" }}>{remarks || "—"}</Typography></Box>
+          <Box sx={{ borderRadius: "var(--input-border-radius)", bgcolor: "var(--color-dashboard-canvas)", p: 1.25 }}><Typography sx={{ fontSize: DETAIL_LABEL_SIZE, color: "var(--color-dashboard-muted-text)" }}>Remark</Typography><Typography sx={{ fontSize: DETAIL_VALUE_SIZE, fontWeight: "var(--font-weight-semibold)" }}>{remarks || "—"}</Typography></Box>
           {attachments.map((attachment) => (
             <Typography key={attachment._id} component={attachment.url ? "a" : "span"} href={attachment.url || undefined} target="_blank" rel="noopener noreferrer" sx={{ color: "var(--palette-primary-main)", fontSize: "var(--font-caption-font-size)" }}>{attachment.name || "Attachment"}</Typography>
           ))}
         </DetailSection>
 
         <BottomActionBar aria-label="Indent actions">
-          <Button variant="outlined" size="compact" onClick={openFulfil} disabled={!canFulfil || detailLoading}>Fulfill From Stock</Button>
+          {TRANSFERS_ENABLED
+            ? <Button variant="outlined" size="compact" onClick={openFulfil} disabled={!canFulfil || detailLoading}>Fulfill From Stock</Button>
+            : <Tooltip title="Under development"><span><Button variant="outlined" size="compact" aria-disabled="true" onClick={(event) => event.preventDefault()}>Fulfill From Stock</Button></span></Tooltip>}
           <Button variant="contained" size="compact" onClick={onCreatePO} disabled={!canFulfil || detailLoading}>Create PO</Button>
         </BottomActionBar>
       </Paper>
@@ -703,8 +710,11 @@ function FulfillSourceOption({ value, selected, onSelect, icon, title, descripti
   </Box>;
 }
 
+const DETAIL_LABEL_SIZE = { xs: "var(--font-detail-label-mobile-font-size)", md: "var(--font-caption-font-size)" };
+const DETAIL_VALUE_SIZE = { xs: "var(--font-detail-value-mobile-font-size)", md: "var(--font-body-font-size)" };
+
 function DetailValue({ label, value, sub }) {
-  return <Box sx={{ minWidth: 0 }}><Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)", mb: 0.4 }}>{label}</Typography><Typography sx={{ fontSize: "var(--font-body-font-size)", fontWeight: "var(--font-weight-semibold)", overflowWrap: "anywhere" }}>{value}</Typography>{sub && <Typography sx={{ fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)" }}>{sub}</Typography>}</Box>;
+  return <Box sx={{ minWidth: 0 }}><Typography sx={{ fontSize: DETAIL_LABEL_SIZE, color: "var(--color-dashboard-muted-text)", mb: 0.4 }}>{label}</Typography><Typography sx={{ fontSize: DETAIL_VALUE_SIZE, fontWeight: "var(--font-weight-semibold)", overflowWrap: "anywhere" }}>{value}</Typography>{sub && <Typography sx={{ fontSize: DETAIL_LABEL_SIZE, color: "var(--color-dashboard-muted-text)" }}>{sub}</Typography>}</Box>;
 }
 
 function IndentRowSkeleton() {

@@ -134,7 +134,7 @@ export default function Input({
             aria-invalid={validationState === "error" || undefined}
             aria-describedby={describedBy}
           />
-        ) : isSelect ? (
+        ) : isSelect ? (<>
           <select
             {...props}
             id={inputId}
@@ -146,7 +146,8 @@ export default function Input({
           >
             {children}
           </select>
-        ) : (
+          <Icon variant="collapse" gradient={null} className="input-atom__select-arrow" />
+        </>) : (
           <input
             {...props}
             id={inputId}

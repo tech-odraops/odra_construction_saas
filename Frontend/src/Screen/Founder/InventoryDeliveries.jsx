@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
 import { Alert } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import AttachFileOutlinedIcon from "@mui/icons-material/AttachFileOutlined";
@@ -14,9 +15,12 @@ import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import usePopup from "../../contexts/usePopup";
 import axios from "../../utils/axiosInstance";
+import { sharePurchaseOrderPdf } from "../../utils/purchaseOrderPdf";
+import { selectOrganizationName } from "../../redux/slices/authSlice";
 import IndentActionsModal from "./IndentActionsModal";
 import "./InventoryDeliveries.css";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 
 const idOf = (value) => (value && typeof value === "object" ? value._id : value);
 const roundQuantity = (value) => Math.round(Number(value || 0) * 1e6) / 1e6;
@@ -70,6 +74,7 @@ const pendingLinesOf = (order) => (order?.items || [])
 
 export default function InventoryDeliveries({ locationId, locationsLoading = false, onDetailOpenChange }) {
   const { showPopup } = usePopup();
+  const organizationName = useSelector(selectOrganizationName);
   const requestRef = useRef(0);
   const fileInputRef = useRef(null);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
@@ -244,6 +249,28 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
     }
   };
 
+  const shareOrder = async (purchaseOrder) => {
+    if (!purchaseOrder || actionBusy) return;
+    setActionBusy(true);
+    try {
+      // The list row has no vendor or attachment details, so load the full PO.
+      const { data } = await axios.get(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}`);
+      const result = await sharePurchaseOrderPdf(data.purchaseOrder, organizationName);
+      setActionsOrder(null);
+      if (result === "downloaded") {
+        showPopup({ variant: "success", title: "Purchase order downloaded", message: `${purchaseOrder.poNumber} has been saved as a PDF.` });
+      }
+    } catch (requestError) {
+      showPopup({
+        variant: "error",
+        title: "Purchase order could not be shared",
+        message: requestError.response?.data?.message || "Please try again."
+      });
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   const actionsModal = (
     <IndentActionsModal
       open={Boolean(actionsOrder)}
@@ -256,7 +283,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       canDelete={actionsOrder?.status === "draft"}
       onClose={() => !actionBusy && setActionsOrder(null)}
       onMarkClosed={() => runOrderAction(actionsOrder, "close")}
-      onShare={() => setActionsOrder(null)}
+      onShare={() => shareOrder(actionsOrder)}
       onDelete={() => runOrderAction(actionsOrder, "delete")}
     />
   );
@@ -293,7 +320,6 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
             <Chip entry={VENDOR_STATUS[order.vendorStatus]} />
             <Chip entry={DELIVERY_STATUS[order.deliveryStatus]} />
             {order.status !== "cancelled" && <Chip entry={PAYMENT_STATUS[order.paymentStatus]} />}
-            {canReceive && <Button variant="contained" startIcon={<AddIcon />} onClick={openGrn} disabled={detailLoading || saving} className="deliveries-grn-button">Create GRN</Button>}
           </div>
 
           <div className="deliveries-detail-grid">
@@ -360,6 +386,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
               </DetailSection>
             </div>
           </div>
+
+          {canReceive && <BottomActionBar aria-label="Purchase order actions">
+            <Button variant="contained" startIcon={<AddIcon />} onClick={openGrn} disabled={detailLoading || saving}>Create GRN</Button>
+          </BottomActionBar>}
         </>}
 
         <GrnDialog
@@ -395,7 +425,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
                   purchaseOrder.status !== "draft" && DELIVERY_STATUS[purchaseOrder.deliveryStatus]
                 ].filter(Boolean).map((entry) => ({ ...entry, variant: "compact" })),
                 details: [
-                  { label: "Vendor", value: vendorOf(purchaseOrder).name || "—" },
+                  { label: "Vendor", value: vendorOf(purchaseOrder).name || "—", hideOnMobile: true },
                   { label: "Expected delivery", value: formatDate(purchaseOrder.deliveryDate) },
                   { label: "Items", value: (purchaseOrder.items || []).map((item) => `${item.materialName} · ${roundQuantity(item.orderedQuantity)} ${item.unit}`).join(", ") || "—" }
                 ],

@@ -5,12 +5,12 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
+import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import axios from "../../utils/axiosInstance";
 import "./MaterialDetail.css";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 const PAGE_SIZE = 20;
-const LOCATION_LABELS = { project_site: "Project Inventory", warehouse: "Warehouse Inventory", holder: "Member Inventory" };
 const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const formatDate = (value) => {
@@ -75,7 +75,6 @@ export default function MaterialDetail({ item, location, reloadKey = 0, onBack, 
       <header className="material-detail__heading">
         <RoundIconButton icon="arrow-back" aria-label="Back to material list" onClick={onBack} />
         <h1>{item.name}</h1>
-        <StatusChips variant="compact" tone="orange" label={LOCATION_LABELS[location.type] || "Inventory"} />
         <span className="material-detail__heading-actions">
           <Tooltip title="Under development"><RoundIconButton icon="document" aria-label="Material document" aria-disabled="true" /></Tooltip>
           <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label={`More actions for ${item.name}`} aria-disabled="true" /></Tooltip>
@@ -136,12 +135,12 @@ export default function MaterialDetail({ item, location, reloadKey = 0, onBack, 
         </DetailSection>
       </div>
 
-      <footer className="material-detail__footer">
+      <BottomActionBar aria-label="Material actions">
         {canCreateIndent
           ? <Button variant="outlined" onClick={() => onCreateIndent(materialId)}>Create Indent</Button>
           : <Tooltip title="Indents are raised for project sites"><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Create Indent</Button></span></Tooltip>}
         <Button variant="contained" onClick={onUpdateStock}>Update Stock</Button>
-      </footer>
+      </BottomActionBar>
     </div>
   );
 }
