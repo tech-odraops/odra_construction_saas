@@ -1110,19 +1110,11 @@ main,
 .project-overview-content {
   flex: 1 1 auto;
   min-height: 0;
-  max-height: calc(100dvh - var(--dashboard-header-height) - 56px);
   box-sizing: border-box;
   margin: 0;
   padding: var(--project-overview-content-padding);
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-
-/* Below 900px the page fills the space between the navbar and bottom nav. */
-@media (max-width: 899.98px) {
-  .project-overview-content {
-    max-height: none;
-  }
 }
 
 .project-overview-rail {

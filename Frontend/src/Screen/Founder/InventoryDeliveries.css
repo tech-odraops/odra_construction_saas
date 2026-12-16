@@ -153,10 +153,6 @@
   gap: var(--deliveries-section-padding);
 }
 
-.deliveries-grn-button {
-  margin-left: auto;
-}
-
 .deliveries-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
@@ -267,10 +263,6 @@
 
   .deliveries-values {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .deliveries-grn-button {
-    margin-left: 0;
   }
 }
 

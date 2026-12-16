@@ -21,9 +21,9 @@ const getRowKey = (item) => String(getMaterialId(item) || `custom-${item?._id ||
 const isCatalogMaterial = (item) => Boolean(getMaterialId(item));
 const getSpecs = (item) => item?.materialId?.specifications || {};
 const getName = (item) => String(item?.materialId?.name || item?.name || "Material");
-const getCode = (item) => String(getSpecs(item).itemCode || getSpecs(item).code || item?.materialId?.code || item?.code || "—");
-const getBrand = (item) => String(getSpecs(item).brand || item?.brand || "");
-const getColor = (item) => String(getSpecs(item).color || item?.color || "");
+const getCode = (item) => String(item?.materialId?.itemCode || getSpecs(item).itemCode || getSpecs(item).code || item?.materialId?.code || item?.code || "—");
+const getBrand = (item) => String(item?.materialId?.brand || getSpecs(item).brand || item?.brand || "");
+const getColor = (item) => String(item?.materialId?.color || getSpecs(item).color || item?.color || "");
 const getUnit = (item) => item?.materialId?.unit || item?.unit || "";
 const formatQuantity = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(Number(value || 0));
 
