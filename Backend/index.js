@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express')
 const app = express();
-const port = 8080;
+const port = Number(process.env.PORT) || 8080;
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./swagger');
 const connectDb = require("./databaseConnect");
