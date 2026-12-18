@@ -7,6 +7,7 @@ const {
   generateDocumentNumber,
   getAccessibleLocation,
   getLocationScope,
+  previewDocumentNumber,
   requireProjectMember,
   runInTransaction,
   stockIn,
@@ -119,6 +120,22 @@ const loadIndent = (indentId, organizationId, session) => (
     ? InventoryIndent.findOne({ _id: indentId, organizationId, status: { $ne: "deleted" } }).session(session)
     : null
 );
+
+// Preview of the next GRN number; the final one is assigned on save.
+exports.nextGoodsReceiptNumber = async (req, res) => {
+  try {
+    const grnNumber = await previewDocumentNumber({
+      organizationId: req.user.organizationId,
+      key: "GRN",
+      format: formatGrnNumber,
+      model: InventoryGoodsReceipt,
+      field: "grnNumber"
+    });
+    return res.status(200).json({ success: true, grnNumber });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
 
 exports.createGoodsReceipt = async (req, res) => {
   let attachments = [];

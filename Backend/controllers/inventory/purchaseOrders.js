@@ -442,7 +442,8 @@ exports.getPurchaseOrder = async (req, res) => {
       { path: "vendorId", select: "name contactName email phone taxId address" },
       { path: "indentId", select: "indentNumber status deliveryStatus" },
       { path: "createdBy issuedBy sentBy closedBy cancelledBy termsAcceptedBy", select: "name" },
-      { path: "sitePOC officePOC", select: "name email phone role" }
+      { path: "sitePOC officePOC", select: "name email phone role" },
+      { path: "items.materialId", select: "name brand itemCode unit" }
     ]);
     const goodsReceipts = await InventoryGoodsReceipt.find({
       organizationId: req.user.organizationId,
