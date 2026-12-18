@@ -243,7 +243,7 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
                   {members.map((member) => <option key={member._id} value={member._id}>{`${member.name} (${member.role})`}</option>)}
                 </Input>
                 <div className="create-grn__attachments">
-                  <span className="po-step__label" id="create-grn-attachments-label">Attachment</span>
+                  <span className="po-step__label" id="create-grn-attachments-label">Attachment (Invoice)</span>
                   <input ref={fileInputRef} hidden type="file" multiple accept={ATTACHMENT_TYPES} onChange={addFiles} />
                   <Button
                     variant="outlined"
