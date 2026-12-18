@@ -70,6 +70,12 @@
   font-size: var(--font-h6-font-size);
 }
 
+.create-grn__note {
+  margin: 0;
+  font-size: var(--font-caption-font-size);
+  color: var(--color-dashboard-muted-text);
+}
+
 .create-grn__error {
   font-size: var(--font-caption-font-size);
   color: var(--color-input-error);

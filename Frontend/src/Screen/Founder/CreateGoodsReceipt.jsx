@@ -42,55 +42,79 @@ const pendingLinesOf = (order) => (order?.items || [])
   })
   .filter((line) => line.pending > 0);
 
-export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
+// Lines already on a saved GRN; their quantities are read-only (corrected through Return Material).
+const receiptLinesOf = (receipt, materialById) => (receipt?.items || []).map((line) => {
+  const material = materialById?.get(String(idOf(line.materialId))) || {};
+  return {
+    key: String(idOf(line.materialId)),
+    name: material.name || line.materialName || "Material",
+    brand: material.brand || "",
+    unit: line.unit || material.unit || "",
+    received: roundQuantity(line.receivedQuantity),
+    returned: roundQuantity(line.returnedQuantity)
+  };
+});
+const dateOnly = (value) => (value ? String(value).slice(0, 10) : "");
+
+// Creates a GRN against `order`, or edits the saved `receipt` (header details and attachments only).
+export default function CreateGoodsReceipt({ order: orderProp, receipt, materialById, onBack, onCreated, onSaved }) {
+  const editing = Boolean(receipt);
+  const order = useMemo(() => {
+    if (!editing) return orderProp;
+    return receipt.purchaseOrderId && typeof receipt.purchaseOrderId === "object" ? receipt.purchaseOrderId : {};
+  }, [editing, receipt, orderProp]);
   const { showPopup } = usePopup();
   const currentUserId = useSelector(selectUserId);
   const fileInputRef = useRef(null);
-  const lines = useMemo(() => pendingLinesOf(order), [order]);
+  const lines = useMemo(() => (editing ? receiptLinesOf(receipt, materialById) : pendingLinesOf(order)), [editing, receipt, materialById, order]);
   const [step, setStep] = useState(1);
   const [removed, setRemoved] = useState([]);
-  const [quantities, setQuantities] = useState(() => Object.fromEntries(lines.map((line) => [line.key, String(line.pending)])));
+  const [quantities, setQuantities] = useState(() => Object.fromEntries(lines.map((line) => [line.key, String(editing ? line.received : line.pending)])));
   const [errors, setErrors] = useState({});
-  const [grnNumber, setGrnNumber] = useState("");
+  const [grnNumber, setGrnNumber] = useState(receipt?.grnNumber || "");
   const [members, setMembers] = useState([]);
   const [optionsLoading, setOptionsLoading] = useState(true);
-  const [receivedBy, setReceivedBy] = useState("");
-  const [receivedDate, setReceivedDate] = useState(localToday);
-  const [invoiceNumber, setInvoiceNumber] = useState("");
-  const [invoiceDate, setInvoiceDate] = useState("");
-  const [remarks, setRemarks] = useState("");
+  const [receivedBy, setReceivedBy] = useState(() => (receipt?.receivedBy ? String(idOf(receipt.receivedBy)) : ""));
+  const [receivedDate, setReceivedDate] = useState(() => (editing ? dateOnly(receipt.receivedDate) : localToday()));
+  const [invoiceNumber, setInvoiceNumber] = useState(receipt?.invoiceNumber || "");
+  const [invoiceDate, setInvoiceDate] = useState(dateOnly(receipt?.invoiceDate));
+  const [remarks, setRemarks] = useState(receipt?.notes || "");
   const [attachments, setAttachments] = useState([]);
+  const [savedAttachments, setSavedAttachments] = useState(receipt?.attachments || []);
+  const [removedAttachmentIds, setRemovedAttachmentIds] = useState([]);
   const [saving, setSaving] = useState(false);
 
-  const locationId = idOf(order?.locationId);
-  const vendorName = order?.vendorSnapshot?.name || order?.vendorId?.name || "";
+  const locationId = idOf(editing ? receipt.locationId : order?.locationId);
+  const vendorName = (editing ? receipt.vendorSnapshot?.name : "") || order?.vendorSnapshot?.name || order?.vendorId?.name || "";
+  const attachmentRoom = MAX_ATTACHMENTS - savedAttachments.length - attachments.length;
   const activeLines = lines.filter((line) => !removed.includes(line.key));
 
   useEffect(() => {
     let active = true;
     setOptionsLoading(true);
     Promise.allSettled([
-      axios.get("/inventory/goods-receipts/next-number"),
+      editing ? Promise.resolve(null) : axios.get("/inventory/goods-receipts/next-number"),
       locationId ? axios.get(`/inventory/locations/${encodeURIComponent(locationId)}/members`) : Promise.resolve({ data: { members: [] } })
     ]).then(([numberResult, memberResult]) => {
       if (!active) return;
       // Only a preview; the server assigns the final number on save.
-      if (numberResult.status === "fulfilled") setGrnNumber(numberResult.value.data.grnNumber || "");
+      if (!editing && numberResult.status === "fulfilled") setGrnNumber(numberResult.value.data.grnNumber || "");
       if (memberResult.status === "fulfilled") {
         const list = memberResult.value.data.members || [];
         setMembers(list);
-        if (list.some((member) => String(member._id) === String(currentUserId))) setReceivedBy(String(currentUserId));
+        if (!editing && list.some((member) => String(member._id) === String(currentUserId))) setReceivedBy(String(currentUserId));
       } else {
         showPopup({ variant: "error", title: "Team members could not be loaded", message: errorMessage(memberResult.reason) });
       }
       setOptionsLoading(false);
     });
     return () => { active = false; };
-  }, [locationId, currentUserId, showPopup]);
+  }, [editing, locationId, currentUserId, showPopup]);
 
   const clearError = (key) => setErrors((current) => (current[key] ? { ...current, [key]: undefined } : current));
 
   const validateItems = () => {
+    if (editing) return true;
     const next = {};
     activeLines.forEach((line) => {
       const value = Number(quantities[line.key]);
@@ -113,21 +137,30 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
   const addFiles = (event) => {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
-    const room = MAX_ATTACHMENTS - attachments.length;
-    if (files.length > room) {
+    if (files.length > attachmentRoom) {
       showPopup({ variant: "error", title: "Too many attachments", message: `You can add up to ${MAX_ATTACHMENTS} files to a GRN.` });
     }
-    setAttachments((current) => [...current, ...files].slice(0, MAX_ATTACHMENTS));
+    setAttachments((current) => [...current, ...files.slice(0, Math.max(0, attachmentRoom))]);
+  };
+
+  const removeSavedAttachment = (attachment) => {
+    setSavedAttachments((current) => current.filter((item) => item._id !== attachment._id));
+    setRemovedAttachmentIds((current) => [...current, String(attachment._id)]);
   };
 
   const submit = async () => {
-    if (saving || !order) return;
+    if (saving || (!editing && !order)) return;
     const next = {};
     if (!receivedBy) next.receivedBy = "Select who received the goods.";
     if (!receivedDate) next.receivedDate = "Received date is required.";
     if (invoiceDate && receivedDate && invoiceDate > receivedDate) next.invoiceDate = "Invoice date can't be after the received date.";
     setErrors(next);
     if (Object.keys(next).length || !validateItems()) return;
+
+    if (editing) {
+      await saveEdit();
+      return;
+    }
 
     const body = new FormData();
     body.append("purchaseOrderId", order._id);
@@ -155,14 +188,37 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
     }
   };
 
+  const saveEdit = async () => {
+    const body = new FormData();
+    body.append("receivedDate", receivedDate);
+    body.append("receivedBy", receivedBy);
+    // Empty values clear the saved field.
+    body.append("invoiceNumber", invoiceNumber.trim());
+    body.append("invoiceDate", invoiceDate);
+    body.append("notes", remarks.trim());
+    if (removedAttachmentIds.length) body.append("removeAttachmentIds", JSON.stringify(removedAttachmentIds));
+    attachments.forEach((file) => body.append("attachments", file));
+
+    setSaving(true);
+    try {
+      const { data } = await axios.patch(`/inventory/goods-receipts/${encodeURIComponent(receipt._id)}`, body);
+      showPopup({ variant: "success", title: "GRN updated", message: `${receipt.grnNumber || "The GRN"} has been updated.` });
+      await onSaved?.(data.receipt);
+    } catch (error) {
+      showPopup({ variant: "error", title: "GRN could not be updated", message: errorMessage(error) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="po-step po-step--embedded create-grn">
       <div className="po-step__inner">
         <FormStepHeader
           className="create-grn__header"
-          eyebrow={`Create GRN / Step ${step} of 2`}
+          eyebrow={`${editing ? "Edit" : "Create"} GRN / Step ${step} of 2`}
           title="Add details of Order"
-          backLabel={step === 2 ? "Back to delivered quantities" : "Back to purchase order"}
+          backLabel={step === 2 ? "Back to delivered quantities" : editing ? "Back to GRN" : "Back to purchase order"}
           backDisabled={saving}
           onBack={goBack}
         />
@@ -171,13 +227,13 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
           <span className="po-step__muted">Purchase Order</span>
           <strong className="po-step__indent-id">{order?.poNumber || "—"}</strong>
           {vendorName && <span>{vendorName}</span>}
-          <span className="po-step__end">{order?.locationId?.name || ""}</span>
+          <span className="po-step__end">{(editing ? receipt.locationId?.projectId?.title || receipt.locationId?.name : order?.locationId?.name) || ""}</span>
         </div>
 
         {step === 1 ? (
           <DetailSection title="Items" meta={`${activeLines.length} ${activeLines.length === 1 ? "Item" : "Items"}`} className="create-grn__card">
             {!activeLines.length ? <p className="create-grn__empty">{lines.length ? "Every material has been removed. Go back to the purchase order to start again." : "Every material on this purchase order has already been received."}</p>
-              : <ul className="create-grn__items" aria-label="Materials to receive">
+              : <ul className="create-grn__items" aria-label={editing ? "Materials on this GRN" : "Materials to receive"}>
                 {activeLines.map((line) => (
                   <li key={line.key} className="create-grn__item">
                     <span className="create-grn__material">
@@ -189,7 +245,9 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
                     </span>
                     <span className="create-grn__qty-label">
                       <strong>Delivered Qty</strong>
-                      <span>Ordered: {formatQty(line.ordered)} {line.unit}{line.pending < line.ordered ? ` · Pending: ${formatQty(line.pending)} ${line.unit}` : ""}</span>
+                      {editing
+                        ? <span>{line.returned ? `Returned: ${formatQty(line.returned)} ${line.unit}` : "Change quantities with Return Material"}</span>
+                        : <span>Ordered: {formatQty(line.ordered)} {line.unit}{line.pending < line.ordered ? ` · Pending: ${formatQty(line.pending)} ${line.unit}` : ""}</span>}
                     </span>
                     <Input
                       size="free"
@@ -198,14 +256,15 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
                       aria-label={`Delivered quantity of ${line.name} in ${line.unit}`}
                       suffix={line.unit}
                       min={0}
-                      max={line.pending}
+                      max={editing ? undefined : line.pending}
                       step="any"
+                      disabled={editing}
                       value={quantities[line.key] ?? ""}
                       onChange={(event) => { setQuantities((current) => ({ ...current, [line.key]: event.target.value })); clearError(line.key); }}
                       validationState={errors[line.key] ? "error" : undefined}
                       validationMessage={errors[line.key]}
                     />
-                    <Button
+                    {!editing && <Button
                       variant="outlined"
                       border={false}
                       iconOnly
@@ -214,10 +273,11 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
                       aria-label={`Remove ${line.name} from this GRN`}
                       disabled={activeLines.length === 1}
                       onClick={() => removeLine(line.key)}
-                    />
+                    />}
                   </li>
                 ))}
               </ul>}
+            {editing && <p className="create-grn__note">Received quantities can&apos;t be edited. Use Return Material on the GRN to correct them.</p>}
             {errors.items && <span className="create-grn__error" role="alert">{errors.items}</span>}
           </DetailSection>
         ) : (
@@ -250,13 +310,21 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
                     fullWidth
                     className="create-grn__attach"
                     aria-describedby="create-grn-attachments-label create-grn-attachments-hint"
-                    disabled={saving || attachments.length >= MAX_ATTACHMENTS}
+                    disabled={saving || attachmentRoom <= 0}
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <span className="create-grn__attach-title"><AttachFileOutlinedIcon fontSize="inherit" />Add Attachments</span>
                     <span className="create-grn__attach-hint" id="create-grn-attachments-hint">Add up to {MAX_ATTACHMENTS} Photos, Videos or pdf files</span>
                   </Button>
-                  {attachments.length > 0 && <ul className="po-step__files">
+                  {(savedAttachments.length > 0 || attachments.length > 0) && <ul className="po-step__files">
+                    {savedAttachments.map((attachment) => (
+                      <li key={attachment._id}>
+                        {attachment.url
+                          ? <a href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.name || "Attachment"}</a>
+                          : <span>{attachment.name || "Attachment"}</span>}
+                        <Button variant="outlined" border={false} iconOnly icon="multiply" aria-label={`Remove ${attachment.name || "attachment"}`} disabled={saving} onClick={() => removeSavedAttachment(attachment)} />
+                      </li>
+                    ))}
                     {attachments.map((file, index) => (
                       <li key={`${file.name}-${index}`}>
                         <span>{file.name}</span>
@@ -310,7 +378,7 @@ export default function CreateGoodsReceipt({ order, onBack, onCreated }) {
             ? <Button variant="contained" size="compact" disabled={!activeLines.length} onClick={goNext}>Next</Button>
             : <>
               <Button variant="outlined" size="compact" disabled={saving} onClick={() => setStep(1)}>Back</Button>
-              <Button variant="contained" size="compact" disabled={saving || optionsLoading} state={saving ? "running" : undefined} onClick={submit}>Create GRN</Button>
+              <Button variant="contained" size="compact" disabled={saving || optionsLoading} state={saving ? "running" : undefined} onClick={submit}>{editing ? "Save changes" : "Create GRN"}</Button>
             </>}
         </BottomActionBar>
       </div>
