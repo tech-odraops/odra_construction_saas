@@ -14,6 +14,7 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import MaterialReturn from "./MaterialReturn";
+import CreateGoodsReceipt from "./CreateGoodsReceipt";
 import "./SiteGrnPanel.css";
 
 const idOf = (value) => value && typeof value === "object" ? value._id : value;
@@ -52,6 +53,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
   const [quantityErrors, setQuantityErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [returning, setReturning] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [detailVersion, setDetailVersion] = useState(0);
 
   const loadData = useCallback(async () => {
@@ -81,6 +83,15 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
       setLoading(false);
     }
   }, [locationId]);
+
+  const openEdit = (receiptId) => {
+    setSelectedId(receiptId);
+    setEditing(true);
+  };
+  const closeDetail = () => {
+    setSelectedId("");
+    setEditing(false);
+  };
 
   const openCreate = useCallback(() => {
     setPurchaseOrderId("");
@@ -174,6 +185,15 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
     const primaryMaterial = receiptItems[0] ? materialById.get(String(idOf(receiptItems[0].materialId))) : null;
     const orderLabel = order.poNumber || "Purchase order";
     const canReturn = Boolean(detail?.items?.some((line) => Number(line.receivedQuantity || 0) > Number(line.returnedQuantity || 0)));
+    const detailReady = Boolean(detail) && String(detail._id) === String(selectedId);
+    if (editing && detailReady) {
+      return <CreateGoodsReceipt
+        receipt={detail}
+        materialById={materialById}
+        onBack={() => setEditing(false)}
+        onSaved={() => { setEditing(false); setDetailVersion((value) => value + 1); loadData(); }}
+      />;
+    }
     if (returning && detail) {
       return <MaterialReturn
         receipt={detail}
@@ -185,9 +205,12 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
     }
     return <Box className="site-grn-detail">
       <Box className="site-grn-detail-heading">
-        <RoundIconButton icon="arrow-back" aria-label="Back to site GRNs" onClick={() => setSelectedId("")} />
+        <RoundIconButton icon="arrow-back" aria-label="Back to site GRNs" onClick={closeDetail} />
         <Typography component="h1">{receipt?.grnNumber || "GRN"}</Typography>
         <StatusChips variant="compact" tone="green" label="On Purchase Order - Approved" />
+        <span className="site-grn-heading-actions">
+          <RoundIconButton icon="more-vert" aria-label={`Edit ${receipt?.grnNumber || "GRN"}`} disabled={!detailReady} onClick={() => setEditing(true)} />
+        </span>
       </Box>
       {detailLoading && <Box className="site-grn-detail-loading" aria-label="Loading GRN details">
         {Array.from({ length: 6 }, (_, index) => <Box className="site-grn-detail-loading-field" key={index}><Skeleton animation="wave" width="62%" height={14} /><Skeleton animation="wave" width="82%" height={20} /></Box>)}
@@ -232,12 +255,31 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
           const material = materialById.get(String(idOf(line.materialId)));
           return material?.name || line.materialName;
         }).filter(Boolean).join(", ") || "—";
-        return <Paper className="site-grn-card" key={receipt._id} component="button" type="button" onClick={() => setSelectedId(receipt._id)}>
+        const openRow = () => setSelectedId(receipt._id);
+        return <Paper
+          className="site-grn-card"
+          key={receipt._id}
+          component="div"
+          role="button"
+          tabIndex={0}
+          aria-label={`Open ${receipt.grnNumber}`}
+          onClick={openRow}
+          onKeyDown={(event) => {
+            if (event.target !== event.currentTarget || !["Enter", " "].includes(event.key)) return;
+            event.preventDefault();
+            openRow();
+          }}
+        >
           <div className="site-grn-card-main"><span className="site-grn-file-icon"><DescriptionOutlinedIcon /></span><div className="site-grn-card-title"><strong>{receipt.grnNumber}</strong><div className="site-grn-card-badges"><StatusChips variant="compact" tone="green" label="Approved" />{receipt.payableStatus === "not_recorded" && <StatusChips variant="compact" tone="gray" label="Payable not recorded" />}</div><span className="site-grn-subline">Created by<br />{receipt.createdBy?.name || receipt.receivedBy?.name || "—"} | {formatDate(receipt.createdAt, true)}</span></div></div>
           <div className="site-grn-card-info"><span>Vendor name</span><strong>{receipt.vendorSnapshot?.name || order.vendorSnapshot?.name || "—"}</strong></div>
           <div className="site-grn-card-info"><span>Items</span><strong>{materialsText}</strong></div>
           <div className="site-grn-card-info"><span>Expected delivery</span><strong>{formatDate(order.deliveryDate)}</strong></div>
-          <span className="site-grn-more" aria-hidden="true"><Icon variant="more-horiz" size="lg" gradient={null} /></span>
+          <RoundIconButton
+            icon="more-horiz"
+            className="site-grn-more"
+            aria-label={`Edit ${receipt.grnNumber}`}
+            onClick={(event) => { event.stopPropagation(); openEdit(receipt._id); }}
+          />
         </Paper>;
       })}
     </Box>}
