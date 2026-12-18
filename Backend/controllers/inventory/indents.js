@@ -35,7 +35,7 @@ const {
   uploadAttachments,
   withAttachmentUrls
 } = require("./shared");
-const { createPurchaseOrderInternal } = require("./purchaseOrders");
+const { createPurchaseOrderInternal, notifyPurchaseOrderCreated } = require("./purchaseOrders");
 const { OPEN_TRANSFER_STATUSES, createTransferInternal } = require("./transfers");
 
 const INDENT_COUNTER_KEY = "INDENT";
@@ -206,7 +206,7 @@ exports.listIndents = async (req, res) => {
     }
     const indents = await InventoryIndent.find(filter)
       .select("-revisions -attachments")
-      .populate("locationId", "name type projectId")
+      .populate("locationId", "name type projectId address")
       .populate("requestedBy", "name")
       .populate("assignedTo", "name")
       .sort({ createdAt: -1 });
@@ -412,6 +412,7 @@ exports.fulfillIndent = async (req, res) => {
         session
       }));
       emitIndentUpdate(req, result.location, result.indent, "purchase_order_created");
+      notifyPurchaseOrderCreated(req, result.location, result.purchaseOrder);
       return res.status(201).json({ success: true, purchaseOrder: result.purchaseOrder });
     }
     if (method !== "transfer") return sendError(res, 400, "method must be purchase or transfer");

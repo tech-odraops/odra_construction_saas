@@ -4,6 +4,10 @@ const crypto = require("crypto");
 const readline = require("readline/promises");
 const { stdin, stdout } = require("process");
 const path = require("path");
+const dns = require("dns");
+
+// Same fix as databaseConnect.js: avoids querySrv ECONNREFUSED on Windows.
+dns.setServers(["8.8.8.8", "8.8.4.4", "1.1.1.1"]);
 
 require("dotenv").config({
     path: path.resolve(__dirname, "../.env")

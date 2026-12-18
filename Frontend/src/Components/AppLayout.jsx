@@ -1,35 +1,36 @@
 import React, { Suspense } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Box, Drawer, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
-import PersonAddAltOutlinedIcon from "@mui/icons-material/PersonAddAltOutlined";
 import PermMediaOutlinedIcon from "@mui/icons-material/PermMediaOutlined";
 import Button from "./atoms/Button/Button";
 import AppNavbar from "./AppNavbar";
 import PageLoader from "./PageLoader";
 import BottomActionBarSlot from "./molecules/BottomActionBar/BottomActionBarSlot";
+import AppBottomNav from "./molecules/AppBottomNav/AppBottomNav";
+import NavbarActionsSlotContext from "./molecules/NavbarActionsSlot/NavbarActionsSlotContext";
 import BottomActionBarSlotContext from "./molecules/BottomActionBar/BottomActionBarSlotContext";
 import { logoutUser } from "../services/authService";
+import Tooltip from "./atoms/Tooltip/Tooltip";
 
 const contractorMenuItems = [
   { label: "Home", path: "/founder/home", Icon: HomeOutlinedIcon },
   { label: "Projects", path: "/founder/project", Icon: FolderOpenOutlinedIcon },
-  { label: "Team", path: "/founder/workers", Icon: GroupsOutlinedIcon },
-  { label: "Add New Project", path: "/founder/add-project", Icon: AddCircleRoundedIcon },
+  { label: "Add New Project", path: "/founder/add-project", Icon: AddCircleRoundedIcon, hideInBottomNav: true },
   { label: "Assets", path: "/founder/assets", Icon: PermMediaOutlinedIcon },
-  { label: "Add Worker", path: "/founder/add-worker", Icon: PersonAddAltOutlinedIcon },
+  { label: "Team", path: "/founder/workers", Icon: GroupsOutlinedIcon, comingSoon: true },
 ];
 
 export default function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [mobileSidebarOpen, setMobileSidebarOpen] = React.useState(false);
   const [bottomBarSlot, setBottomBarSlot] = React.useState(null);
+  const [navbarActionsSlot, setNavbarActionsSlot] = React.useState(null);
   const isSiteEngineer = pathname.startsWith("/site-engineer");
   const isProjectDetails = pathname.startsWith("/founder/project/");
   const isGalleryPage = pathname.endsWith("/assets");
@@ -45,7 +46,6 @@ export default function AppLayout() {
     // Clears the HTTP-only cookie on the backend, then the local session
     // (the local session is cleared even if the request fails).
     await logoutUser();
-    setMobileSidebarOpen(false);
     navigate("/home");
   };
 
@@ -58,14 +58,41 @@ export default function AppLayout() {
         <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{isSiteEngineer ? "Site Engineer" : "Founder"}</Typography>
       </Box>
       <Box component="nav" sx={{ flex: 1, minHeight: 0, overflowY: "auto", p: 1.5 }}>
-        {menuItems.map(({ label, path, Icon }) => {
+        {menuItems.map(({ label, path, Icon, comingSoon }) => {
           const active = pathname === path || pathname.startsWith(`${path}/`);
+          if (comingSoon) {
+            return (
+              <Tooltip key={path} title="Coming soon" placement="right">
+                <Box
+                  role="link"
+                  tabIndex={0}
+                  aria-disabled="true"
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.25,
+                    px: 1.5,
+                    py: 1.25,
+                    mb: 0.75,
+                    borderRadius: 1.5,
+                    color: "var(--color-organization-profile-nav-item-text)",
+                    borderLeft: "3px solid transparent",
+                    fontWeight: 500,
+                    opacity: "var(--effect-disabled-opacity)",
+                    cursor: "not-allowed",
+                  }}
+                >
+                  <Box component={Icon} sx={{ fontSize: 20 }} />
+                  <Typography sx={{ fontSize: 14, fontWeight: "inherit" }}>{label}</Typography>
+                </Box>
+              </Tooltip>
+            );
+          }
           return (
             <Box
               key={path}
               component={Link}
               to={path}
-              onClick={() => setMobileSidebarOpen(false)}
               sx={{
                 display: "flex",
                 alignItems: "center",
@@ -126,14 +153,16 @@ export default function AppLayout() {
           {sidebar}
         </Box>
 
+        <NavbarActionsSlotContext.Provider value={navbarActionsSlot}>
         <BottomActionBarSlotContext.Provider value={bottomBarSlot}>
           <Box sx={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, minHeight: 0, height: "100%", overflow: "hidden" }}>
             <AppNavbar
               dashboard
               siteEngineer={isSiteEngineer}
               sticky={isProjectDetails}
-              onMobileMenuClick={() => setMobileSidebarOpen(true)}
-              showMobileDrawer={false}
+              onLogout={logout}
+              actionsSlotRef={setNavbarActionsSlot}
+              drawerItems={menuItems}
             />
             <Box component="main" className="dashboard-content-scroll" sx={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", borderLeft: "1px solid var(--color-dashboard-border)", boxSizing: "border-box", p: isGalleryPage ? "22px" : 0 }}>
               <Suspense fallback={<PageLoader />}>
@@ -141,20 +170,12 @@ export default function AppLayout() {
               </Suspense>
             </Box>
             <BottomActionBarSlot slotRef={setBottomBarSlot} />
+            <AppBottomNav items={menuItems.filter((item) => !item.comingSoon && !item.hideInBottomNav)} />
           </Box>
         </BottomActionBarSlotContext.Provider>
+        </NavbarActionsSlotContext.Provider>
 
       </Box>
-      <Drawer
-        anchor="left"
-        open={mobileSidebarOpen}
-        onClose={() => setMobileSidebarOpen(false)}
-        sx={{ display: { xs: "block", md: "none" } }}
-      >
-        <Box sx={{ width: "var(--dashboard-sidebar-width)", height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", bgcolor: "var(--color-dashboard-sidebar-surface)" }}>
-          {sidebar}
-        </Box>
-      </Drawer>
     </Box>
   );
 }

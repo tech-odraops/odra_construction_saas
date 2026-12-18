@@ -10,7 +10,6 @@ import {
   IconButton,
   Tab,
   Tabs,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import AddPhotoAlternateOutlinedIcon from "@mui/icons-material/AddPhotoAlternateOutlined";
@@ -28,6 +27,7 @@ import usePopup from "../../contexts/usePopup";
 import axiosInstance from "../../utils/axiosInstance";
 import { deleteAsset, getAssets, uploadAsset } from "../../services/assetService";
 import "./Gallery.css";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const FILE_EXTENSIONS = [".pdf", ".xlsx", ".docx", ".txt", ".md"];
@@ -440,9 +440,9 @@ export default function Gallery() {
                     />
                   </button>
                   <div className="gallery-image-overlay">
-                    <Typography title={asset.originalName}>
+                    <Tooltip title={asset.originalName || projectNames.get(getProjectId(asset)) || "Project image"} truncate className="gallery-image-name">
                       {asset.originalName || projectNames.get(getProjectId(asset)) || "Project image"}
-                    </Typography>
+                    </Tooltip>
                     {(canDeleteAssets || asset.uploaderId === currentUserId) && (
                     <Tooltip title="Delete image">
                       <IconButton
@@ -484,10 +484,10 @@ export default function Gallery() {
                       <td><ArticleOutlinedIcon fontSize="small" /></td>
                       <td>
                         <div className="gallery-file-name">
-                          <span title={asset.originalName}>{asset.originalName || "Project file"}</span>
+                          <Tooltip title={asset.originalName || "Project file"} truncate>{asset.originalName || "Project file"}</Tooltip>
                         </div>
                       </td>
-                      <td>{projectNames.get(getProjectId(asset)) || "Project"}</td>
+                      <td className="gallery-file-project"><Tooltip title={projectNames.get(getProjectId(asset)) || "Project"} truncate>{projectNames.get(getProjectId(asset)) || "Project"}</Tooltip></td>
                       <td><span className="gallery-file-type">{asset.fileType?.toUpperCase()}</span></td>
                       <td>{formatSize(asset.sizeMB)}</td>
                       <td>{formatDate(asset.uploadedOn)}</td>

@@ -9,6 +9,7 @@ const TaskCategory = require("../models/TaskCategory");
 const TaskUnit = require("../models/TaskUnit");
 const TaskActivity = require("../models/TaskActivity");
 const TaskProgress = require("../models/TaskProgress");
+const TaskIssue = require("../models/TaskIssue");
 const Asset = require("../models/Asset");
 const { GetObjectCommand } = require("@aws-sdk/client-s3");
 const { s3Client, bucketName } = require("../utils/awsS3");
@@ -26,6 +27,7 @@ const {
     removeUserFromTaskRoom,
     clearRoom
 } = require("../utils/socketRooms");
+const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
 const { shouldResetOverdueFlag } = require("../jobs/overdueTaskJob");
 
 // Create a new task
@@ -320,6 +322,18 @@ exports.createTask = async (req, res) => {
             taskId: createdTask._id
         });
 
+        notifyUsers({
+            io: req.app.get("io"),
+            organizationId,
+            userIds: createdTask.assignees || [],
+            excludeUserId: creatorId,
+            type: "task_assigned",
+            title: "New task assigned",
+            body: `${createdTask.taskNumber} · ${createdTask.title}`,
+            url: role => projectUrlForRole(role, String(createdTask.projectId), { taskId: String(createdTask._id) }),
+            data: { projectId: String(createdTask.projectId), taskId: String(createdTask._id) }
+        });
+
         return res.status(201).json({
             success: true,
             message: "Task created successfully.",
@@ -530,6 +544,30 @@ exports.getTasks = async (req, res) => {
             Task.countDocuments(filter)
         ]);
 
+        // 11. Count unresolved issues per task (Open or In Progress)
+        const openIssueCounts = tasks.length
+            ? await TaskIssue.aggregate([
+                {
+                    $match: {
+                        organizationId: new mongoose.Types.ObjectId(organizationId),
+                        projectId: project._id,
+                        taskId: { $in: tasks.map(task => task._id) },
+                        status: { $in: ["Open", "In Progress"] }
+                    }
+                },
+                { $group: { _id: "$taskId", count: { $sum: 1 } } }
+            ])
+            : [];
+
+        const openIssueCountByTask = new Map(
+            openIssueCounts.map(item => [item._id.toString(), item.count])
+        );
+
+        const tasksWithIssueCounts = tasks.map(task => ({
+            ...task.toJSON(),
+            openIssueCount: openIssueCountByTask.get(task._id.toString()) || 0
+        }));
+
         return res.status(200).json({
             success: true,
             pagination: {
@@ -541,7 +579,7 @@ exports.getTasks = async (req, res) => {
                 hasPreviousPage: currentPage > 1
             },
             count: tasks.length,
-            tasks
+            tasks: tasksWithIssueCounts
         });
 
     } catch (error) {
@@ -1484,6 +1522,19 @@ exports.addTaskAssignees = async (req, res) => {
             }, {
                 userIds: recipientIds,
                 taskId: updatedTask._id
+            });
+
+            const taskProjectId = String(updatedTask.projectId?._id || updatedTask.projectId);
+            notifyUsers({
+                io: req.app.get("io"),
+                organizationId,
+                userIds: newlyAssignedIds,
+                excludeUserId: creatorId,
+                type: "task_assigned",
+                title: "New task assigned",
+                body: `${updatedTask.taskNumber} · ${updatedTask.title}`,
+                url: role => projectUrlForRole(role, taskProjectId, { taskId: String(updatedTask._id) }),
+                data: { projectId: taskProjectId, taskId: String(updatedTask._id) }
             });
         }
 

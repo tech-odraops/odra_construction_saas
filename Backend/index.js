@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express')
 const app = express();
-const port = 8080;
+const port = Number(process.env.PORT) || 8080;
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./swagger');
 const connectDb = require("./databaseConnect");
@@ -26,7 +26,7 @@ const tokenValidation = require('./routes/tokenValiditiCheaker');
 const adminDashboardRoutes = require("./routes/adminDashboardRoutes");
 const notificationRoutes = require("./routes/notification");
 const testNotificationRoute = require("./routes/testNotification");
-const { sendToUser } = require("./services/notification.service");
+const { sendToUser, projectUrlForRole } = require("./services/notification.service");
 const { password } = require("./routes/auth/password");
 const User = require("./models/user");
 const profileRoutes = require("./routes/profileRoutes");
@@ -353,7 +353,7 @@ io.on('connection', (socket) => {
                 _id: { $in: recipientIds },
                 organizationId,
                 status: "active"
-            }).select("_id fcmToken");
+            }).select("_id role fcmToken");
 
             await Promise.allSettled(
                 recipients
@@ -368,7 +368,9 @@ io.on('connection', (socket) => {
                                 projectId: projectId.toString(),
                                 senderId: userId,
                                 receiverId: recipient._id.toString(),
-                                conversationId: conversation?._id.toString() || ""
+                                conversationId: conversation?._id.toString() || "",
+                                // Opens the project page with the chat open.
+                                url: projectUrlForRole(recipient.role, projectId.toString(), { chat: "1" })
                             }
                         })
                     )

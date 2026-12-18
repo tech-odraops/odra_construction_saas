@@ -140,7 +140,7 @@ export default function ViewReport() {
             <strong>{t("reports.name")}:</strong> {report.siteEngineerId?.name}
           </Typography>
           <Typography variant="body2">
-            <strong>{t("reports.email")}:</strong> {report.siteEngineerId?.email}
+            <strong>{t("reports.email")}:</strong> <Box component="span" sx={{ overflowWrap: "anywhere" }}>{report.siteEngineerId?.email}</Box>
           </Typography>
         </Box>
       </Box>

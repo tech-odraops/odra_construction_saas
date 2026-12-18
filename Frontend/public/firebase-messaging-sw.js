@@ -29,9 +29,6 @@ function resolveTargetUrl(data) {
   if (data.type === "dpr" || data.reportId) {
     return `/founder/view-report/${data.reportId}`;
   }
-  if (data.type === "project" || data.projectId) {
-    return `/founder/project/${data.projectId}`;
-  }
   if (data.type === "attendance" && data.projectId) {
     return `/founder/projects/${data.projectId}/attendance`;
   }
@@ -43,6 +40,11 @@ function resolveTargetUrl(data) {
   }
   if (data.type === "site-engineer-project" && data.projectId) {
     return `/site-engineer/projects/${data.projectId}`;
+  }
+
+  // Generic fallback last, so the type-specific links above win.
+  if (data.projectId) {
+    return `/founder/project/${data.projectId}`;
   }
 
   return "/founder/home";

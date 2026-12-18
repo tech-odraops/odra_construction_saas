@@ -1,0 +1,193 @@
+.material-return__header {
+  padding: var(--detail-section-padding) var(--dashboard-gap);
+  background: var(--color-detail-header-surface);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.material-return__body {
+  display: grid;
+  align-content: start;
+  gap: var(--dashboard-gap);
+}
+
+.material-return__toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--dashboard-gap);
+}
+
+.material-return__note {
+  margin: 0;
+  padding: var(--detail-section-padding);
+  font-size: var(--font-caption-font-size);
+  color: var(--color-dashboard-muted-text);
+  background: var(--gray-50);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.material-return__empty {
+  margin: 0;
+  padding: var(--dashboard-gap);
+  text-align: center;
+  color: var(--color-dashboard-muted-text);
+}
+
+.material-return__list {
+  display: grid;
+  gap: var(--dashboard-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.material-return__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--dashboard-gap);
+  padding: var(--dashboard-gap);
+  background: var(--palette-background-paper);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  cursor: pointer;
+}
+
+.material-return__row:focus-within {
+  outline: var(--control-focus-outline-width) solid var(--color-dashboard-nav-active-border);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+.material-return__row--selected {
+  background: var(--color-dashboard-nav-active);
+  border-color: var(--color-dashboard-nav-active-border);
+}
+
+.material-return__check {
+  width: var(--font-h6-font-size);
+  height: var(--font-h6-font-size);
+  margin: 0;
+  accent-color: var(--palette-primary-main);
+  cursor: pointer;
+}
+
+.material-return__name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--detail-section-padding);
+}
+
+.material-return__name-text {
+  min-width: 0;
+  display: grid;
+  font-size: var(--font-caption-font-size);
+}
+
+.material-return__name-text strong {
+  font-size: var(--font-h6-font-size);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.material-return__cell {
+  min-width: 0;
+  display: grid;
+  gap: var(--detail-section-gap);
+  padding-left: var(--dashboard-gap);
+  font-size: var(--font-body-font-size);
+  color: var(--color-dashboard-muted-text);
+  border-left: 1px solid var(--color-dashboard-border);
+}
+
+.material-return__cell strong {
+  color: var(--color-organization-profile-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.material-return__card {
+  display: grid;
+  gap: var(--dashboard-gap);
+  padding: var(--dashboard-gap);
+  background: var(--palette-background-paper);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.material-return__single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.material-return__remove {
+  margin-left: auto;
+  align-self: flex-start;
+}
+
+.material-return__field {
+  display: grid;
+  align-content: start;
+  gap: var(--detail-section-gap);
+}
+
+.material-return__required,
+.material-return__error {
+  color: var(--color-input-error);
+}
+
+.material-return__error {
+  font-size: var(--font-caption-font-size);
+}
+
+.material-return__picker {
+  justify-content: flex-start;
+}
+
+.material-return__footer {
+  align-items: center;
+}
+
+.material-return__count {
+  margin-right: auto;
+  font-size: var(--font-h6-font-size);
+}
+
+.material-return__reasons {
+  display: grid;
+  gap: var(--detail-section-padding);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.material-return__reason {
+  padding: var(--detail-section-padding);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.material-return__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .material-return__toolbar,
+  .material-return__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .material-return__row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .material-return__row .material-return__cell {
+    grid-column: 2;
+    padding-left: 0;
+    border-left: 0;
+  }
+}

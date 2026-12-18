@@ -7,6 +7,7 @@ import axiosInstance from "../utils/axiosInstance";
 import ProjectChat from './ProjectChat';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import Button from './atoms/Button/Button';
+import RoundIconButton from './atoms/RoundIconButton/RoundIconButton';
 import { io } from 'socket.io-client';
 import { useSelector } from 'react-redux';
 import { selectIsLogin } from '../redux/slices/authSlice';
@@ -37,6 +38,9 @@ export default function ChatModal({
   buttonClassName = "",
   buttonSx = {},
   buttonStyle = {},
+  iconOnly = false,
+  autoOpen = false,
+  onAutoOpened,
 }) {
 
   const isLogin = useSelector(selectIsLogin);
@@ -124,6 +128,13 @@ export default function ChatModal({
     markAsRead();
   };
 
+  // Opened from a chat push notification link.
+  React.useEffect(() => {
+    if (!autoOpen || !projectId) return;
+    handleOpen();
+    if (typeof onAutoOpened === "function") onAutoOpened();
+  }, [autoOpen, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleClose = async () => {
     await markAsRead();
     setOpen(false);
@@ -133,6 +144,14 @@ export default function ChatModal({
     <div>
       <Badge badgeContent={unreadCount} color="error">
 
+        {iconOnly ? (
+          <RoundIconButton
+            icon="chat-bubble"
+            className={buttonClassName}
+            onClick={handleOpen}
+            aria-label={unreadCount ? `Project chat, ${unreadCount} unread` : "Project chat"}
+          />
+        ) : (
         <Button
           className={buttonClassName}
           onClick={handleOpen}
@@ -152,6 +171,7 @@ export default function ChatModal({
         >
           {buttonLabel}
         </Button>
+        )}
 
       </Badge>
 

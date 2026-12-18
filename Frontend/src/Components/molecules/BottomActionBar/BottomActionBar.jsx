@@ -17,6 +17,7 @@ export default function BottomActionBar({
   children,
   align = "end",
   className = "",
+  floatingOnPhone = false,
   "aria-label": ariaLabel = "Page actions",
 }) {
   const { pathname } = useLocation();
@@ -28,6 +29,7 @@ export default function BottomActionBar({
   const classes = [
     "bottom-action-bar",
     `bottom-action-bar--${ALIGNMENTS.includes(align) ? align : "end"}`,
+    floatingOnPhone && "bottom-action-bar--float-phone",
     className,
   ].filter(Boolean).join(" ");
 

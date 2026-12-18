@@ -1,4 +1,5 @@
 const Project = require('../models/project');
+const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
 const User = require('../models/user');
 const Report = require('../models/report');
 const Worker = require('../models/Worker');
@@ -13,6 +14,8 @@ const {
     clearRoom
 } = require("../utils/socketRooms");
 const InventoryLocation = require("../models/InventoryLocation");
+const Task = require("../models/Task");
+const { summarizeProjectProgress } = require("../utils/projectProgress");
 const { ensureProjectLocation } = require("../utils/inventoryWorkflow");
 const { deleteProjectInventory } = require("./inventory/projectCleanup");
 const { deleteImage } = require("../services/s3Service");
@@ -47,6 +50,25 @@ const canManageProject = (project, user) => {
 
 
 // create Project
+// Adds each project's task progress (same rule as the project dashboard) to a list of projects.
+const withTaskProgress = async (projects, organizationId) => {
+    if (!projects.length) return projects;
+    const tasks = await Task.find({
+        organizationId,
+        projectId: { $in: projects.map((project) => project._id) }
+    }).select("projectId status progressQuantity totalQuantity").lean();
+    const tasksByProject = new Map();
+    tasks.forEach((task) => {
+        const key = String(task.projectId);
+        if (!tasksByProject.has(key)) tasksByProject.set(key, []);
+        tasksByProject.get(key).push(task);
+    });
+    return projects.map((project) => ({
+        ...project,
+        progress: summarizeProjectProgress(tasksByProject.get(String(project._id)) || [])
+    }));
+};
+
 exports.createProject = async (req, res) => {
     let session;
 
@@ -116,7 +138,7 @@ exports.createProject = async (req, res) => {
             organizationId,
             role: creatorRole,
             status: "active"
-        }).select("_id role");
+        }).select("_id role name");
 
         if (!creator) {
             return res.status(403).json({
@@ -223,6 +245,21 @@ exports.createProject = async (req, res) => {
             }
         });
 
+        // A Site Engineer created the project: tell the Founder.
+        if (creatorRole === "Site Engineer") {
+            notifyUsers({
+                io: req.app.get("io"),
+                organizationId,
+                userIds: [founderId],
+                excludeUserId: creatorId,
+                type: "project_created",
+                title: "New project created",
+                body: `${creator.name || "A site engineer"} created ${newProject.title}`,
+                url: role => projectUrlForRole(role, String(newProject._id)),
+                data: { projectId: String(newProject._id) }
+            });
+        }
+
         return res.status(201).json({
             success: true,
             newProject,
@@ -308,7 +345,7 @@ exports.getProject = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            projects,
+            projects: await withTaskProgress(projects, req.user.organizationId),
             total,
             page,
             limit
@@ -344,7 +381,7 @@ exports.getProjectSE = async (req, res) => {
         // The .lean() method in Mongoose tells the query to return plain JavaScript objects instead of full Mongoose documents.
         // This makes queries faster and uses less memory when you only need to read data (not use Mongoose document methods).
         const allProject = await Project.find(filter)
-            .select("title status contractor")
+            .select("title description status contractor createdAt")
             .populate('contractor', 'name')
             .lean();
 
@@ -358,7 +395,7 @@ exports.getProjectSE = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            projects: allProject
+            projects: await withTaskProgress(allProject, req.user.organizationId)
         })
     } catch (error) {
         return res.status(500).json({ success: false, error });
@@ -1094,11 +1131,21 @@ exports.updateMiscellaneousStatus = async (req, res) => {
 
 };
 
-// edit title
+// Accepts YYYY-MM-DD or a full ISO date. Returns null when the value is not a real date.
+const parseProjectDate = (value) => {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}(T.+)?$/.test(value)) return null;
+    const day = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
+    const date = new Date(value);
+    if (Number.isNaN(day.getTime()) || Number.isNaN(date.getTime())) return null;
+    // Rejects days that roll over, such as 2026-02-30.
+    return day.toISOString().slice(0, 10) === value.slice(0, 10) ? date : null;
+};
+
+// edit title, and optionally the start and end dates
 exports.updateProjectTitle = async (req, res) => {
     try {
         const { projectId } = req.params;
-        const { title } = req.body;
+        const { title, startDate, endDate } = req.body;
         const { organizationId } = req.user;
 
         if (!mongoose.isValidObjectId(projectId)) {
@@ -1112,6 +1159,24 @@ exports.updateProjectTitle = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Project title is required"
+            });
+        }
+
+        const nextStartDate = startDate === undefined ? undefined : parseProjectDate(startDate);
+        if (nextStartDate === null) {
+            return res.status(400).json({
+                success: false,
+                message: "Start date is not valid"
+            });
+        }
+
+        // null clears the end date.
+        const clearsEndDate = endDate === null;
+        const nextEndDate = endDate === undefined || clearsEndDate ? undefined : parseProjectDate(endDate);
+        if (nextEndDate === null) {
+            return res.status(400).json({
+                success: false,
+                message: "End date is not valid"
             });
         }
 
@@ -1137,6 +1202,22 @@ exports.updateProjectTitle = async (req, res) => {
         }
 
         project.title = title.trim();
+        if (nextStartDate) project.startDate = nextStartDate;
+        if (nextEndDate) project.endDate = nextEndDate;
+        if (clearsEndDate) project.endDate = null;
+
+        // Compared by day, because stored dates can carry a time.
+        const dayOf = (date) => date.toISOString().slice(0, 10);
+        if (
+            (nextStartDate || nextEndDate) &&
+            project.startDate && project.endDate &&
+            dayOf(project.endDate) < dayOf(project.startDate)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "End date cannot be before the start date"
+            });
+        }
 
         await project.save();
 

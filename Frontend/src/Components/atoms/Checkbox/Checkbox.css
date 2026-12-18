@@ -1,0 +1,41 @@
+.checkbox-atom {
+  appearance: none;
+  display: inline-grid;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: 0 0 1.125rem;
+  place-content: center;
+  margin: 0;
+  border: 0.0625rem solid var(--color-dashboard-border);
+  border-radius: var(--input-border-radius);
+  background: var(--palette-background-paper);
+  cursor: pointer;
+}
+
+.checkbox-atom::before {
+  width: 0.625rem;
+  height: 0.625rem;
+  content: "";
+  transform: scale(0);
+  transition: transform var(--motion-fast-duration) var(--motion-easing);
+  background: var(--palette-primary-main);
+  clip-path: polygon(14% 44%, 0 59%, 42% 100%, 100% 16%, 85% 0, 40% 70%);
+}
+
+.checkbox-atom:checked {
+  border-color: var(--palette-primary-main);
+}
+
+.checkbox-atom:checked::before {
+  transform: scale(1);
+}
+
+.checkbox-atom:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+.checkbox-atom:disabled {
+  cursor: not-allowed;
+  opacity: var(--effect-disabled-opacity);
+}

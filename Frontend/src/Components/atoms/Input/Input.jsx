@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { Icon } from "../Icon/Icon";
@@ -19,6 +19,7 @@ export default function Input({
   iconColor,
   endIcon,
   endIconColor,
+  suffix,
   id,
   label,
   looksGood = true,
@@ -26,7 +27,7 @@ export default function Input({
   size = "md",
   style,
   type = "text",
-  rows = 4,
+  rows = 1,
   validationState,
   validationMessage,
   select = false,
@@ -36,6 +37,8 @@ export default function Input({
 }) {
   const generatedId = useId();
   const [showPassword, setShowPassword] = useState(false);
+  const textareaRef = useRef(null);
+  const textareaHeights = useRef({ fitted: 0, manual: 0 });
 
   const inputId = id || generatedId;
   const messageId = `${inputId}-message`;
@@ -48,6 +51,30 @@ export default function Input({
   const isSelect = select;
   const isPassword = type === "password";
   const inputType = isPassword && showPassword ? "text" : type;
+
+  // Textareas start one field tall, grow with their content and never shrink below a height the user dragged to.
+  const fitTextarea = () => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const height = Math.max(textarea.scrollHeight, textareaHeights.current.manual);
+    textareaHeights.current.fitted = height;
+    textarea.style.height = `${height}px`;
+  };
+  useLayoutEffect(fitTextarea, [isTextarea, props.value]);
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!isTextarea || !textarea || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => {
+      const height = textarea.offsetHeight;
+      if (Math.abs(height - textareaHeights.current.fitted) > 1) {
+        textareaHeights.current.manual = height;
+        textareaHeights.current.fitted = height;
+      }
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [isTextarea]);
 
   const classes = [
     "input-atom",
@@ -97,6 +124,8 @@ export default function Input({
         {isTextarea ? (
           <textarea
             {...props}
+            ref={textareaRef}
+            onInput={(event) => { fitTextarea(); props.onInput?.(event); }}
             id={inputId}
             rows={rows}
             required={required}
@@ -105,7 +134,7 @@ export default function Input({
             aria-invalid={validationState === "error" || undefined}
             aria-describedby={describedBy}
           />
-        ) : isSelect ? (
+        ) : isSelect ? (<>
           <select
             {...props}
             id={inputId}
@@ -117,7 +146,8 @@ export default function Input({
           >
             {children}
           </select>
-        ) : (
+          <Icon variant="collapse" gradient={null} className="input-atom__select-arrow" />
+        </>) : (
           <input
             {...props}
             id={inputId}
@@ -147,6 +177,10 @@ export default function Input({
               <VisibilityOutlinedIcon sx={{ fontSize: 18 }} />
             )}
           </Button>
+        )}
+
+        {!isTextarea && suffix && (
+          <span className="input-atom__suffix" aria-hidden="true">{suffix}</span>
         )}
 
         {!isTextarea && (endIcon || validationState === "success") && (

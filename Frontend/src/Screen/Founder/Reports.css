@@ -686,6 +686,17 @@
   }
 }
 
+/* Phones and tablets: no illustration, the form takes the full width. */
+@media (max-width: 899.98px) {
+  .report-form-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .report-sticky-panel {
+    display: none;
+  }
+}
+
 @media (max-width: 680px) {
   .report-entry-dialog .MuiDialog-paper {
     width: 300px;
@@ -819,6 +830,66 @@
 
   .report-part-details {
     grid-column: 2 / -1;
+  }
+}
+
+/* Breadcrumb is part of the phone layout only. */
+.report-breadcrumb {
+  display: none;
+}
+
+/* Phones and tablets (matches the MUI md breakpoint used by ProjectDetails). */
+@media (max-width: 899.98px) {
+  .report-breadcrumb {
+    display: block;
+    margin: 0 0 var(--bottom-nav-item-gap);
+    color: var(--color-dashboard-muted-text);
+    font-size: var(--font-caption-font-size);
+    font-weight: var(--font-weight-semibold);
+    text-transform: uppercase;
+  }
+
+  .report-project-name {
+    margin-left: 0;
+  }
+
+  /* The form sits directly on the page; the cards inside give the structure. */
+  .reports-page--embedded .report-create-card {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .report-sticky-panel {
+    display: none;
+  }
+
+  .report-duration-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--home-dashboard-compact-gap) var(--dashboard-gap);
+  }
+
+  .report-part-description {
+    white-space: normal;
+  }
+
+  /* Keep "Add Photos" on the right of its card, as an outlined button. */
+  .report-part-action {
+    grid-column: auto;
+    justify-self: end;
+    background: var(--color-dashboard-header-surface);
+    border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  }
+
+  .report-part-action > svg:last-of-type {
+    display: none;
+  }
+
+  .report-create-button {
+    margin-top: var(--home-dashboard-compact-gap);
+    border-radius: var(--dashboard-container-radius);
   }
 }
 

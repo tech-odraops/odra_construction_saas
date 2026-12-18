@@ -215,6 +215,15 @@ const deleteImage = async (key) => {
     return { success: true };
 };
 
+const getImageBuffer = async (key) => {
+    if (!key) throw new Error("S3 object key is required");
+    const response = await s3Client.send(new GetObjectCommand({ Bucket: bucketName, Key: key }));
+    if (!response.Body) throw new Error("S3 image object has no body");
+    return {
+        buffer: Buffer.from(await response.Body.transformToByteArray()),
+        contentType: response.ContentType || "image/jpeg"
+    };
+};
 // Generate a temporary URL for viewing a private image
 const getImageUrl = async (key, expiresIn = 900) => {
     if (!key) {
@@ -238,5 +247,6 @@ module.exports = {
     uploadImageWithThumbnail,
     ensureImageThumbnail,
     deleteImage,
-    getImageUrl
+    getImageUrl,
+    getImageBuffer
 };

@@ -19,6 +19,8 @@ tags:
   - name: Health
   - name: Authentication
   - name: Projects
+  - name: Dashboard Info
+    description: Cards on the project dashboard. Call /dashboard for all of them at once, or one card's endpoint to refresh only that card.
   - name: Reports
   - name: Attendance
   - name: Chat
@@ -46,6 +48,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    dashboardLimit:
+      name: limit
+      in: query
+      description: Most items to return in each list. Summaries always count everything.
+      schema: { type: integer, default: 5, minimum: 1, maximum: 20 }
   schemas:
     SuccessMessage:
       type: object
@@ -151,12 +158,54 @@ components:
       properties:
         _id: { type: string }
         projectId: { type: string }
+        conversationId: { type: string, nullable: true, description: Null for the default project chat. }
+        organizationId: { type: string }
         senderId: { oneOf: [{ type: string }, { type: object }] }
         message: { type: string }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/ChatAttachment' }
         readBy:
           type: array
           items: { type: string }
         createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ChatAttachment:
+      type: object
+      properties:
+        _id: { type: string }
+        kind: { type: string, enum: [image, video, audio, file] }
+        originalName: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: number }
+        key: { type: string }
+        sourceAssetId: { type: string, nullable: true }
+        url: { type: string, description: Temporary signed URL, added in upload responses. }
+    ChatConversation:
+      type: object
+      description: Group or one-to-one chat inside a project. Participants are populated with name and role.
+      properties:
+        _id: { type: string }
+        projectId: { type: string }
+        organizationId: { type: string }
+        type: { type: string, enum: [group, direct], description: Missing on groups created before direct chats existed; treat as group. }
+        name: { type: string, maxLength: 80, description: Group name. Not set on direct chats; show the other participant's name instead. }
+        createdBy: { type: string }
+        participants:
+          type: array
+          items:
+            type: object
+            properties:
+              _id: { type: string }
+              name: { type: string }
+              role: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ChatConversationResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        conversation: { $ref: '#/components/schemas/ChatConversation' }
     InventoryAttachment:
       type: object
       properties:
@@ -454,7 +503,211 @@ components:
               reason: { type: string }
               returnedBy: { oneOf: [{ type: string }, { type: object }] }
               returnedAt: { type: string, format: date-time }
+    DashboardTask:
+      type: object
+      properties:
+        _id: { type: string }
+        taskNumber: { type: string, example: TSK000012 }
+        title: { type: string, example: Brickwork & Plastering }
+        status: { type: string, enum: [Pending, In Progress, Completed] }
+        progressPercent: { type: integer, minimum: 0, maximum: 100, example: 85 }
+        isDelayed:
+          type: boolean
+          description: endDate has passed and the task is not completed.
+        progressQuantity: { type: number }
+        totalQuantity: { type: number, nullable: true }
+        unit:
+          type: object
+          nullable: true
+          properties:
+            name: { type: string }
+            abbreviation: { type: string }
+        startDate: { type: string, format: date-time, nullable: true }
+        endDate: { type: string, format: date-time, nullable: true }
+    DashboardStockItem:
+      type: object
+      properties:
+        _id: { type: string, description: Stock row ID. }
+        materialId: { type: string, nullable: true }
+        name: { type: string, example: Cement }
+        category: { type: string }
+        unit: { type: string, example: Bags }
+        availableQuantity: { type: number, example: 45 }
+        minStockLevel:
+          type: number
+          nullable: true
+          description: Alert level set on the stock row; null when none is set.
+        estimatedQuantity:
+          type: number
+          nullable: true
+          description: Expected total need for the project; null when not set.
+        alertState:
+          type: string
+          enum: [below, above, none]
+          description: below when availableQuantity is under minStockLevel; none when no alert level is set.
+        isLowStock: { type: boolean }
+        isOutOfStock: { type: boolean }
+    DashboardIssue:
+      type: object
+      properties:
+        _id: { type: string }
+        title: { type: string, example: Water pump failure at Block B }
+        status: { type: string, enum: [Open, In Progress] }
+        tags: { type: array, items: { type: string } }
+        dueDate: { type: string, format: date-time, nullable: true }
+        isOverdue: { type: boolean, description: dueDate has passed. }
+        createdAt: { type: string, format: date-time }
+        assignedTo:
+          type: object
+          nullable: true
+          properties:
+            _id: { type: string }
+            name: { type: string }
+        task:
+          type: object
+          nullable: true
+          properties:
+            _id: { type: string }
+            title: { type: string }
+            taskNumber: { type: string }
+    ProjectTaskProgress:
+      type: object
+      description: Same rule as the dashboard completionPercent.
+      properties:
+        completionPercent: { type: integer, minimum: 0, maximum: 100, example: 65 }
+        completedTasks: { type: integer, example: 13 }
+        totalTasks: { type: integer, example: 20 }
+    DashboardProject:
+      type: object
+      properties:
+        _id: { type: string }
+        title: { type: string }
+        status: { type: string, enum: [Ongoing, Completed] }
+        startDate: { type: string, format: date-time }
+        endDate: { type: string, format: date-time, nullable: true }
+    DashboardOverallCompletion:
+      type: object
+      properties:
+        completionPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 78
+          description: Average progress of all tasks; 0 when the project has no tasks.
+        completedTasks: { type: integer, example: 24 }
+        totalTasks: { type: integer, example: 31 }
+        daysLeft:
+          type: integer
+          nullable: true
+          example: 12
+          description: Calendar days until the project endDate (UTC). Negative when past; null when no end date.
+        isOverdue: { type: boolean }
+    DashboardTaskProgress:
+      type: object
+      properties:
+        summary:
+          type: object
+          properties:
+            total: { type: integer }
+            completed: { type: integer, example: 18 }
+            inProgress: { type: integer, example: 4 }
+            pending: { type: integer }
+            delayed: { type: integer, example: 0 }
+        items:
+          type: array
+          description: Tasks ordered by start date, cut to limit.
+          items: { $ref: '#/components/schemas/DashboardTask' }
+    DashboardStockAlerts:
+      type: object
+      description: Stock at the project's site location. Empty when the project has no site location yet.
+      properties:
+        summary:
+          type: object
+          properties:
+            totalMaterials: { type: integer }
+            lowStockCount: { type: integer, example: 2 }
+            outOfStockCount: { type: integer }
+            lowStockNames:
+              type: array
+              description: Up to three low-stock material names, lowest first.
+              items: { type: string }
+              example: [Cement, Sand]
+        items:
+          type: array
+          description: Low-stock materials first (emptiest relative to the alert level), then the rest by name; cut to limit.
+          items: { $ref: '#/components/schemas/DashboardStockItem' }
+    DashboardActiveIssues:
+      type: object
+      description: Task issues with status Open or In Progress.
+      properties:
+        summary:
+          type: object
+          properties:
+            total: { type: integer, example: 3 }
+            open: { type: integer }
+            inProgress: { type: integer }
+            overdue: { type: integer }
+        items:
+          type: array
+          description: Newest first, cut to limit.
+          items: { $ref: '#/components/schemas/DashboardIssue' }
+    DashboardResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        project: { $ref: '#/components/schemas/DashboardProject' }
+        overallCompletion: { $ref: '#/components/schemas/DashboardOverallCompletion' }
+        taskProgress: { $ref: '#/components/schemas/DashboardTaskProgress' }
+        stockAlerts: { $ref: '#/components/schemas/DashboardStockAlerts' }
+        activeIssues: { $ref: '#/components/schemas/DashboardActiveIssues' }
+        generatedAt: { type: string, format: date-time }
+    DashboardOverallCompletionResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        project: { $ref: '#/components/schemas/DashboardProject' }
+        overallCompletion: { $ref: '#/components/schemas/DashboardOverallCompletion' }
+        generatedAt: { type: string, format: date-time }
+    DashboardTaskProgressResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        project: { $ref: '#/components/schemas/DashboardProject' }
+        taskProgress: { $ref: '#/components/schemas/DashboardTaskProgress' }
+        generatedAt: { type: string, format: date-time }
+    DashboardStockAlertsResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        project: { $ref: '#/components/schemas/DashboardProject' }
+        stockAlerts: { $ref: '#/components/schemas/DashboardStockAlerts' }
+        generatedAt: { type: string, format: date-time }
+    DashboardActiveIssuesResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        project: { $ref: '#/components/schemas/DashboardProject' }
+        activeIssues: { $ref: '#/components/schemas/DashboardActiveIssues' }
+        generatedAt: { type: string, format: date-time }
   responses:
+    DashboardBadRequest:
+      description: Invalid project ID, or limit is not a whole number from 1 to 20.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    DashboardForbidden:
+      description: Role not allowed, or the user does not own or is not assigned to the project.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    DashboardNotFound:
+      description: Project not found in the user's organization.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     InternalServerError:
       description: An internal server error occurred.
       content:

@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Tooltip, Typography } from "@mui/material";
+import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -16,6 +16,7 @@ import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import TaskIssuesPanel from "./TaskIssuesPanel";
+import AssignTaskDialog from "./AssignTaskDialog";
 import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import {
@@ -26,6 +27,7 @@ import {
   removeTaskAssignee,
   uploadTaskAttachments,
 } from "../../services/taskService";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 function InfoCell({ icon, label, children }) {
   return (
@@ -76,6 +78,9 @@ export default function TaskProgressDetails({
   onBack,
   onTaskUpdated,
   onDeleteTask,
+  onAddMembers,
+  // Opens straight on the progress update (the task list's Update button); Back then returns to the list.
+  startInProgressUpdate = false,
 }) {
   const { t } = useTranslation();
   const taskPhotoInputRef = useRef(null);
@@ -88,9 +93,11 @@ export default function TaskProgressDetails({
   const [taskPhotos, setTaskPhotos] = useState([]);
   const [uploadingTaskPhotos, setUploadingTaskPhotos] = useState(false);
   const [removingPhotoId, setRemovingPhotoId] = useState("");
-  const [showProgressUpdate, setShowProgressUpdate] = useState(false);
+  const [showProgressUpdate, setShowProgressUpdate] = useState(startInProgressUpdate);
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [savingAssignees, setSavingAssignees] = useState(false);
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -241,11 +248,11 @@ export default function TaskProgressDetails({
     }
   }
 
-  async function handleAddAssignee() {
-    if (!taskCanEdit || !selectedAssignee) return;
+  async function handleAddAssignee(userId = selectedAssignee) {
+    if (!taskCanEdit || !userId || savingAssignees) return;
     setSavingAssignees(true);
     try {
-      await addTaskAssignees(taskId, [selectedAssignee]);
+      await addTaskAssignees(taskId, [userId]);
       onTaskUpdated?.();
       getTaskActivity(taskId).then(setActivities).catch(() => {});
       setSelectedAssignee("");
@@ -294,9 +301,9 @@ export default function TaskProgressDetails({
       });
       getTaskActivity(taskId).then(setActivities).catch(() => {});
       setEditNameOpen(false);
-      toast.success("Task name updated.");
+      toast.success("Task details updated.");
     } catch (error) {
-      toast.error(error.response?.data?.message || "Could not update task name.");
+      toast.error(error.response?.data?.message || "Could not update task details.");
     } finally {
       setSavingName(false);
     }
@@ -325,7 +332,7 @@ export default function TaskProgressDetails({
     return <TaskProgressUpdate
       task={task}
       canEdit={taskCanEdit}
-      onBack={() => setShowProgressUpdate(false)}
+      onBack={() => (startInProgressUpdate ? onBackRef.current?.() : setShowProgressUpdate(false))}
       onSaved={async (updatedTask) => {
         let taskRefreshError;
         try {
@@ -389,8 +396,6 @@ export default function TaskProgressDetails({
                     return (
                       <Box key={personId} className="task-progress-assignee-item">
                         <Tooltip
-                          arrow
-                          placement="top"
                           title={(
                             <Box sx={{ display: "grid", gap: 0.25, color: "inherit" }}>
                               <Typography component="span" sx={{ color: "inherit", fontSize: 13, fontWeight: 700 }}>{name}</Typography>
@@ -424,11 +429,34 @@ export default function TaskProgressDetails({
                   })}
                   {!assignedProfiles.length && <span>Unassigned</span>}
                 </Box>
-                <TextField select size="small" value={selectedAssignee} onChange={(event) => setSelectedAssignee(event.target.value)} SelectProps={{ displayEmpty: true }} sx={{ minWidth: 150 }} disabled={!taskCanEdit}>
-                  <MenuItem value="">Add Site Engineer</MenuItem>
-                  {availableAssignees.map((person) => <MenuItem key={person._id} value={person._id}>{person.name || person.email}</MenuItem>)}
-                </TextField>
-                <Button size="small" onClick={handleAddAssignee} disabled={!taskCanEdit || !selectedAssignee || savingAssignees}>Add</Button>
+                {isPhone ? (
+                  <Button size="small" startIcon={<AddRoundedIcon />} onClick={() => setAssignDialogOpen(true)} disabled={!taskCanEdit || savingAssignees} aria-haspopup="dialog">
+                    {savingAssignees ? "Assigning…" : "Assign"}
+                  </Button>
+                ) : <>
+                  <TextField select size="small" value={selectedAssignee} onChange={(event) => setSelectedAssignee(event.target.value)} SelectProps={{ displayEmpty: true }} sx={{ minWidth: 150 }} disabled={!taskCanEdit}>
+                    <MenuItem value="">Add Site Engineer</MenuItem>
+                    {availableAssignees.map((person) => <MenuItem key={person._id} value={person._id}>{person.name || person.email}</MenuItem>)}
+                  </TextField>
+                  <Button size="small" onClick={() => handleAddAssignee()} disabled={!taskCanEdit || !selectedAssignee || savingAssignees}>Add</Button>
+                </>}
+                {isPhone && taskCanEdit && (
+                  <AssignTaskDialog
+                    open={assignDialogOpen}
+                    members={availableAssignees}
+                    value=""
+                    emptyText="Everyone on this project is already assigned to this task."
+                    onChange={(userId) => {
+                      setAssignDialogOpen(false);
+                      handleAddAssignee(userId);
+                    }}
+                    onClose={() => setAssignDialogOpen(false)}
+                    onAddMembers={onAddMembers ? () => {
+                      setAssignDialogOpen(false);
+                      onAddMembers();
+                    } : undefined}
+                  />
+                )}
               </Box>
             </InfoCell>
             <InfoCell icon={CalendarMonthOutlinedIcon} label="Start Date">{task.startDate ? new Date(task.startDate).toLocaleDateString() : "Not set"}</InfoCell>
@@ -466,11 +494,11 @@ export default function TaskProgressDetails({
 
           <DetailPanel title="Photos" icon={ImageOutlinedIcon} className="task-progress-photos">
             {photoAttachments.length ? (
-              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1 }}>
+              <Box className="task-progress-photo-grid" aria-label="Task photos">
                 {photoAttachments.map((photo, index) => (
-                  <Box key={photo.key || photo._id || index} sx={{ position: "relative" }}>
+                  <Box className="task-progress-photo-grid__item" key={photo.key || photo._id || index}>
                     <a href={photo.url} target="_blank" rel="noreferrer">
-                      <img src={photo.url} alt={photo.originalName || "Task photo"} style={{ width: "100%", height: 90, objectFit: "cover", borderRadius: 8 }} />
+                      <img src={photo.url} alt={photo.originalName || "Task photo"} />
                     </a>
                     {taskCanEdit && taskAttachmentIds.has(String(photo._id)) && (
                       <IconButton
@@ -506,17 +534,19 @@ export default function TaskProgressDetails({
           </DetailPanel>
 
           <DetailPanel title="Activity Timeline" icon={ScheduleOutlinedIcon} className="task-progress-timeline">
-            {activityLoading ? <Typography>Loading activity…</Typography> : activityError ? (
-              <Typography role="alert" color="error">{activityError}</Typography>
-            ) : activities.length ? activities.map((activity) => (
-              <Box className="task-progress-timeline-item" key={activity._id}>
-                <span className="task-progress-timeline-item__icon"><DescriptionOutlinedIcon /></span>
-                <Box>
-                  <strong>{activity.description || activity.action?.replaceAll("_", " ")}</strong>
-                  <span>{activity.performedBy?.name || activity.performedByRole || "Team member"} · {formatDate(activity.createdAt)}</span>
+            <Box className="task-progress-timeline__list" aria-label="Task activity history" tabIndex={0}>
+              {activityLoading ? <Typography>Loading activity…</Typography> : activityError ? (
+                <Typography role="alert" color="error">{activityError}</Typography>
+              ) : activities.length ? activities.map((activity) => (
+                <Box className="task-progress-timeline-item" key={activity._id}>
+                  <span className="task-progress-timeline-item__icon"><DescriptionOutlinedIcon /></span>
+                  <Box>
+                    <strong>{activity.description || activity.action?.replaceAll("_", " ")}</strong>
+                    <span>{activity.performedBy?.name || activity.performedByRole || "Team member"} · {formatDate(activity.createdAt)}</span>
+                  </Box>
                 </Box>
-              </Box>
-            )) : <Typography>No activity recorded yet.</Typography>}
+              )) : <Typography>No activity recorded yet.</Typography>}
+            </Box>
           </DetailPanel>
         </Box>
       </Box>

@@ -5,6 +5,7 @@ import AppTheme from '../src/shared-theme/AppTheme';
 import '../src/index.css';
 import '../src/App.css';
 import '../src/shared-theme/variables.css';
+import './preview.css';
 
 const preview = {
   decorators: [

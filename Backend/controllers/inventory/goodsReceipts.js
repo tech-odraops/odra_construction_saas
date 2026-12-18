@@ -7,6 +7,7 @@ const {
   generateDocumentNumber,
   getAccessibleLocation,
   getLocationScope,
+  previewDocumentNumber,
   requireProjectMember,
   runInTransaction,
   stockIn,
@@ -23,6 +24,7 @@ const {
 const {
   emitIndentUpdate,
   emitStockUpdate,
+  notifyProjectMembers,
   handleError,
   idOf,
   loadMaterialsById,
@@ -118,6 +120,22 @@ const loadIndent = (indentId, organizationId, session) => (
     ? InventoryIndent.findOne({ _id: indentId, organizationId, status: { $ne: "deleted" } }).session(session)
     : null
 );
+
+// Preview of the next GRN number; the final one is assigned on save.
+exports.nextGoodsReceiptNumber = async (req, res) => {
+  try {
+    const grnNumber = await previewDocumentNumber({
+      organizationId: req.user.organizationId,
+      key: "GRN",
+      format: formatGrnNumber,
+      model: InventoryGoodsReceipt,
+      field: "grnNumber"
+    });
+    return res.status(200).json({ success: true, grnNumber });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
 
 exports.createGoodsReceipt = async (req, res) => {
   let attachments = [];
@@ -219,6 +237,12 @@ exports.createGoodsReceipt = async (req, res) => {
 
     if (result.indent) emitIndentUpdate(req, result.location, result.indent, "goods_received");
     emitStockUpdate(req, result.location, result.rows, { added: true });
+    notifyProjectMembers(req, result.location, {
+      type: "goods_receipt_created",
+      title: "Goods received",
+      body: `${result.receipt.grnNumber || "GRN"} against ${result.purchaseOrder.poNumber} at ${result.location?.name || "project site"}`,
+      data: { goodsReceiptId: String(result.receipt._id), purchaseOrderId: String(result.purchaseOrder._id) }
+    });
     return res.status(201).json({ success: true, receipt: result.receipt, purchaseOrder: result.purchaseOrder });
   } catch (error) {
     await removeAttachmentFiles(attachments.map((item) => item.key));
