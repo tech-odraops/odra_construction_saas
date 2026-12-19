@@ -447,7 +447,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
         busy={indentActionBusy}
         onClose={() => setActionsIndent(null)}
         onMarkClosed={async () => { if (await runIndentAction(actionsIndent, "close")) setActionsIndent(null); }}
-        onShare={() => setActionsIndent(null)}
         onEdit={() => { if (!actionsIndent) return; openIndentEdit(actionsIndent); setActionsIndent(null); }}
         onDelete={async () => { if (await runIndentAction(actionsIndent, "delete")) setActionsIndent(null); }}
       />
@@ -662,7 +661,6 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
         busy={busy}
         onClose={() => setActionsOpen(false)}
         onMarkClosed={async () => { await onMarkClosed(); setActionsOpen(false); setReloadKey((key) => key + 1); }}
-        onShare={() => setActionsOpen(false)}
         onEdit={() => onEdit(detail?.indent ? toIndentRow(detail.indent) : item)}
         onDelete={onDelete}
       />
