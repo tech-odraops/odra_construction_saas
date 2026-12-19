@@ -29,7 +29,7 @@ export default function IndentActionsModal({
       {indent && (
         <Box sx={{ display: "grid" }}>
           {showClose && <ActionRow icon={<CheckIcon />} label="Mark as Closed" tone="success" onClick={onMarkClosed} disabled={busy} />}
-          <ActionRow icon={<ReplyIcon />} label="Share" onClick={onShare} disabled={busy} />
+          {onShare && <ActionRow icon={<ReplyIcon />} label="Share" onClick={onShare} disabled={busy} />}
           {showEdit && <ActionRow icon={<EditIcon />} label="Edit and Create Revision" onClick={onEdit} disabled={busy} disabledReason={editDisabledReason} />}
           {showDelete && <ActionRow icon={<DeleteIcon />} label="Delete" tone="danger" onClick={onDelete} disabled={busy} />}
         </Box>
