@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import Button from "../../Components/atoms/Button/Button";
 import { Icon } from "../../Components/atoms/Icon/Icon";
-import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import { createAuthenticatedSocket } from "../../utils/socket";
 import { useSelector } from "react-redux";
 import { selectIsLogin } from "../../redux/slices/authSlice";
@@ -176,10 +175,6 @@ export default function MyProjects() {
                     <span className="project-card-date">
                       {formattedDate(project)}
                     </span>
-                    <StatusChips
-                      label={project.status || t("project.ongoing")}
-                      status={project.status || "ongoing"}
-                    />
                   </div>
                   <div
                     className="project-card-actions"
