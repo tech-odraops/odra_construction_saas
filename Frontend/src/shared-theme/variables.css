@@ -118,6 +118,19 @@
   --font-task-filter-chip-mobile-font-size: 0.6875rem;
 
   /* === SIZING & DIMENSIONS === */
+  --attendance-action-min-width: 5.5rem;
+  --attendance-avatar-radius: 0.5rem;
+  --attendance-avatar-size: 2.75rem;
+  --attendance-chip-padding-block: 0.375rem;
+  --attendance-chip-padding-inline: 0.75rem;
+  --attendance-compact-gap: 0.5rem;
+  --attendance-gap: 1rem;
+  --attendance-row-padding: 1rem;
+  --attendance-search-max-width: 22.5rem;
+  --attendance-segment-item-padding-block: 0.375rem;
+  --attendance-segment-item-padding-inline: 2.5rem;
+  --attendance-segment-padding: 0.25rem;
+  --attendance-tab-underline: 0.125rem;
   --bottom-bar-gap: 0.75rem;
   --bottom-bar-height: 4.6875rem;
   --bottom-bar-padding-block: 0.75rem;
@@ -165,6 +178,7 @@
   --dialog-max-width-md: 56.25rem;
   --dialog-max-width-sm: 37.5rem;
   --dialog-max-width-xs: 22.5rem;
+  --dialog-max-width-xsm: 28rem;
   --dialog-padding: 1.5rem;
   --dialog-subtitle-gap: 0.25rem;
   --dialog-viewport-margin: 1rem;

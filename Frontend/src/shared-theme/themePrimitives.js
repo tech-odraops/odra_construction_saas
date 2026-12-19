@@ -366,6 +366,7 @@ export const sizing = {
   detailSectionChevronWidth: "0.75rem",
   detailSectionChevronHeight: "0.375rem",
   dialogMaxWidthXs: "22.5rem",
+  dialogMaxWidthXsm: "28rem",
   dialogMaxWidthSm: "37.5rem",
   dialogMaxWidthMd: "56.25rem",
   dialogPadding: "1.5rem",
@@ -386,6 +387,19 @@ export const sizing = {
   homeDashboardProgressHeight: "0.375rem",
   homeDashboardCompactGap: "0.5rem",
   homeDashboardSearchMaxWidth: "40rem",
+  attendanceGap: "1rem",
+  attendanceCompactGap: "0.5rem",
+  attendanceRowPadding: "1rem",
+  attendanceAvatarSize: "2.75rem",
+  attendanceSearchMaxWidth: "22.5rem",
+  attendanceSegmentPadding: "0.25rem",
+  attendanceSegmentItemPaddingInline: "2.5rem",
+  attendanceSegmentItemPaddingBlock: "0.375rem",
+  attendanceChipPaddingInline: "0.75rem",
+  attendanceChipPaddingBlock: "0.375rem",
+  attendanceTabUnderline: "0.125rem",
+  attendanceActionMinWidth: "5.5rem",
+  attendanceAvatarRadius: "0.5rem",
 };
 
 export const colors = {

@@ -5,6 +5,14 @@
   flex-shrink: 0;
 }
 
+/* Boxed header: light surface with a border, as on Create New Labour. */
+.form-step-header--card {
+  padding: var(--detail-section-padding) var(--dashboard-gap);
+  background: var(--color-detail-header-surface);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
 .form-step-header__text {
   min-width: 0;
 }

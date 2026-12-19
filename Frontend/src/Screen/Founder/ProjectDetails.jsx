@@ -37,6 +37,7 @@ import { formatShortDate } from "../../utils/formatShortDate";
 import CreateTaskForm from "./CreateTaskForm";
 import TaskProgressDetails from "./TaskProgressDetails";
 import MaterialPage from "./Material";
+import ProjectAttendance from "./ProjectAttendance";
 import ComingSoon from "../../Components/molecules/ComingSoon/ComingSoon";
 import PageLoader from "../../Components/PageLoader";
 import {
@@ -1275,6 +1276,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         //   </Box>
         ) : activeTab === "Material" ? (
           <MaterialPage embedded projectId={id} projectName={project?.title} socket={socket} />
+        ) : activeTab === "Attendance" ? (
+          <ProjectAttendance projectId={id} project={project} isSiteEngineer={isSiteEngineer} socket={socket} />
         ) : activeTab !== "Overview" ? (
           <ComingSoon />
         ) : null}

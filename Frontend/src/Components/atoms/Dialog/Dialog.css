@@ -14,6 +14,10 @@
   max-width: var(--dialog-max-width-xs);
 }
 
+.dialog-atom--xsm {
+  max-width: var(--dialog-max-width-xsm);
+}
+
 .dialog-atom--sm {
   max-width: var(--dialog-max-width-sm);
 }
