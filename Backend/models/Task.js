@@ -148,6 +148,20 @@ const taskSchema = new Schema(
         overdueNotifiedAt: {
             type: Date,
             default: null
+        },
+
+        // Set while a Site Engineer's request to delete this task waits for
+        // the Founder. Approving deletes the task; rejecting removes this.
+        deletionRequest: {
+            type: new Schema(
+                {
+                    requestedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+                    reason: { type: String, trim: true, required: true, maxlength: 500 },
+                    requestedAt: { type: Date, required: true }
+                },
+                { _id: false }
+            ),
+            default: undefined
         }
     },
     {

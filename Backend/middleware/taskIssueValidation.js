@@ -24,13 +24,18 @@ exports.validateCreateTaskIssue = [
         .withMessage("Issue title cannot exceed 200 characters."),
 
     body("description")
-        .optional()
+        .exists({ values: "null" })
+        .withMessage("Issue description is required.")
+        .bail()
         .isString()
         .withMessage("Description must be a string.")
         .bail()
+        .trim()
+        .notEmpty()
+        .withMessage("Issue description is required.")
+        .bail()
         .isLength({ max: 3000 })
-        .withMessage("Description cannot exceed 3000 characters.")
-        .trim(),
+        .withMessage("Description cannot exceed 3000 characters."),
 
     body("dueDate")
         .optional({ values: "falsy" })
@@ -117,10 +122,12 @@ exports.handleTaskIssueValidationErrors = (req, res, next) => {
     const errors = validationResult(req);
 
     if (!errors.isEmpty()) {
+        const details = errors.array();
         return res.status(400).json({
             success: false,
-            message: "Validation failed.",
-            errors: errors.array().map(error => ({
+            // Lead with the first problem so the app can show a clear message.
+            message: details[0]?.msg || "Validation failed.",
+            errors: details.map(error => ({
                 field: error.path,
                 message: error.msg
             }))
@@ -152,14 +159,19 @@ exports.validateUpdateTaskIssue = [
         .isLength({ max: 200 })
         .withMessage("Issue title cannot exceed 200 characters."),
 
+    // Description can be left out of an update, but it can't be cleared:
+    // every issue needs one (the model requires it).
     body("description")
-        .optional({ nullable: true })
+        .optional()
         .isString()
         .withMessage("Description must be a string.")
         .bail()
+        .trim()
+        .notEmpty()
+        .withMessage("Issue description cannot be empty.")
+        .bail()
         .isLength({ max: 3000 })
-        .withMessage("Description cannot exceed 3000 characters.")
-        .trim(),
+        .withMessage("Description cannot exceed 3000 characters."),
 
     body("dueDate")
         .optional({ nullable: true })

@@ -399,6 +399,19 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   <FormStepHeader eyebrow={`Create Indent / Step ${step} of 3`} title="Select Material" backLabel="Back to materials" backDisabled={saving} onBack={goBack} />
   ```
 
+### DeletionRequest (molecules)
+
+- Source: `Frontend/src/Components/molecules/DeletionRequest/RequestDeleteDialog.jsx` and `DeletionRequestNotice.jsx`
+- Styles: `Frontend/src/Components/molecules/DeletionRequest/DeletionRequest.css`
+- The "Site Engineer requests, Founder approves" delete flow, used for tasks (`TaskProgressDetails`) and materials (`MaterialDeleteActions`).
+- `RequestDeleteDialog`: props `open`, `itemLabel`, `onClose`, `onSubmit(reason)`. Built on the Dialog, Input (textarea) and Button atoms. It requires a reason, shows the busy state while `onSubmit` runs, and closes only when `onSubmit` returns `true` (the caller shows the Popup).
+- `DeletionRequestNotice`: props `request` (`{ requestedBy, reason, requestedAt }`), `itemLabel`, `canReview`, `busy` (`""`, `"approve"` or `"reject"`), `onApprove`, `onReject`. Shows a red compact "Delete requested" StatusChip with who asked, when and why. With `canReview` (the Founder) it adds Reject and "Approve and delete". Renders nothing when there is no pending request.
+
+  ```jsx
+  <DeletionRequestNotice request={task.deletionRequest} itemLabel={task.title} canReview={isFounder} busy={busy} onApprove={approve} onReject={reject} />
+  <RequestDeleteDialog open={open} itemLabel={task.title} onClose={() => setOpen(false)} onSubmit={sendRequest} />
+  ```
+
 ### DialogModal (molecule)
 
 - Source: `Frontend/src/Components/molecules/DialogModal/DialogModal.jsx`
@@ -456,6 +469,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Supported variants are `success` and `error`. `duration` defaults to 3000 ms; use `duration: 0` only when the popup must remain until dismissed.
+- A success popup's dismiss button shows an arrow by default. Pass `closeIcon: "close"` to show an X instead, as the live notification popups in `App.jsx` do. Those close themselves after `motion.notificationPopupDurationMs` (`themePrimitives.js`); clicking the popup body opens the linked screen, and the X only dismisses it.
 - Do not call `usePopup` outside `PopupProvider`.
 
 ## CSS and theme variables

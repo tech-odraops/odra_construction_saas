@@ -1302,6 +1302,17 @@ main,
   height: 22px;
 }
 
+/* Tags filter: the tag list can be long, so it scrolls. */
+.task-tag-filter {
+  max-height: var(--task-tag-filter-max-height);
+  overflow-y: auto;
+}
+
+.task-tag-filter__empty {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
 .task-category-popover__actions {
   grid-template-columns: 99px minmax(0, 1fr);
   gap: 16px;
@@ -4260,4 +4271,13 @@ main,
     color: var(--palette-error-main);
     font-size: var(--font-caption-font-size);
   }
+}
+
+/* Project page: assigned Site Engineer row with Move and Remove. */
+.project-members__engineer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--detail-section-gap);
+  margin-bottom: var(--detail-section-gap);
 }

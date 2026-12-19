@@ -344,18 +344,6 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
               </Input>
               <Input size="free" type="date" label="Delivery date" value={requiredDate} onChange={(event) => setRequiredDate(event.target.value)} />
               <Input size="free" type="textarea" label="Remarks" placeholder="Enter remarks" value={notes} onChange={(event) => setNotes(event.target.value)} />
-              <div className="po-step__attachments">
-                <span className="po-step__label">Attachment</span>
-                {isPhone ? (
-                  <div className="create-indent__attach-box" aria-disabled="true">
-                    <span className="create-indent__attach-title">+ Add Attachments</span>
-                    <span className="po-step__muted">Attachments are not available yet.</span>
-                  </div>
-                ) : <>
-                  <Button variant="outlined" fullWidth border={false} bgColor="var(--gray-100)" disabled>+ Add attachments</Button>
-                  <span className="po-step__muted">Attachments are not available yet.</span>
-                </>}
-              </div>
             </div>
           </DetailSection>}
         </div>

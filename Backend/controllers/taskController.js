@@ -537,6 +537,7 @@ exports.getTasks = async (req, res) => {
                 .populate("progressUnitId", "name abbreviation")
                 .populate("assignees", "name email role")
                 .populate("createdBy", "name email role")
+            .populate("deletionRequest.requestedBy", "name email role")
                 .sort(sort)
                 .skip(skip)
                 .limit(pageLimit),
@@ -544,29 +545,41 @@ exports.getTasks = async (req, res) => {
             Task.countDocuments(filter)
         ]);
 
-        // 11. Count unresolved issues per task (Open or In Progress)
-        const openIssueCounts = tasks.length
+        // 11. Per task: count unresolved issues (Open or In Progress) and
+        // collect the tags used on any of its issues, for the Tags filter.
+        const issueSummaries = tasks.length
             ? await TaskIssue.aggregate([
                 {
                     $match: {
                         organizationId: new mongoose.Types.ObjectId(organizationId),
                         projectId: project._id,
-                        taskId: { $in: tasks.map(task => task._id) },
-                        status: { $in: ["Open", "In Progress"] }
+                        taskId: { $in: tasks.map(task => task._id) }
                     }
                 },
-                { $group: { _id: "$taskId", count: { $sum: 1 } } }
+                {
+                    $group: {
+                        _id: "$taskId",
+                        openCount: {
+                            $sum: { $cond: [{ $in: ["$status", ["Open", "In Progress"]] }, 1, 0] }
+                        },
+                        tagLists: { $push: "$tags" }
+                    }
+                }
             ])
             : [];
 
-        const openIssueCountByTask = new Map(
-            openIssueCounts.map(item => [item._id.toString(), item.count])
+        const issueSummaryByTask = new Map(
+            issueSummaries.map(item => [item._id.toString(), item])
         );
 
-        const tasksWithIssueCounts = tasks.map(task => ({
-            ...task.toJSON(),
-            openIssueCount: openIssueCountByTask.get(task._id.toString()) || 0
-        }));
+        const tasksWithIssueCounts = tasks.map(task => {
+            const summary = issueSummaryByTask.get(task._id.toString());
+            return {
+                ...task.toJSON(),
+                openIssueCount: summary?.openCount || 0,
+                issueTags: [...new Set((summary?.tagLists || []).flat().filter(Boolean))].sort()
+            };
+        });
 
         return res.status(200).json({
             success: true,
@@ -661,6 +674,7 @@ exports.getTaskById = async (req, res) => {
                 "name email role status profilePictureKey profilePictureThumbnailKey"
             )
             .populate("createdBy", "name email role")
+            .populate("deletionRequest.requestedBy", "name email role")
             .populate(
                 "projectId",
                 "title description status startDate endDate contractor siteEngineers"
@@ -1044,174 +1058,61 @@ exports.updateTask = async (req, res) => {
 };
 
 // delete task
-exports.deleteTask = async (req, res) => {
-    let session;
-
-    try {
-        const { id } = req.params;
-
-        const creatorId = req.user?.User_id;
-        const organizationId = req.user?.organizationId;
-        const creatorRole = req.user?.role;
-
-        // 1. Verify authentication context
-        if (
-            !creatorId ||
-            !organizationId ||
-            !mongoose.isValidObjectId(creatorId) ||
-            !mongoose.isValidObjectId(organizationId)
-        ) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid authentication context."
-            });
-        }
-
-        if (!["Founder", "Site Engineer"].includes(creatorRole)) {
-            return res.status(403).json({
-                success: false,
-                message: "You are not authorized to delete tasks."
-            });
-        }
-
-        // 2. Verify active organization
-        const organization = await Organization.findOne({
-            _id: organizationId,
-            status: "active"
-        }).select("ownerId");
-
-        if (!organization) {
-            return res.status(403).json({
-                success: false,
-                message: "Organization not found or inactive."
-            });
-        }
-
-        // 3. Verify active user
-        const user = await User.findOne({
-            _id: creatorId,
-            organizationId,
-            role: creatorRole,
-            status: "active"
-        }).select("_id");
-
-        if (!user) {
-            return res.status(403).json({
-                success: false,
-                message: "Active organization membership could not be verified."
-            });
-        }
-
-        // 4. Find task within the organization
-        const task = await Task.findOne({
-            _id: id,
+// Permanently delete a task with its progress, issues, activity and S3 files.
+// Shared by a Founder's direct delete and an approved Site Engineer request.
+// Throws an error with statusCode for problems the caller should report.
+const removeTaskPermanently = async ({ task, organizationId, io, recipientIds }) => {
+    // 1. Retrieve related progress records and issues
+    const [progressRecords, issues] = await Promise.all([
+        TaskProgress.find({
+            taskId: task._id,
             organizationId
-        });
+        }).select("attachments"),
 
-        if (!task) {
-            return res.status(404).json({
-                success: false,
-                message: "Task not found."
-            });
-        }
-
-        // 5. Verify associated project
-        const project = await Project.findOne({
-            _id: task.projectId,
+        TaskIssue.find({
+            taskId: task._id,
             organizationId
-        }).select("contractor");
+        }).select("attachments")
+    ]);
 
-        if (!project) {
-            return res.status(404).json({
-                success: false,
-                message: "Associated project not found."
-            });
-        }
-
-        const recipientIds = taskParticipantIds(project, task);
-
-        // 6. Verify deletion permissions
-        if (creatorRole === "Founder") {
-            if (
-                organization.ownerId.toString() !== creatorId.toString() ||
-                project.contractor.toString() !== creatorId.toString()
-            ) {
-                return res.status(403).json({
-                    success: false,
-                    message: "You cannot delete this task."
-                });
-            }
-        }
-
-        if (creatorRole === "Site Engineer") {
-            const isAssigned = task.assignees.some(
-                assigneeId =>
-                    assigneeId.toString() === creatorId.toString()
-            );
-
-            if (!isAssigned) {
-                return res.status(403).json({
-                    success: false,
-                    message: "You are not assigned to this task."
-                });
-            }
-        }
-
-        // 7. Retrieve related progress records and issues
-        const [progressRecords, issues] = await Promise.all([
-            TaskProgress.find({
-                taskId: task._id,
-                organizationId
-            }).select("attachments"),
-
-            TaskIssue.find({
-                taskId: task._id,
-                organizationId
-            }).select("attachments")
-        ]);
-
-        // 8. Collect all S3 attachment keys
-        const attachmentKeys = [
+    // 2. Collect all S3 attachment keys, without duplicates or empty values
+    const uniqueKeys = [
+        ...new Set([
             ...(task.attachments || []).map(file => file.key),
-
             ...progressRecords.flatMap(progress =>
                 (progress.attachments || []).map(file => file.key)
             ),
-
             ...issues.flatMap(issue =>
                 (issue.attachments || []).map(file => file.key)
             )
-        ];
+        ].filter(Boolean))
+    ];
 
-        // Remove duplicate keys and empty values
-        const uniqueKeys = [
-            ...new Set(attachmentKeys.filter(Boolean))
-        ];
+    // 3. Delete S3 attachments before deleting database records
+    const deletionResults = await Promise.allSettled(
+        uniqueKeys.map(key => deleteImage(key))
+    );
 
-        // 9. Delete S3 attachments before deleting database records
-        const deletionResults = await Promise.allSettled(
-            uniqueKeys.map(key => deleteImage(key))
+    const failedDeletions = deletionResults.filter(
+        result => result.status === "rejected"
+    );
+
+    if (failedDeletions.length > 0) {
+        console.error(
+            "Some task attachments could not be deleted:",
+            failedDeletions.map(result => result.reason)
         );
 
-        const failedDeletions = deletionResults.filter(
-            result => result.status === "rejected"
+        throw Object.assign(
+            new Error("Some task attachments could not be deleted. Please retry the deletion."),
+            { statusCode: 502 }
         );
+    }
 
-        if (failedDeletions.length > 0) {
-            console.error(
-                "Some task attachments could not be deleted:",
-                failedDeletions.map(result => result.reason)
-            );
+    // 4. Permanently delete all related database records
+    const session = await mongoose.startSession();
 
-            return res.status(502).json({
-                success: false,
-                message: "Some task attachments could not be deleted. Please retry the deletion."
-            });
-        }
-
-        // 10. Permanently delete all related database records
-        session = await mongoose.startSession();
-
+    try {
         await session.withTransaction(async () => {
 
             // Confirm task still exists before cascading deletion
@@ -1227,48 +1128,125 @@ exports.deleteTask = async (req, res) => {
                 );
             }
 
-            await TaskProgress.deleteMany(
-                {
-                    taskId: task._id,
-                    organizationId
-                },
-                { session }
-            );
-
-            await TaskIssue.deleteMany(
-                {
-                    taskId: task._id,
-                    organizationId
-                },
-                { session }
-            );
-
-            await TaskActivity.deleteMany(
-                {
-                    taskId: task._id,
-                    organizationId
-                },
-                { session }
-            );
-
-            await Task.deleteOne(
-                {
-                    _id: task._id,
-                    organizationId
-                },
-                { session }
-            );
+            await TaskProgress.deleteMany({ taskId: task._id, organizationId }, { session });
+            await TaskIssue.deleteMany({ taskId: task._id, organizationId }, { session });
+            await TaskActivity.deleteMany({ taskId: task._id, organizationId }, { session });
+            await Task.deleteOne({ _id: task._id, organizationId }, { session });
         });
+    } finally {
+        await session.endSession();
+    }
 
-        const io = req.app.get("io");
-        emitToRooms(io, "task:deleted", {
-            taskId: task._id,
-            taskNumber: task.taskNumber
-        }, {
-            userIds: recipientIds,
-            taskId: task._id
+    emitToRooms(io, "task:deleted", {
+        taskId: task._id,
+        taskNumber: task.taskNumber
+    }, {
+        userIds: recipientIds,
+        taskId: task._id
+    });
+    await clearRoom(io, taskRoom(task._id));
+
+    return uniqueKeys.length;
+};
+
+// Loads the signed-in user's organization, membership, task and project,
+// and checks the user may act on the task. Returns { task, project } or
+// sends the error response and returns null.
+const loadTaskForUser = async (req, res, taskId) => {
+    const userId = req.user?.User_id;
+    const organizationId = req.user?.organizationId;
+    const role = req.user?.role;
+
+    if (
+        !userId ||
+        !organizationId ||
+        !mongoose.isValidObjectId(userId) ||
+        !mongoose.isValidObjectId(organizationId)
+    ) {
+        res.status(401).json({ success: false, message: "Invalid authentication context." });
+        return null;
+    }
+
+    if (!["Founder", "Site Engineer"].includes(role)) {
+        res.status(403).json({ success: false, message: "You are not authorized to manage tasks." });
+        return null;
+    }
+
+    const [organization, user, task] = await Promise.all([
+        Organization.findOne({ _id: organizationId, status: "active" }).select("ownerId"),
+        User.findOne({ _id: userId, organizationId, role, status: "active" }).select("_id name"),
+        Task.findOne({ _id: taskId, organizationId })
+    ]);
+
+    if (!organization) {
+        res.status(403).json({ success: false, message: "Organization not found or inactive." });
+        return null;
+    }
+
+    if (!user) {
+        res.status(403).json({ success: false, message: "Active organization membership could not be verified." });
+        return null;
+    }
+
+    if (!task) {
+        res.status(404).json({ success: false, message: "Task not found." });
+        return null;
+    }
+
+    const project = await Project.findOne({
+        _id: task.projectId,
+        organizationId
+    }).select("contractor siteEngineers");
+
+    if (!project) {
+        res.status(404).json({ success: false, message: "Associated project not found." });
+        return null;
+    }
+
+    if (role === "Founder" && (
+        organization.ownerId.toString() !== userId.toString() ||
+        project.contractor.toString() !== userId.toString()
+    )) {
+        res.status(403).json({ success: false, message: "You cannot manage this task." });
+        return null;
+    }
+
+    if (role === "Site Engineer" && !task.assignees.some(id => id.toString() === userId.toString())) {
+        res.status(403).json({ success: false, message: "You are not assigned to this task." });
+        return null;
+    }
+
+    return { task, project, user };
+};
+
+const sendTaskError = (res, error, fallback) => {
+    if (error.statusCode) {
+        return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
+    return res.status(500).json({ success: false, message: fallback });
+};
+
+// Delete a task. Only the Founder deletes directly; a Site Engineer must
+// send a deletion request instead (POST /tasks/:id/deletion-request).
+exports.deleteTask = async (req, res) => {
+    try {
+        if (req.user?.role === "Site Engineer") {
+            return res.status(403).json({
+                success: false,
+                message: "Site Engineers can't delete tasks. Send a delete request to the Founder instead."
+            });
+        }
+
+        const loaded = await loadTaskForUser(req, res, req.params.id);
+        if (!loaded) return;
+        const { task, project } = loaded;
+
+        const deletedAttachments = await removeTaskPermanently({
+            task,
+            organizationId: req.user.organizationId,
+            io: req.app.get("io"),
+            recipientIds: taskParticipantIds(project, task)
         });
-        await clearRoom(io, taskRoom(task._id));
 
         return res.status(200).json({
             success: true,
@@ -1277,30 +1255,200 @@ exports.deleteTask = async (req, res) => {
                 id: task._id,
                 taskNumber: task.taskNumber
             },
-            deletedAttachments: uniqueKeys.length
+            deletedAttachments
         });
 
     } catch (error) {
         console.error("Delete Task Error:", error);
+        return sendTaskError(res, error, "Could not delete task.");
+    }
+};
 
-        if (error.statusCode) {
-            return res.status(error.statusCode).json({
+// Site Engineer asks the Founder to delete a task they are assigned to.
+exports.requestTaskDeletion = async (req, res) => {
+    try {
+        if (req.user?.role !== "Site Engineer") {
+            return res.status(403).json({
                 success: false,
-                message: error.message
+                message: "Only Site Engineers send delete requests. Founders can delete the task directly."
             });
         }
 
-        return res.status(500).json({
-            success: false,
-            message: "Could not delete task."
+        const loaded = await loadTaskForUser(req, res, req.params.id);
+        if (!loaded) return;
+        const { task, project, user } = loaded;
+
+        if (task.deletionRequest?.requestedAt) {
+            return res.status(409).json({
+                success: false,
+                message: "A delete request is already waiting for the Founder."
+            });
+        }
+
+        const updatedTask = await Task.findOneAndUpdate(
+            {
+                _id: task._id,
+                organizationId: req.user.organizationId,
+                "deletionRequest.requestedAt": { $exists: false }
+            },
+            {
+                $set: {
+                    deletionRequest: {
+                        requestedBy: user._id,
+                        reason: req.body.reason,
+                        requestedAt: new Date()
+                    }
+                }
+            },
+            { new: true }
+        );
+
+        if (!updatedTask) {
+            return res.status(409).json({
+                success: false,
+                message: "A delete request is already waiting for the Founder."
+            });
+        }
+
+        await TaskActivity.create({
+            organizationId: req.user.organizationId,
+            projectId: task.projectId,
+            taskId: task._id,
+            performedBy: user._id,
+            performedByRole: "Site Engineer",
+            action: "TASK_DELETE_REQUESTED",
+            description: `Requested deletion: ${req.body.reason}`
+        }).catch(error => console.error("Task activity log failed:", error.message));
+
+        const io = req.app.get("io");
+        emitToRooms(io, "task:updated", { taskId: task._id }, {
+            userIds: taskParticipantIds(project, task),
+            taskId: task._id
         });
 
-    } finally {
-        if (session) {
-            await session.endSession();
-        }
+        notifyUsers({
+            io,
+            organizationId: req.user.organizationId,
+            userIds: [project.contractor],
+            excludeUserId: user._id,
+            type: "task_delete_requested",
+            title: "Task delete requested",
+            body: `${user.name || "A Site Engineer"} asked to delete ${task.taskNumber} · ${task.title}: ${req.body.reason}`,
+            url: role => projectUrlForRole(role, String(task.projectId), { taskId: String(task._id) }),
+            data: { projectId: String(task.projectId), taskId: String(task._id) }
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Delete request sent to the Founder.",
+            task: updatedTask
+        });
+
+    } catch (error) {
+        console.error("Request Task Deletion Error:", error);
+        return sendTaskError(res, error, "Could not send the delete request.");
     }
 };
+
+// Founder approves (deletes the task) or rejects (clears the request).
+const reviewTaskDeletion = (approve) => async (req, res) => {
+    try {
+        if (req.user?.role !== "Founder") {
+            return res.status(403).json({
+                success: false,
+                message: "Only the Founder can review delete requests."
+            });
+        }
+
+        const loaded = await loadTaskForUser(req, res, req.params.id);
+        if (!loaded) return;
+        const { task, project, user } = loaded;
+
+        const request = task.deletionRequest;
+        if (!request?.requestedAt) {
+            return res.status(409).json({
+                success: false,
+                message: "This task has no delete request to review."
+            });
+        }
+
+        const io = req.app.get("io");
+        const requesterId = request.requestedBy;
+
+        if (approve) {
+            await removeTaskPermanently({
+                task,
+                organizationId: req.user.organizationId,
+                io,
+                recipientIds: taskParticipantIds(project, task)
+            });
+
+            notifyUsers({
+                io,
+                organizationId: req.user.organizationId,
+                userIds: [requesterId],
+                excludeUserId: user._id,
+                type: "task_delete_approved",
+                title: "Delete request approved",
+                body: `${task.taskNumber} · ${task.title} was deleted.`,
+                url: role => projectUrlForRole(role, String(task.projectId), { tab: "Task" }),
+                data: { projectId: String(task.projectId) }
+            });
+
+            return res.status(200).json({
+                success: true,
+                message: "Delete request approved. The task was deleted.",
+                deletedTask: { id: task._id, taskNumber: task.taskNumber }
+            });
+        }
+
+        const updatedTask = await Task.findOneAndUpdate(
+            { _id: task._id, organizationId: req.user.organizationId },
+            { $unset: { deletionRequest: "" } },
+            { new: true }
+        );
+
+        await TaskActivity.create({
+            organizationId: req.user.organizationId,
+            projectId: task.projectId,
+            taskId: task._id,
+            performedBy: user._id,
+            performedByRole: "Founder",
+            action: "TASK_DELETE_REJECTED",
+            description: "Rejected the delete request."
+        }).catch(error => console.error("Task activity log failed:", error.message));
+
+        emitToRooms(io, "task:updated", { taskId: task._id }, {
+            userIds: taskParticipantIds(project, task),
+            taskId: task._id
+        });
+
+        notifyUsers({
+            io,
+            organizationId: req.user.organizationId,
+            userIds: [requesterId],
+            excludeUserId: user._id,
+            type: "task_delete_rejected",
+            title: "Delete request rejected",
+            body: `The Founder kept ${task.taskNumber} · ${task.title}.`,
+            url: role => projectUrlForRole(role, String(task.projectId), { taskId: String(task._id) }),
+            data: { projectId: String(task.projectId), taskId: String(task._id) }
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Delete request rejected.",
+            task: updatedTask
+        });
+
+    } catch (error) {
+        console.error("Review Task Deletion Error:", error);
+        return sendTaskError(res, error, "Could not review the delete request.");
+    }
+};
+
+exports.approveTaskDeletion = reviewTaskDeletion(true);
+exports.rejectTaskDeletion = reviewTaskDeletion(false);
 
 // Add Site Engineers to an existing task
 exports.addTaskAssignees = async (req, res) => {
