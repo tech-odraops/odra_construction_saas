@@ -1,0 +1,147 @@
+/* Paper. Scoped under .MuiDialog-root to win over MUI defaults and the theme's MuiDialog override
+   (shared-theme/customizations/feedback.jsx sets a 10px radius and a border on every dialog paper). */
+.MuiDialog-root .dialog-modal.MuiDialog-paper {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--dialog-modal-width), calc(100vw - 2 * var(--dialog-modal-viewport-margin)));
+  max-width: calc(100vw - 2 * var(--dialog-modal-viewport-margin));
+  max-height: calc(100dvh - 2 * var(--dialog-modal-viewport-margin));
+  margin: var(--dialog-modal-viewport-margin);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--dialog-modal-radius);
+  background-color: var(--color-dashboard-surface);
+  box-shadow: var(--color-dialog-modal-shadow);
+  color: var(--color-dialog-modal-title-text);
+  font-family: var(--font-font-family);
+}
+
+.dialog-modal__backdrop.MuiBackdrop-root {
+  background-color: var(--color-dialog-modal-backdrop);
+}
+
+/* Header: stays fixed while the body scrolls. */
+.dialog-modal__header {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: var(--dialog-modal-header-gap) var(--dialog-modal-gap);
+  padding: var(--dialog-modal-padding) var(--dialog-modal-padding) var(--dialog-modal-gap);
+}
+
+.dialog-modal__heading {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: center;
+}
+
+.dialog-modal__title {
+  margin: 0;
+  font-family: inherit;
+  color: var(--color-dialog-modal-title-text);
+  font-size: var(--font-dialog-modal-title-font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--font-dialog-modal-title-line-height);
+  overflow-wrap: anywhere;
+}
+
+.dialog-modal__subtitle {
+  margin: 0;
+  font-family: inherit;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-dialog-modal-subtitle-font-size);
+  line-height: var(--font-dialog-modal-subtitle-line-height);
+}
+
+.dialog-modal__header-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--dialog-modal-header-gap);
+}
+
+/* Atom override (necessary): the Button atom has no icon-only size smaller than 3.125rem. */
+.dialog-modal__header-button.button-atom {
+  width: var(--dialog-modal-header-button-size);
+  min-width: var(--dialog-modal-header-button-size);
+  height: var(--dialog-modal-header-button-size);
+}
+
+/* Atom override (necessary): hover={false} drops the atom's solid-orange hover, which would hide
+   the orange icon; this restores a subtle hover and marks the expanded search toggle. */
+.dialog-modal__header-button.button-atom:not(:disabled):hover,
+.dialog-modal__header-button--active.button-atom {
+  background-color: var(--palette-action-hover);
+}
+
+/* Search */
+.dialog-modal__search--open {
+  flex: 0 1 var(--dialog-modal-search-width);
+  min-width: 0;
+}
+
+.dialog-modal__search--compact {
+  flex: 0 0 auto;
+  padding: 0 var(--dialog-modal-padding) var(--dialog-modal-gap);
+}
+
+/* Body: the only scrolling region. */
+.dialog-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--dialog-modal-padding) var(--dialog-modal-padding);
+}
+
+/* Footer: stays fixed below the body. */
+.dialog-modal__footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--dialog-modal-gap);
+  padding: var(--dialog-modal-gap) var(--dialog-modal-padding) var(--dialog-modal-padding);
+}
+
+/* Atom override (necessary): footer buttons share the row equally; the atom's compact
+   min-width (10rem) would otherwise stack two buttons in dialogs narrower than ~22rem. */
+.dialog-modal__footer > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Narrow screens: the open search drops onto its own row under the title. */
+@media (max-width: 37.5em) {
+  .dialog-modal__header {
+    flex-wrap: wrap;
+    padding: var(--dialog-modal-gap) var(--dialog-modal-gap) var(--dialog-modal-header-gap);
+  }
+
+  .dialog-modal__search--open {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .dialog-modal__search--compact,
+  .dialog-modal__body {
+    padding-inline: var(--dialog-modal-gap);
+  }
+
+  .dialog-modal__body {
+    padding-bottom: var(--dialog-modal-gap);
+  }
+
+  .dialog-modal__footer {
+    padding: var(--dialog-modal-gap);
+  }
+}
+
+/* The Button atom's background transition does not check reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .dialog-modal__header-button.button-atom {
+    transition: none;
+  }
+}

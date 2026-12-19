@@ -69,6 +69,10 @@
   --font-detail-label-mobile-font-size: 0.6875rem;
   --font-detail-section-title-mobile-font-size: 1rem;
   --font-detail-value-mobile-font-size: 0.8125rem;
+  --font-dialog-modal-subtitle-font-size: 0.875rem;
+  --font-dialog-modal-subtitle-line-height: 1.4;
+  --font-dialog-modal-title-font-size: 1.375rem;
+  --font-dialog-modal-title-line-height: 1.3;
   --font-font-family: Inter, sans-serif;
   --font-h1-font-size: 1.875rem;
   --font-h1-font-weight: 600;
@@ -165,6 +169,14 @@
   --dialog-max-width-md: 56.25rem;
   --dialog-max-width-sm: 37.5rem;
   --dialog-max-width-xs: 22.5rem;
+  --dialog-modal-gap: 1rem;
+  --dialog-modal-header-button-size: 2.5rem;
+  --dialog-modal-header-gap: 0.5rem;
+  --dialog-modal-padding: 1.5rem;
+  --dialog-modal-radius: 1rem;
+  --dialog-modal-search-width: 14rem;
+  --dialog-modal-viewport-margin: 1rem;
+  --dialog-modal-width: 30rem;
   --dialog-padding: 1.5rem;
   --dialog-subtitle-gap: 0.25rem;
   --dialog-viewport-margin: 1rem;
@@ -312,6 +324,9 @@
   --color-dashboard-surface: #ffffff;
   --color-detail-header-surface: #f2f5fa;
   --color-dialog-backdrop: rgba(16, 27, 51, 0.5);
+  --color-dialog-modal-backdrop: rgba(15, 23, 42, 0.45);
+  --color-dialog-modal-shadow: 0 1.5rem 3rem rgba(15, 23, 42, 0.18);
+  --color-dialog-modal-title-text: #17213f;
   --color-disabled-border: #E3E3E3;
   --color-disabled-text: #aaa;
   --color-home-dashboard-progress-track: #eef0f4;
