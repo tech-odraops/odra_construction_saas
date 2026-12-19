@@ -391,6 +391,39 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   <FormStepHeader eyebrow={`Create Indent / Step ${step} of 3`} title="Select Material" backLabel="Back to materials" backDisabled={saving} onBack={goBack} />
   ```
 
+### DialogModal (molecule)
+
+- Source: `Frontend/src/Components/molecules/DialogModal/DialogModal.jsx`
+- Styles: `Frontend/src/Components/molecules/DialogModal/DialogModal.css`
+- Stories: `Frontend/src/Components/molecules/DialogModal/DialogModal.stories.jsx`
+- Import:
+
+  ```jsx
+  import DialogModal from "../../Components/molecules/DialogModal/DialogModal";
+  ```
+
+- Modal with a fixed header and footer and a scrolling body, built on the MUI Dialog with the Button, Input and Icon atoms. It is a separate component from the `Dialog` atom: use it for modals that need a header search or extra header actions, such as picker or list modals.
+- Props: `open`, `onClose(event, reason)` (`reason` is `closeButton`, `escapeKeyDown` or `backdropClick`), `title` (labelled `h2`), `subtitle`, `children` (body), `footer` (buttons or other footer content), `width` (number in px or any CSS size; default `--dialog-modal-width`), `headerActions` (extra controls left of the close button), `search`, `showCloseButton` (default `true`), `closeOnBackdropClick` (default `true`), `className`, `aria-label` (used when there is no `title`).
+- `search`: `{ variant, value, onChange(value, event), placeholder, label }`. `variant: "open"` shows the search field in the header. `variant: "compact"` shows a search icon button that expands the field under the header. Escape collapses a compact search and clears it before it closes the dialog.
+- The parent controls the search value and filters the body itself. The compact search resets each time the dialog closes.
+- Sizes, colors and type come from the `dialogModal*` tokens in `themePrimitives.js` (`--dialog-modal-*`, `--color-dialog-modal-*` and `--font-dialog-modal-*`). The transition is turned off when `prefers-reduced-motion` is set.
+
+  ```jsx
+  <DialogModal
+    open={open}
+    onClose={() => !saving && setOpen(false)}
+    title="Select material"
+    subtitle="Pick the materials to add"
+    search={{ variant: "compact", value: query, onChange: setQuery, placeholder: "Search materials" }}
+    footer={<>
+      <Button variant="outlined" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button>
+      <Button variant="contained" disabled={saving || !selected.length} onClick={add}>Add</Button>
+    </>}
+  >
+    {/* Filtered material list */}
+  </DialogModal>
+  ```
+
 ### Popup notifications
 
 - Atom source: `Frontend/src/Components/atoms/Popup/Popup.jsx`
