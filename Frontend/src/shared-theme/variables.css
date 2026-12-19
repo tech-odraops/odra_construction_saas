@@ -177,6 +177,10 @@
   --dialog-modal-search-width: 14rem;
   --dialog-modal-viewport-margin: 1rem;
   --dialog-modal-width: 30rem;
+  --dialog-modal-width-lg: 32.5rem;
+  --dialog-modal-width-md: 26rem;
+  --dialog-modal-width-sm: 22.5rem;
+  --dialog-modal-width-xl: 37rem;
   --dialog-padding: 1.5rem;
   --dialog-subtitle-gap: 0.25rem;
   --dialog-viewport-margin: 1rem;
