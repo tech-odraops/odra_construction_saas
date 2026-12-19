@@ -366,6 +366,14 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Source: `Frontend/src/Components/molecules/NavbarActionsSlot/NavbarActionsSlotContext.js`
 - `AppLayout` exposes a spot in the app navbar (left of the bell) through this context. A screen reads it with `useContext` and portals its own action there with `createPortal`, for example the project page's chat icon (on every screen size). The spot is hidden while empty, and the value is `null` outside `AppLayout`.
 
+### NotificationCenter (molecule)
+
+- Source: `Frontend/src/Components/molecules/NotificationCenter/NotificationCenter.jsx`
+- Styles: `Frontend/src/Components/molecules/NotificationCenter/NotificationCenter.css`
+- The navbar bell (rendered by `AppNavbar`). Shows the unread count as a badge and opens a scrollable card (MUI Popover) listing the signed-in user's notifications from `GET /notification`, newest first, with "Load older" paging and "Mark all as read". Clicking an entry marks it read and navigates to its `url`.
+- New entries arrive live: `App.jsx` listens for the socket event `inbox:new` and re-dispatches it as the window event `notifications:inbox` (`INBOX_EVENT` in `services/notificationCenterService.js`). Screens don't render it themselves.
+- Sizes and colors come from the `notificationCenter*` tokens in `themePrimitives.js` (`--notification-center-*`, `--color-notification-center-*`).
+
 ### AppBottomNav (molecule)
 
 - Source: `Frontend/src/Components/molecules/AppBottomNav/AppBottomNav.jsx`

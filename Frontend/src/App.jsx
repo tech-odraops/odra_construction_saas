@@ -10,6 +10,7 @@ import PopupProvider from "./contexts/PopupProvider";
 import Popup from "./Components/atoms/Popup/Popup";
 import usePopup from "./contexts/usePopup";
 import { createAuthenticatedSocket } from "./utils/socket";
+import { INBOX_EVENT } from "./services/notificationCenterService";
 
 const Home = lazy(() => import("./Screen/Home"));
 const Login = lazy(() => import("./Screen/Login"));
@@ -118,11 +119,19 @@ function NotificationHandler() {
       });
     };
 
+    // New notification center entry: hand it to the navbar bell.
+    const handleInbox = (payload = {}) => {
+      if (!payload._id) return;
+      window.dispatchEvent(new CustomEvent(INBOX_EVENT, { detail: payload }));
+    };
+
     socket.on("task:overdue", handleTaskOverdue);
     socket.on("notification:new", handleNotification);
+    socket.on("inbox:new", handleInbox);
     return () => {
       socket.off("task:overdue", handleTaskOverdue);
       socket.off("notification:new", handleNotification);
+      socket.off("inbox:new", handleInbox);
       socket.disconnect();
     };
   }, [isLogin, role, navigate, showPopup, claimAlert]);
