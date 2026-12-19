@@ -136,7 +136,7 @@ function SelectUnit(args) {
 
 export const CompactSearch = {
   name: 'Compact search (Select unit)',
-  args: { title: 'Select unit of work update', width: 520 },
+  args: { title: 'Select unit of work', width: 520 },
   render: (args) => <SelectUnit {...args} />,
 };
 

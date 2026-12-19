@@ -543,7 +543,7 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
       <DialogModal
         open={unitPickerOpen}
         onClose={closeUnitPicker}
-        title="Select unit of work update"
+        title="Select unit of work"
         width="var(--dialog-modal-width-lg)"
         search={{ variant: "compact", value: unitSearch, onChange: setUnitSearch, placeholder: "Search unit...", label: "Search units" }}
         headerActions={(
