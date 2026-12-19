@@ -44,11 +44,13 @@ import {
   saveLastVisitedProjectTab
 } from "../../utils/projectDetailsTabStorage";
 import TaskCategoriesManager from "./TaskCategoriesManager";
+import SiteEngineerMembershipActions from "./SiteEngineerMembershipActions";
 import {
   createTask,
   deleteTask,
   getTask,
   getTaskCategories,
+  getTaskIssueTags,
   getTasks,
   getTaskUnits,
   updateTask,
@@ -150,6 +152,10 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [categoryAnchor, setCategoryAnchor] = useState(null);
   const [categoryDraft, setCategoryDraft] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState([]);
+  const [issueTags, setIssueTags] = useState([]);
+  const [tagAnchor, setTagAnchor] = useState(null);
+  const [tagDraft, setTagDraft] = useState([]);
+  const [tagFilter, setTagFilter] = useState([]);
   const socketRef = useRef(null);
   const railRef = useRef(null);
   const [socket, setSocket] = useState(null);
@@ -275,9 +281,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       || scheduleFilter.some((option) => isDueWithinDays(task, scheduleDays[option]));
     const matchesStatus = !statusFilter.length || statusFilter.includes(task.status);
     const matchesCategory = !categoryFilter.length || categoryFilter.includes(task.category);
+    // A task matches when at least one of its issues carries a chosen tag.
+    const matchesTags = !tagFilter.length || (task.issueTags || []).some((tag) => tagFilter.includes(tag));
     const query = taskSearch.trim().toLowerCase();
     const matchesSearch = !query || `${task.taskNumber} ${task.title}`.toLowerCase().includes(query);
-    return matchesQuick && matchesSchedule && matchesStatus && matchesCategory && matchesSearch;
+    return matchesQuick && matchesSchedule && matchesStatus && matchesCategory && matchesTags && matchesSearch;
   });
 
   const openTask = async (task, { update = false } = {}) => {
@@ -308,6 +316,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           : { label: `${task.progress}%`, tone: "orange", variant: "compact" },
         ...(task.openIssueCount > 0
           ? [{ label: `${task.openIssueCount} Open issue${task.openIssueCount === 1 ? "" : "s"}`, tone: "red", variant: "compact" }]
+          : []),
+        ...(task.deletionRequest?.requestedAt
+          ? [{ label: "Delete requested", tone: "red", variant: "compact" }]
           : []),
       ],
       details: [
@@ -377,8 +388,15 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       })
       .catch((error) => toast.error(error.response?.data?.message || "Could not load task categories and units."))
       .finally(() => { if (active) setTaskMetaLoading(false); });
+    // The Tags filter still works from the tasks' own tags if this fails.
+    getTaskIssueTags()
+      .then((tags) => { if (active) setIssueTags(tags.map((tag) => tag.name)); })
+      .catch(() => {});
     return () => { active = false; };
   }, [id]);
+
+  const tagOptions = Array.from(new Set([...issueTags, ...allTasks.flatMap((task) => task.issueTags || [])]))
+    .sort((first, second) => first.localeCompare(second));
 
   const renderTasksSection = () => (
     <Box sx={{ width: "100%", pt: 1 }}>
@@ -557,19 +575,22 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           </Box>
           );
         })}
-        {["Schedule", "Status", "Category"].map((filter) => (
+        {["Schedule", "Status", "Category", "Tags"].map((filter) => (
           <Box
             key={filter}
             component="button"
             type="button"
             aria-haspopup="dialog"
-            aria-expanded={filter === "Schedule" ? Boolean(scheduleAnchor) : filter === "Status" ? Boolean(statusAnchor) : Boolean(categoryAnchor)}
+            aria-expanded={filter === "Schedule" ? Boolean(scheduleAnchor) : filter === "Status" ? Boolean(statusAnchor) : filter === "Tags" ? Boolean(tagAnchor) : Boolean(categoryAnchor)}
             onClick={filter === "Schedule" ? (event) => {
               setScheduleDraft(scheduleFilter);
               setScheduleAnchor(event.currentTarget);
             } : filter === "Status" ? (event) => {
               setStatusDraft(statusFilter);
               setStatusAnchor(event.currentTarget);
+            } : filter === "Tags" ? (event) => {
+              setTagDraft(tagFilter);
+              setTagAnchor(event.currentTarget);
             } : (event) => {
               setCategoryDraft(categoryFilter);
               setCategoryAnchor(event.currentTarget);
@@ -599,6 +620,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               {filter === "Schedule" && scheduleFilter.length > 0 ? ` (${scheduleFilter.length})` : ""}
               {filter === "Status" && statusFilter.length > 0 ? ` (${statusFilter.length})` : ""}
               {filter === "Category" && categoryFilter.length > 0 ? ` (${categoryFilter.length})` : ""}
+              {filter === "Tags" && tagFilter.length > 0 ? ` (${tagFilter.length})` : ""}
             </Box>
             <Box component="span" sx={{ width: { xs: 18, md: 22 }, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#111827", fontSize: 12, borderLeft: "1px solid #e5e7eb", height: "100%" }}>
               <ExpandMoreOutlinedIcon sx={{ fontSize: 16 }} />
@@ -702,6 +724,39 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             <button type="button" className="task-schedule-apply" onClick={() => {
               setCategoryFilter(categoryDraft);
               setCategoryAnchor(null);
+            }}>Apply</button>
+          </Box>
+        </Popover>
+        <Popover
+          open={Boolean(tagAnchor)}
+          anchorEl={tagAnchor}
+          onClose={() => setTagAnchor(null)}
+          anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+          transformOrigin={{ vertical: "top", horizontal: "left" }}
+          slotProps={{ paper: { className: "task-schedule-popover task-category-popover" } }}
+        >
+          <Box className="task-schedule-popover__options task-category-popover__options task-tag-filter" role="group" aria-label="Issue tag filters">
+            {tagOptions.length === 0 && <span className="task-tag-filter__empty">No issue tags yet.</span>}
+            {tagOptions.map((option) => (
+              <label className="task-schedule-option" key={option}>
+                <Checkbox
+                  checked={tagDraft.includes(option)}
+                  onChange={(event) => setTagDraft((current) => event.target.checked
+                    ? [...current, option]
+                    : current.filter((value) => value !== option))}
+                  icon={<span className="task-schedule-checkbox" />}
+                  checkedIcon={<span className="task-schedule-checkbox task-schedule-checkbox--checked">✓</span>}
+                  inputProps={{ "aria-label": option }}
+                />
+                <span>{option}</span>
+              </label>
+            ))}
+          </Box>
+          <Box className="task-schedule-popover__actions task-category-popover__actions">
+            <button type="button" className="task-schedule-clear" onClick={() => setTagDraft([])}>Clear All</button>
+            <button type="button" className="task-schedule-apply" onClick={() => {
+              setTagFilter(tagDraft);
+              setTagAnchor(null);
             }}>Apply</button>
           </Box>
         </Popover>
@@ -1075,6 +1130,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                     }));
                     fetchProject();
                   }}
+                  onMembersChanged={fetchProject}
                   onInvite={() => setOpenInviteDialog(true)}
                 />
               )}
@@ -1164,7 +1220,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 {assignedSiteEngineers.length > 0 ? (
                   <Box component="ul" sx={{ mt: 0.75, mb: 0, pl: 2.5 }}>
                     {assignedSiteEngineers.map((engineer, index) => (
-                      <li key={typeof engineer === "object" ? engineer?._id || index : engineer}>
+                      <li key={typeof engineer === "object" ? engineer?._id || index : engineer} className="project-members__engineer">
                         <Typography component="span" variant="body2" sx={{ fontWeight: 500 }}>
                           {typeof engineer === "object" ? engineer?.name || "Site Engineer" : "Site Engineer"}
                         </Typography>
@@ -1180,6 +1236,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                               {engineer.email}
                             </Typography>
                           </>
+                        )}
+                        {typeof engineer === "object" && (
+                          <SiteEngineerMembershipActions projectId={id} engineer={engineer} onChanged={fetchProject} />
                         )}
                       </li>
                     ))}
@@ -1242,6 +1301,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               categories={taskCategories}
               units={taskUnits}
               canDelete={!isSiteEngineer}
+              canRequestDelete={isSiteEngineer && (selectedTask.assignees || []).some((person) => String(person?._id || person) === String(currentUserId))}
+              canReviewDeletion={!isSiteEngineer}
               canRemoveAssignees={!isSiteEngineer}
               onAddMembers={isSiteEngineer ? undefined : () => setOpenInviteDialog(true)}
               canEdit={!isSiteEngineer || (selectedTask.assignees || []).some((person) => String(person?._id || person) === String(currentUserId))}
@@ -1254,13 +1315,18 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 if (changes && Object.keys(changes).length && !isFullTaskSnapshot && !isProgressSnapshot) await updateTask(selectedTask._id, changes);
                 const refreshedTask = isFullTaskSnapshot ? changes : await getTask(selectedTask._id);
                 setSelectedTask(refreshedTask);
-                setTasks((current) => current.map((task) => task._id === refreshedTask._id ? refreshedTask : task));
+                // Keep list-only fields (open issue count, issue tags) the detail endpoint doesn't send.
+                setTasks((current) => current.map((task) => task._id === refreshedTask._id ? { ...task, ...refreshedTask } : task));
               }}
               onDeleteTask={async () => {
                 await deleteTask(selectedTask._id);
                 setTasks((current) => current.filter((task) => task._id !== selectedTask._id));
                 setSelectedTask(null);
                 toast.success("Task deleted successfully.");
+              }}
+              onTaskDeleted={() => {
+                setTasks((current) => current.filter((task) => task._id !== selectedTask._id));
+                setSelectedTask(null);
               }}
             />
           ) : renderTasksSection()

@@ -1,6 +1,7 @@
 
 const TaskUnit = require("../models/TaskUnit");
 const Task = require("../models/Task");
+const { ensureOrganizationDefaultsSafely } = require("../utils/organizationDefaults");
 
 // CREATE TASK UNIT
 exports.createTaskUnit = async (req, res) => {
@@ -46,6 +47,9 @@ exports.createTaskUnit = async (req, res) => {
 exports.getTaskUnits = async (req, res) => {
     try {
         const organizationId = req.user.organizationId;
+
+        // Add the ready-made units the first time the organization opens the list.
+        await ensureOrganizationDefaultsSafely(organizationId);
 
         const units = await TaskUnit.find({
             organizationId

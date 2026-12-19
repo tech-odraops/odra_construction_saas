@@ -1,6 +1,7 @@
 
 const TaskCategory = require("../models/TaskCategory");
 const Task = require("../models/Task");
+const { ensureOrganizationDefaultsSafely } = require("../utils/organizationDefaults");
 
 // CREATE TASK CATEGORY
 exports.createTaskCategory = async (req, res) => {
@@ -46,6 +47,9 @@ exports.createTaskCategory = async (req, res) => {
 exports.getTaskCategories = async (req, res) => {
     try {
         const organizationId = req.user.organizationId;
+
+        // Add the ready-made categories the first time the organization opens the list.
+        await ensureOrganizationDefaultsSafely(organizationId);
 
         const categories = await TaskCategory.find({
             organizationId

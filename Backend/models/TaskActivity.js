@@ -53,7 +53,9 @@ const taskActivitySchema = new Schema(
                 "ISSUE_STATUS_UPDATED",
                 "ATTACHMENT_ADDED",
                 "ATTACHMENT_REMOVED",
-                "ISSUE_UPDATED"
+                "ISSUE_UPDATED",
+                "TASK_DELETE_REQUESTED",
+                "TASK_DELETE_REJECTED"
             ],
             required: true
         },

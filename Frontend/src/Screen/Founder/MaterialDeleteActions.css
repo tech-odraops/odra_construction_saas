@@ -1,0 +1,14 @@
+.material-delete__hint,
+.material-delete__error {
+  margin: 0;
+  font-size: var(--font-body-font-size);
+  overflow-wrap: anywhere;
+}
+
+.material-delete__hint {
+  color: var(--color-dashboard-muted-text);
+}
+
+.material-delete__error {
+  color: var(--palette-error-main);
+}

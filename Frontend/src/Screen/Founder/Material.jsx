@@ -78,7 +78,7 @@ const toIndentRow = (indent) => {
   };
 };
 
-const emptyIndentForm = () => ({ materialId: "", quantity: "", expected: "", notes: "" });
+const emptyIndentForm = () => ({ materialId: "", quantity: "", expected: "", notes: "", assignedTo: "" });
 
 export default function Material({ embedded = false, projectId, projectName, socket }) {
   const { showPopup } = usePopup();
@@ -107,6 +107,10 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [creatingPO, setCreatingPO] = React.useState(false);
   const [poStep, setPoStep] = React.useState(1);
   const [deliveryDetailsOpen, setDeliveryDetailsOpen] = React.useState(false);
+  // People an indent being edited can be assigned to: the project's Founder and Site Engineers.
+  const [indentMembers, setIndentMembers] = React.useState([]);
+  const [indentMembersLoading, setIndentMembersLoading] = React.useState(false);
+  const [indentMembersError, setIndentMembersError] = React.useState("");
 
   const loadCatalogAndLocations = useCallback(async () => {
     setLoading(true);
@@ -197,6 +201,37 @@ export default function Material({ embedded = false, projectId, projectName, soc
     return () => socket.off("inventory:indent-updated", handleIndentUpdated);
   }, [currentUserId, loadIndents, selectedLocationId, showPopup, socket]);
 
+  const editingProjectId = editingIndent
+    ? String(getId(locations.find((location) => String(location._id) === String(selectedLocationId))?.projectId) || projectId || "")
+    : "";
+
+  useEffect(() => {
+    if (!editingProjectId) return undefined;
+    let active = true;
+    setIndentMembersLoading(true);
+    setIndentMembersError("");
+    axios.get(`/projects/${encodeURIComponent(editingProjectId)}`)
+      .then(({ data }) => {
+        if (!active) return;
+        const project = data?.project || {};
+        const seen = new Set();
+        setIndentMembers([project.contractor, ...(Array.isArray(project.siteEngineers) ? project.siteEngineers : [])]
+          .filter((member) => member && typeof member === "object" && member._id)
+          .filter((member) => {
+            const id = String(member._id);
+            if (seen.has(id)) return false;
+            seen.add(id);
+            return true;
+          })
+          .map((member) => ({ id: String(member._id), name: member.name || member.email || "Team member" })));
+      })
+      .catch((error) => {
+        if (active) setIndentMembersError(error.response?.data?.message || "Project members could not be loaded.");
+      })
+      .finally(() => { if (active) setIndentMembersLoading(false); });
+    return () => { active = false; };
+  }, [editingProjectId]);
+
   // Create Indent from a material detail page: the indent is raised for that project site with the material prefilled.
   const openIndentForMaterial = (location, materialId) => {
     if (location?.type === "project_site") setSelectedLocationId(location._id);
@@ -220,7 +255,8 @@ export default function Material({ embedded = false, projectId, projectName, soc
       materialId: String(getId(firstItem?.materialId) || ""),
       quantity: firstItem ? String(firstItem.requestedQuantity) : "",
       expected: indent.requiredDate ? new Date(indent.requiredDate).toISOString().slice(0, 10) : "",
-      notes: indent.notes || ""
+      notes: indent.notes || "",
+      assignedTo: String(getId(indent.assignedTo) || "")
     });
     setEditingIndent(indent);
     setAddingMaterial(false);
@@ -250,10 +286,13 @@ export default function Material({ embedded = false, projectId, projectName, soc
             .filter((item) => String(getId(item.materialId)) !== form.materialId)
             .map((item) => ({ materialId: getId(item.materialId), quantity: item.requestedQuantity, remarks: item.remarks || "" }))
         ];
+        const previousAssignee = String(getId(editingIndent.assignedTo) || "");
         await axios.patch(`/inventory/indents/${editingIndent._id}`, {
           items,
           requiredDate: form.expected || null,
-          notes: form.notes
+          notes: form.notes,
+          // Only send a new assignee; the server notifies them.
+          ...(form.assignedTo && form.assignedTo !== previousAssignee ? { assignedTo: form.assignedTo } : {})
         });
       } else {
         await axios.post("/inventory/indents", {
@@ -509,6 +548,26 @@ export default function Material({ embedded = false, projectId, projectName, soc
               <TextField label="Quantity" type="number" value={form.quantity} onChange={(event) => setForm((current) => ({ ...current, quantity: event.target.value }))} inputProps={{ min: 0.01, step: "any" }} />
               <TextField type="date" label="Expected Delivery" InputLabelProps={{ shrink: true }} value={form.expected} onChange={(event) => setForm((current) => ({ ...current, expected: event.target.value }))} />
               <TextField label="Notes" value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} multiline minRows={2} />
+              {editingIndent && (
+                // An indent always has someone assigned, so "removing" a Site Engineer means picking someone else.
+                <TextField
+                  select
+                  required
+                  label="Assigned to"
+                  SelectProps={{ MenuProps: { disablePortal: true } }}
+                  value={indentMembers.some((member) => member.id === form.assignedTo) ? form.assignedTo : ""}
+                  onChange={(event) => setForm((current) => ({ ...current, assignedTo: event.target.value }))}
+                  disabled={indentMembersLoading || Boolean(indentMembersError) || !indentMembers.length}
+                  error={Boolean(indentMembersError)}
+                  helperText={indentMembersLoading
+                    ? "Loading the project team…"
+                    : indentMembersError || (!indentMembers.some((member) => member.id === String(getId(editingIndent.assignedTo) || ""))
+                      ? `Currently ${editingIndent.assignedTo?.name || "someone no longer on this project"}. Pick who takes over.`
+                      : "The new person is notified.")}
+                >
+                  {indentMembers.map((member) => <MenuItem key={member.id} value={member.id}>{member.name}</MenuItem>)}
+                </TextField>
+              )}
             </>
           )}
           </>}

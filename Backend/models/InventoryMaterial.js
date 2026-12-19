@@ -25,7 +25,20 @@ const inventoryMaterialSchema = new mongoose.Schema(
     // Kept for materials created before the structured fields existed.
     specifications: { type: mongoose.Schema.Types.Mixed, default: {} },
     isActive: { type: Boolean, default: true },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    // Set while a Site Engineer's request to delete this material waits for
+    // the Founder. Approving deletes the material; rejecting removes this.
+    deletionRequest: {
+      type: new mongoose.Schema(
+        {
+          requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+          reason: { type: String, trim: true, required: true, maxlength: 500 },
+          requestedAt: { type: Date, required: true }
+        },
+        { _id: false }
+      ),
+      default: undefined
+    }
   },
   { timestamps: true }
 );

@@ -307,6 +307,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
                   <Value label="Vendor" value={vendor.name || "—"} />
                   <Value label="Vendor Contact" value={vendor.contactName || vendor.phone || "—"} sub={vendor.contactName && vendor.phone ? vendor.phone : undefined} />
                   <Value label="Expected on" value={formatDate(order.deliveryDate)} />
+                  <Value label="Payment due" value={formatDate(order.expectedPaymentDate)} />
                   <Value label="Site POC" loading={awaitingDetail} value={order.sitePOC?.name || "—"} />
                   <Value label="Office POC" loading={awaitingDetail} value={order.officePOC?.name || "—"} />
                   <Value wide label="Created By" value={order.createdBy?.name ? `${order.createdBy.name} | ${formatDateTime(order.createdAt)}` : "—"} />

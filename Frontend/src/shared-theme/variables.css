@@ -310,6 +310,8 @@
   --status-chip-padding-block: 0.5rem;
   --status-chip-padding-inline: 1rem;
   --status-chip-radius: 999px;
+  --task-issues-filter-max-width: 16rem;
+  --task-tag-filter-max-height: 18rem;
   --toggle-gap: 1.25rem;
   --toggle-thumb-border-radius: 50%;
   --toggle-thumb-offset: 1.25rem;
@@ -464,6 +466,7 @@
   --motion-easing: ease;
   --motion-fast-duration: 140ms;
   --motion-linear-easing: linear;
+  --motion-notification-popup-duration-ms: 6000;
   --motion-reduced-motion-duration: 0.01ms;
   --motion-skeleton-wave-duration: 1.6s;
   --motion-spin-duration: 2.8s;

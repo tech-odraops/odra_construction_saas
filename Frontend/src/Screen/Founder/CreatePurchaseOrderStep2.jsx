@@ -6,7 +6,6 @@ import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
 import Input from "../../Components/atoms/Input/Input";
 import Checkbox from "../../Components/atoms/Checkbox/Checkbox";
-import RadioButton from "../../Components/atoms/RadioButton/RadioButton";
 import { IndentStatusChip } from "./CreatePurchaseOrderStep1";
 import "./CreatePurchaseOrder.css";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
@@ -18,7 +17,7 @@ const ATTACHMENT_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,
 const emptyVendor = { name: "", contactName: "", email: "", phone: "", address: "" };
 const emptyBilling = { label: "", address: "", gstin: "" };
 
-export default function CreatePurchaseOrderStep2({ embedded = false, item, firstItem, quantity, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, financialYear, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryMode, setDeliveryMode, deliveryDate, setDeliveryDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
+export default function CreatePurchaseOrderStep2({ embedded = false, item, firstItem, quantity, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, financialYear, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
   const fileInputRef = React.useRef(null);
   const selectedVendor = vendors.find((entry) => entry._id === vendor);
   const [vendorDialogOpen, setVendorDialogOpen] = React.useState(false);
@@ -29,14 +28,8 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
   const [billingForm, setBillingForm] = React.useState(emptyBilling);
   const canSubmit = !saving && !optionsLoading && poNumber.trim() && vendor && deliveryDate && deliveryAddress.trim() && billingAddressId && agreed;
 
-  const changeDeliveryMode = (mode) => {
-    setDeliveryMode(mode);
-    setDeliveryAddress(mode === "vendor" ? selectedVendor?.address || "" : item.locationId?.address || "");
-  };
-  const changeVendor = (vendorId) => {
-    setVendor(vendorId);
-    if (deliveryMode === "vendor") setDeliveryAddress(vendors.find((entry) => entry._id === vendorId)?.address || "");
-  };
+  // Every purchase order is delivered to the site, so changing the vendor never changes the address.
+  const changeVendor = (vendorId) => setVendor(vendorId);
 
   const createVendor = async () => {
     if (!vendorForm.name.trim() || vendorSaving) return;
@@ -45,7 +38,6 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
       const created = await onCreateVendor({ ...vendorForm, name: vendorForm.name.trim() });
       if (created) {
         setVendor(created._id);
-        if (deliveryMode === "vendor") setDeliveryAddress(created.address || "");
         setVendorForm(emptyVendor);
         setVendorDialogOpen(false);
       }
@@ -102,16 +94,9 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
                 <option value={NEW_OPTION}>+ Add new vendor</option>
               </Input>
 
-              <fieldset className="po-step__deliver-to">
-                <legend className="po-step__label">Deliver to</legend>
-                <div className="po-step__radios">
-                  <RadioButton name="po-deliver-to" value="site" checked={deliveryMode === "site"} onChange={() => changeDeliveryMode("site")} label="Direct to site" />
-                  <RadioButton name="po-deliver-to" value="vendor" checked={deliveryMode === "vendor"} onChange={() => changeDeliveryMode("vendor")} label="Vendor address" />
-                </div>
-              </fieldset>
-
               <Input size="free" type="date" required label="Expected Delivery" value={deliveryDate} onChange={(event) => setDeliveryDate(event.target.value)} />
-              <Input size="free" required label="Delivery Address" placeholder={deliveryMode === "vendor" ? "Vendor delivery address" : "Enter site delivery address"} value={deliveryAddress} maxLength={1000} onChange={(event) => setDeliveryAddress(event.target.value)} />
+              <Input size="free" type="date" label="Expected payment date" value={expectedPaymentDate} onChange={(event) => setExpectedPaymentDate(event.target.value)} validationMessage="The Founder gets a reminder 3 days before." />
+              <Input size="free" required label="Delivery Address" placeholder="Enter site delivery address" value={deliveryAddress} maxLength={1000} onChange={(event) => setDeliveryAddress(event.target.value)} />
 
               <Input size="free" select required label="Billing Address" value={billingAddressId} onChange={(event) => (event.target.value === NEW_OPTION ? setBillingDialogOpen(true) : setBillingAddressId(event.target.value))} disabled={optionsLoading} validationMessage={!optionsLoading && !billingAddresses.length ? "No billing addresses yet. Choose “Add new billing address”." : undefined}>
                 <option value="" disabled>Select billing address</option>

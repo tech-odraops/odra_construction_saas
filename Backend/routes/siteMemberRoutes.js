@@ -3,6 +3,7 @@ const express = require("express");
 const router = express.Router();
 
 const siteMemberController = require("../controllers/siteMemberController");
+const projectMemberRemovalController = require("../controllers/projectMemberRemovalController");
 const { authen } = require("../middleware/tokenValidatorsMiddleware");
 const { validateRoles } = require("../middleware/roles");
 
@@ -157,4 +158,102 @@ router.post(
     validateRoles(["Founder", "Site Engineer"]),
     siteMemberController.assignSiteMember
 );
+/**
+ * @openapi
+ * /site-members/projects/{projectId}/remove:
+ *   post:
+ *     tags:
+ *       - Site Members
+ *     summary: Remove a Site Engineer from a project
+ *     description: >
+ *       Founder only. Removes the Site Engineer from the project and from its
+ *       tasks. Allowed only if they have created nothing in the project (task,
+ *       issue, progress update, indent, PO, GRN, transfer, material stock entry,
+ *       report, attendance record or file) and own no open indent or open issue
+ *       there. Otherwise the response is 409 with a message that lists what
+ *       they created, for example "Can't remove Ravi: they have created
+ *       3 indents and 2 issues in this project."
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [userId]
+ *             properties:
+ *               userId:
+ *                 type: string
+ *     responses:
+ *       "200":
+ *         description: Site Engineer removed.
+ *       "400":
+ *         description: Invalid IDs, or the project is completed.
+ *       "403":
+ *         description: Only the Founder can remove Site Engineers.
+ *       "404":
+ *         description: Project not found, or the Site Engineer is not on it.
+ *       "409":
+ *         description: Blocked. Body has message, created (list) and assigned (list).
+ * /site-members/projects/{projectId}/move:
+ *   post:
+ *     tags:
+ *       - Site Members
+ *     summary: Move a Site Engineer to another project
+ *     description: >
+ *       Founder only. Removes the Site Engineer from this project (same rule as
+ *       remove) and assigns them to the target project in one step.
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [userId, targetProjectId]
+ *             properties:
+ *               userId:
+ *                 type: string
+ *               targetProjectId:
+ *                 type: string
+ *     responses:
+ *       "200":
+ *         description: Site Engineer moved.
+ *       "400":
+ *         description: Invalid IDs, same project, inactive member or completed project.
+ *       "403":
+ *         description: Only the Founder can move Site Engineers.
+ *       "404":
+ *         description: A project was not found, or the Site Engineer is not on this one.
+ *       "409":
+ *         description: Blocked by the remove rule, or already on the target project.
+ */
+router.post(
+    "/projects/:projectId/remove",
+    authen,
+    validateRoles(["Founder"]),
+    projectMemberRemovalController.removeSiteMember
+);
+
+router.post(
+    "/projects/:projectId/move",
+    authen,
+    validateRoles(["Founder"]),
+    projectMemberRemovalController.moveSiteMember
+);
+
 module.exports = router;
