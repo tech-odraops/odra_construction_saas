@@ -5,6 +5,7 @@ const axios = require("axios");
 const FormData = require("form-data");
 
 const { sendToUser } = require("../services/notification.service");
+const { saveInboxNotifications } = require("../services/notificationInbox.service");
 const { emitToRooms } = require("../utils/socketRooms");
 
 exports.createReport = async (req, res) => {
@@ -67,20 +68,35 @@ exports.createReport = async (req, res) => {
         }
 
         // Fetch contractor's FCM token
-        const contractor = await User.findById(
-            projectDetails.contractor
-        ).select("fcmToken");
+        const contractor = await User.findOne({
+            _id: projectDetails.contractor,
+            organizationId: req.user.organizationId,
+            status: "active"
+        }).select("_id fcmToken");
+        const reportUrl = `/founder/view-report/${newReport._id}`;
+
+        if (contractor) {
+            await saveInboxNotifications({
+                io,
+                organizationId: req.user.organizationId,
+                entries: [{ userId: contractor._id, url: reportUrl }],
+                type: "dpr",
+                title: projectDetails.title,
+                body: `${siteEngName || "A site engineer"} submitted today's DPR`,
+                projectId: projectDetails._id
+            });
+        }
 
         // Send Push Notification
         await sendToUser({
-            token: contractor.fcmToken,
+            token: contractor?.fcmToken,
             title: projectDetails.title,
             body: `${siteEngName} submitted today's DPR`,
             data: {
                 type: "dpr",
                 projectId: projectDetails._id,
                 reportId: newReport._id,
-                url: `/contractor/view-report/${newReport._id}`
+                url: reportUrl
             }
         });
 

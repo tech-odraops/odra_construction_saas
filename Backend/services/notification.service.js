@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const admin = require("../utils/firebase");
 const User = require("../models/user");
 const { userRoom } = require("../utils/socketRooms");
+const { saveInboxNotifications } = require("./notificationInbox.service");
 
 const buildDataPayload = (data = {}) => {
     return Object.keys(data).reduce((acc, key) => {
@@ -148,7 +149,7 @@ const sendToTopic = async ({
 };
 
 /*
- * Push (FCM) + in-app toast for one action.
+ * Push (FCM) + in-app toast + notification center entry for one action.
  * - Recipients are re-checked here: active users of the actor's organization only.
  * - The actor never gets their own notification.
  * - The socket event "notification:new" shows the in-app toast. The same
@@ -187,6 +188,17 @@ const notifyUsers = async ({
 
         const notificationId = crypto.randomUUID();
         const urlFor = role => (typeof url === "function" ? url(role) : url) || "";
+
+        // Notification center entry for each recipient (kept even without a push token).
+        await saveInboxNotifications({
+            io,
+            organizationId,
+            entries: recipients.map(user => ({ userId: user._id, url: urlFor(user.role) })),
+            type,
+            title,
+            body,
+            projectId: data.projectId
+        });
         const tokensByUrl = new Map();
 
         recipients.forEach(user => {

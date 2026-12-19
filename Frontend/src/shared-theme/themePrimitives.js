@@ -402,6 +402,22 @@ export const sizing = {
   homeDashboardProgressHeight: "0.375rem",
   homeDashboardCompactGap: "0.5rem",
   homeDashboardSearchMaxWidth: "40rem",
+  notificationCenterWidth: "23rem",
+  notificationCenterListMaxHeight: "26rem",
+  notificationCenterOffset: "0.5rem",
+  notificationCenterViewportMargin: "0.5rem",
+  notificationCenterRadius: "0.75rem",
+  notificationCenterHeaderPaddingBlock: "0.75rem",
+  notificationCenterHeaderPaddingInline: "1rem",
+  notificationCenterItemPaddingBlock: "0.75rem",
+  notificationCenterItemPaddingInline: "1rem",
+  notificationCenterItemGap: "0.75rem",
+  notificationCenterItemTextGap: "0.125rem",
+  notificationCenterUnreadDotSize: "0.5rem",
+  notificationCenterBadgeSize: "1.125rem",
+  notificationCenterBadgePaddingInline: "0.3125rem",
+  notificationCenterBadgeOffset: "0.25rem",
+  notificationCenterStatePadding: "1.5rem",
 };
 
 export const colors = {
@@ -534,6 +550,11 @@ export const colors = {
   listItemCardDivider: "#edf0f4",
   listItemCardMutedText: "#8a96a8",
   listItemCardMoreBorder: "#e2e7ee",
+  notificationCenterSurface: "#ffffff",
+  notificationCenterBorder: "#e5e7eb",
+  notificationCenterShadow: "0 1rem 2.5rem rgba(15, 23, 42, 0.16)",
+  notificationCenterUnreadSurface: "#fff7f2",
+  notificationCenterMutedText: "#6b7280",
 };
 
 export const motion = {
