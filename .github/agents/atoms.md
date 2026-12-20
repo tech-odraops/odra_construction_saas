@@ -392,11 +392,12 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
   ```
 
-- Shared header for full-page step forms (Create PO, Create Indent, Return Material): round back button, uppercase primary eyebrow and an `h1` title. Use it instead of hand-built `<header>` markup in a step form.
-- Props: `eyebrow` (e.g. "Create Indent / Step 1 of 3"), `title`, `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `className`.
+- Shared header for full-page step forms (Create PO, Create Indent, Create GRN, Return Material, Add New Material): round back button and an `h1` title, followed by the step in small lowercase text in brackets, e.g. "Select Material (step 1 of 3)". There is no eyebrow line. Use it instead of hand-built `<header>` markup in a step form.
+- Props: `title`, `step` (optional, e.g. "step 1 of 3"; the brackets are added for you, omit it on single-step forms), `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `className`.
+- The title is `--font-h4-font-size` and drops to `--font-form-step-header-title-mobile-font-size` (1.3rem) below 600px.
 
   ```jsx
-  <FormStepHeader eyebrow={`Create Indent / Step ${step} of 3`} title="Select Material" backLabel="Back to materials" backDisabled={saving} onBack={goBack} />
+  <FormStepHeader step={`step ${step} of 3`} title="Select Material" backLabel="Back to materials" backDisabled={saving} onBack={goBack} />
   ```
 
 ### DeletionRequest (molecules)

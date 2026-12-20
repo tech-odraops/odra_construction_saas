@@ -161,6 +161,7 @@ export const fontSizing = {
   detailSectionTitleMobileFontSize: "1rem",
   detailValueMobileFontSize: "0.8125rem",
   detailLabelMobileFontSize: "0.6875rem",
+  formStepHeaderTitleMobileFontSize: "1.3rem",
   navbarAvatarMobileFontSize: "1rem",
 };
 

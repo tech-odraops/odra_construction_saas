@@ -239,7 +239,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
   return (
     <div className={`po-step${embedded ? " po-step--embedded" : ""} create-indent`}>
       <div className="po-step__inner">
-        <FormStepHeader eyebrow={isPhone ? `Create Indent Step ${step}/3` : `Create Indent / Step ${step} of 3`} title={stepTitle} backLabel={step > 1 ? "Previous indent step" : "Back to materials"} backDisabled={saving} onBack={goBack} />
+        <FormStepHeader step={`step ${step} of 3`} title={stepTitle} backLabel={step > 1 ? "Previous indent step" : "Back to materials"} backDisabled={saving} onBack={goBack} />
 
         {error && <p className="create-indent__error" role="alert">{error}</p>}
 

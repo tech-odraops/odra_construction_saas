@@ -150,7 +150,6 @@ export default function InventoryList({
     return (
       <AddNewMaterialForm
         locationId={selectedLocation._id}
-        eyebrow="Inventory"
         onBack={() => setAddingMaterial(false)}
         onSaved={async (_saved, { createNew }) => {
           if (!createNew) setAddingMaterial(false);
