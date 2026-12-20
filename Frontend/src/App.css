@@ -876,7 +876,8 @@ main,
   padding: 0 0 30px;
 }
 
-.founder-project-page .projects-main {
+.founder-project-page .projects-main,
+.site-engineer-projects-page .projects-main {
   padding: var(--project-page-padding-block) var(--project-page-padding-inline);
 }
 
@@ -3723,7 +3724,8 @@ main,
     padding: 28px 16px 38px;
   }
 
-  .founder-project-page .projects-main {
+  .founder-project-page .projects-main,
+  .site-engineer-projects-page .projects-main {
     padding: var(--dashboard-gap);
   }
 

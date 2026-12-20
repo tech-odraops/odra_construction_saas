@@ -110,7 +110,7 @@ export default function MyProjects() {
   };
 
   return (
-    <div className="projects-page">
+    <div className="projects-page site-engineer-projects-page">
       <main className="projects-main">
         <header className="projects-header">
           <div>
