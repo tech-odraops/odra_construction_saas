@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
+import { Avatar, Box, Button, IconButton, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -33,6 +33,10 @@ import {
   uploadTaskAttachments,
 } from "../../services/taskService";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
+import AtomButton from "../../Components/atoms/Button/Button";
+import AtomDialog from "../../Components/atoms/Dialog/Dialog";
+import Input from "../../Components/atoms/Input/Input";
+import "./TaskProgressDetails.css";
 
 function InfoCell({ icon, label, children }) {
   return (
@@ -112,6 +116,7 @@ export default function TaskProgressDetails({
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletingTask, setDeletingTask] = useState(false);
   const [requestDeleteOpen, setRequestDeleteOpen] = useState(false);
   const [deletionBusy, setDeletionBusy] = useState("");
   const [taskForm, setTaskForm] = useState({
@@ -368,11 +373,15 @@ export default function TaskProgressDetails({
   }
 
   async function handleDeleteTask() {
+    if (deletingTask) return;
+    setDeletingTask(true);
     try {
       await onDeleteTask?.();
       setDeleteOpen(false);
     } catch (error) {
       toast.error(error.response?.data?.message || "Could not delete task.");
+    } finally {
+      setDeletingTask(false);
     }
   }
 
@@ -619,28 +628,52 @@ export default function TaskProgressDetails({
         </Box>
       </Box>
 
-      <Dialog open={editNameOpen} onClose={() => setEditNameOpen(false)} maxWidth="sm" fullWidth className="task-name-dialog">
-        <Box component="form" onSubmit={handleSaveTaskName}>
-          <Box className="task-name-dialog__header">
-            <EditOutlinedIcon /><Typography component="h2">Edit Task Details</Typography>
-            <IconButton aria-label="Close" onClick={() => setEditNameOpen(false)}><CloseRoundedIcon /></IconButton>
-          </Box>
-          <Box className="task-name-dialog__body">
-            <TextField label="Task name" value={taskForm.title} onChange={(event) => setTaskForm((current) => ({ ...current, title: event.target.value }))} required autoFocus fullWidth disabled={!taskCanEdit} />
-            <TextField label="Description" value={taskForm.description} onChange={(event) => setTaskForm((current) => ({ ...current, description: event.target.value }))} multiline minRows={2} fullWidth disabled={!taskCanEdit} />
-            <TextField select label="Category" value={taskForm.categoryId} onChange={(event) => setTaskForm((current) => ({ ...current, categoryId: event.target.value }))} fullWidth disabled={!taskCanEdit}>
-              {categories.map((category) => <MenuItem key={category._id} value={category._id}>{category.name}</MenuItem>)}
-            </TextField>
-            <TextField select label="Progress unit" value={taskForm.progressUnitId} onChange={(event) => setTaskForm((current) => ({ ...current, progressUnitId: event.target.value }))} fullWidth disabled={!taskCanEdit}>
-              {units.map((unit) => <MenuItem key={unit._id} value={unit._id}>{unit.name} ({unit.abbreviation})</MenuItem>)}
-            </TextField>
-            <TextField label="Total quantity" type="number" value={taskForm.totalQuantity} onChange={(event) => setTaskForm((current) => ({ ...current, totalQuantity: event.target.value }))} inputProps={{ min: 0.01, step: "any" }} required fullWidth disabled={!taskCanEdit} />
-            <TextField label="Start date" type="date" value={taskForm.startDate} onChange={(event) => { setTaskForm((current) => ({ ...current, startDate: event.target.value })); setTaskDateRangeError(false); }} InputLabelProps={{ shrink: true }} error={taskDateRangeError} helperText={taskDateRangeError ? "Start date cannot be greater than the end date." : null} fullWidth disabled={!taskCanEdit} />
-            <TextField label="End date" type="date" value={taskForm.endDate} onChange={(event) => { setTaskForm((current) => ({ ...current, endDate: event.target.value })); setTaskDateRangeError(false); }} InputLabelProps={{ shrink: true }} error={taskDateRangeError} helperText={taskDateRangeError ? "End date must be greater than or equal to the start date." : null} fullWidth disabled={!taskCanEdit} />
-            <Button type="submit" variant="contained" disabled={!taskCanEdit || !taskForm.title.trim() || !taskForm.categoryId || !taskForm.progressUnitId || Number(taskForm.totalQuantity) <= 0 || savingName}>{savingName ? "Saving…" : "Save Changes"}</Button>
-          </Box>
-        </Box>
-      </Dialog>
+      <AtomDialog
+        open={editNameOpen}
+        onClose={() => !savingName && setEditNameOpen(false)}
+        size="xs"
+        title="Edit Task Details"
+        closeLabel="Close edit task details"
+        closeDisabled={savingName}
+        actions={<>
+          <AtomButton variant="outlined" onClick={() => setEditNameOpen(false)} disabled={savingName}>Cancel</AtomButton>
+          <AtomButton type="submit" form="task-edit-form" variant="contained" disabled={!taskCanEdit || !taskForm.title.trim() || !taskForm.categoryId || !taskForm.progressUnitId || Number(taskForm.totalQuantity) <= 0 || savingName} state={savingName ? "running" : undefined}>Save Changes</AtomButton>
+        </>}
+      >
+        <form id="task-edit-form" className="task-edit-dialog__form" onSubmit={handleSaveTaskName} noValidate>
+          <Input size="free" label="Task name" required autoFocus value={taskForm.title} onChange={(event) => setTaskForm((current) => ({ ...current, title: event.target.value }))} disabled={!taskCanEdit} />
+          <Input size="free" type="textarea" rows={2} label="Description" value={taskForm.description} onChange={(event) => setTaskForm((current) => ({ ...current, description: event.target.value }))} disabled={!taskCanEdit} />
+          <Input select size="free" label="Category" required value={taskForm.categoryId} onChange={(event) => setTaskForm((current) => ({ ...current, categoryId: event.target.value }))} disabled={!taskCanEdit}>
+            <option value="" disabled>Select category</option>
+            {categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}
+          </Input>
+          <Input select size="free" label="Progress unit" required value={taskForm.progressUnitId} onChange={(event) => setTaskForm((current) => ({ ...current, progressUnitId: event.target.value }))} disabled={!taskCanEdit}>
+            <option value="" disabled>Select unit</option>
+            {units.map((unit) => <option key={unit._id} value={unit._id}>{unit.name} ({unit.abbreviation})</option>)}
+          </Input>
+          <Input size="free" type="number" label="Total quantity" required min={0.01} step="any" value={taskForm.totalQuantity} onChange={(event) => setTaskForm((current) => ({ ...current, totalQuantity: event.target.value }))} disabled={!taskCanEdit} />
+          <Input
+            size="free"
+            type="date"
+            label="Start date"
+            value={taskForm.startDate}
+            onChange={(event) => { setTaskForm((current) => ({ ...current, startDate: event.target.value })); setTaskDateRangeError(false); }}
+            validationState={taskDateRangeError ? "error" : undefined}
+            validationMessage={taskDateRangeError ? "Start date cannot be greater than the end date." : undefined}
+            disabled={!taskCanEdit}
+          />
+          <Input
+            size="free"
+            type="date"
+            label="End date"
+            value={taskForm.endDate}
+            onChange={(event) => { setTaskForm((current) => ({ ...current, endDate: event.target.value })); setTaskDateRangeError(false); }}
+            validationState={taskDateRangeError ? "error" : undefined}
+            validationMessage={taskDateRangeError ? "End date must be greater than or equal to the start date." : undefined}
+            disabled={!taskCanEdit}
+          />
+        </form>
+      </AtomDialog>
 
       <RequestDeleteDialog
         open={requestDeleteOpen}
@@ -649,19 +682,20 @@ export default function TaskProgressDetails({
         onSubmit={handleRequestDelete}
       />
 
-      <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} maxWidth="xs" fullWidth className="task-delete-dialog">
-        <Box className="task-delete-dialog__content">
-          <Box className="task-delete-dialog__header">
-            <DeleteOutlineOutlinedIcon /><Typography component="h2">Delete Task</Typography>
-            <IconButton aria-label="Close" onClick={() => setDeleteOpen(false)}><CloseRoundedIcon /></IconButton>
-          </Box>
-          <Typography component="p">Are you sure you want to delete <strong>{task.title}</strong>?</Typography>
-          <Box className="task-delete-dialog__actions">
-            <Button type="button" onClick={() => setDeleteOpen(false)}>Cancel</Button>
-            <Button type="button" variant="contained" onClick={handleDeleteTask}>Delete</Button>
-          </Box>
-        </Box>
-      </Dialog>
+      <AtomDialog
+        open={deleteOpen}
+        onClose={() => !deletingTask && setDeleteOpen(false)}
+        size="xs"
+        title="Delete Task"
+        closeLabel="Close delete task"
+        closeDisabled={deletingTask}
+        actions={<>
+          <AtomButton variant="outlined" onClick={() => setDeleteOpen(false)} disabled={deletingTask}>Cancel</AtomButton>
+          <AtomButton variant="contained" onClick={handleDeleteTask} disabled={deletingTask} state={deletingTask ? "running" : undefined}>Delete</AtomButton>
+        </>}
+      >
+        <p className="task-delete-dialog__text">Are you sure you want to delete <strong>{task.title}</strong>?</p>
+      </AtomDialog>
     </Box>
   );
 }
