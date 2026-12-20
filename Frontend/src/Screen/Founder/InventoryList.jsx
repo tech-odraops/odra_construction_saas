@@ -47,6 +47,7 @@ export default function InventoryList({
   onDetailOpenChange,
   onCreateIndent,
   linkedMaterialId = "",
+  linkedOpenActions = false,
   onLinkedMaterialHandled
 }) {
   const [tab, setTab] = useState(0);
@@ -64,7 +65,7 @@ export default function InventoryList({
   const [updatingItem, setUpdatingItem] = useState(null);
   const [detailKey, setDetailKey] = useState("");
   const [detailReloadKey, setDetailReloadKey] = useState(0);
-  // A material opened from a notification also opens its actions dialog.
+  // A delete-request notification also opens the material's Reject/Approve dialog.
   const [actionsOpenKey, setActionsOpenKey] = useState("");
   const [loadedLocationId, setLoadedLocationId] = useState("");
 
@@ -106,12 +107,12 @@ export default function InventoryList({
     const linkedItem = inventory.find((item) => item.materialKey === String(linkedMaterialId));
     if (linkedItem) {
       setDetailKey(linkedItem.key);
-      setActionsOpenKey(linkedItem.key);
+      setActionsOpenKey(linkedOpenActions ? linkedItem.key : "");
     } else {
       setErrorMessage("The material from the notification isn't in this inventory. It may have been deleted.");
     }
     onLinkedMaterialHandled?.();
-  }, [inventory, linkedMaterialId, loadedLocationId, loading, onLinkedMaterialHandled, selectedLocation?._id]);
+  }, [inventory, linkedMaterialId, linkedOpenActions, loadedLocationId, loading, onLinkedMaterialHandled, selectedLocation?._id]);
 
   useEffect(() => {
     if (locationsLoading || !selectedLocation?._id) return undefined;

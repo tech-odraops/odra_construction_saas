@@ -33,7 +33,10 @@ const inventoryMaterialSchema = new mongoose.Schema(
         {
           requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
           reason: { type: String, trim: true, required: true, maxlength: 500 },
-          requestedAt: { type: Date, required: true }
+          requestedAt: { type: Date, required: true },
+          // Inventory the request was sent from; notifications link to that
+          // project's Material tab.
+          locationId: { type: mongoose.Schema.Types.ObjectId, ref: "InventoryLocation" }
         },
         { _id: false }
       ),

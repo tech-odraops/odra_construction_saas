@@ -131,7 +131,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *             required: [reason]
  *             properties:
  *               reason: { type: string, maxLength: 500 }
- *               locationId: { type: string, description: "Optional. Inventory location the request was sent from; it must hold this material. The Founder's notification then opens the material at that location." }
+ *               locationId: { type: string, description: "Optional. Inventory location the request was sent from; it must hold this material. It is saved on the request, and the notifications open that project's Material tab at this material." }
  *     responses:
  *       "200": { description: "Request sent; returns the material with deletionRequest { requestedBy, reason, requestedAt }." }
  *       "400": { description: Reason missing or too long. }

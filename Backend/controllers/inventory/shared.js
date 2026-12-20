@@ -254,7 +254,7 @@ const notifyIndentAssignee = async (req, indent, location, action) => {
     // Indents live in the project's Material tab. Central-store indents have no project.
     const url = location.projectId
       ? projectUrlForRole(assignee.role, String(location.projectId), { tab: "Material" })
-      : (assignee.role === "Site Engineer" ? "/site-engineer/home" : "/founder/material");
+      : (assignee.role === "Site Engineer" ? "/site-engineer/home" : "/founder/project");
     await saveInboxNotifications({
       io: req.app.get("io"),
       organizationId: req.user.organizationId,
