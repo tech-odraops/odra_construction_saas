@@ -1,0 +1,96 @@
+.task-filter-panel__body {
+  gap: 0;
+}
+
+.task-filter-panel__layout {
+  display: grid;
+  grid-template-columns: var(--task-filter-panel-nav-width) minmax(0, 1fr);
+  height: var(--task-filter-panel-height);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-button-radius);
+  overflow: hidden;
+}
+
+.task-filter-panel__groups {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  border-right: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  background: var(--gray-100);
+}
+
+.task-filter-panel__group {
+  display: grid;
+  justify-items: start;
+  gap: var(--dialog-subtitle-gap);
+  padding: var(--detail-section-padding);
+  border: 0;
+  border-bottom: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  background: transparent;
+  color: var(--color-organization-profile-text);
+  font-family: inherit;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-fast-duration) var(--motion-easing);
+}
+
+.task-filter-panel__group:hover {
+  background: var(--palette-background-paper);
+}
+
+.task-filter-panel__group--active {
+  background: var(--palette-background-paper);
+  color: var(--palette-primary-main);
+  font-weight: var(--font-weight-semibold);
+}
+
+.task-filter-panel__group:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: calc(-1 * var(--control-focus-outline-width));
+}
+
+.task-filter-panel__group-count {
+  color: var(--palette-primary-main);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.task-filter-panel__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--detail-section-gap);
+  min-width: 0;
+  padding: var(--detail-section-padding);
+}
+
+.task-filter-panel__list {
+  display: grid;
+  align-content: start;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.task-filter-panel__option {
+  display: flex;
+  align-items: center;
+  gap: var(--detail-section-padding);
+  padding: var(--detail-section-padding) 0;
+  color: var(--color-organization-profile-text);
+  font-size: var(--font-body-font-size);
+  cursor: pointer;
+}
+
+.task-filter-panel__empty {
+  margin: 0;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-filter-panel__group {
+    transition: none;
+  }
+}

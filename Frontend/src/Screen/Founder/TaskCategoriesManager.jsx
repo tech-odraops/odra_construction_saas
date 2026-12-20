@@ -18,7 +18,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import usePopup from "../../contexts/usePopup";
 import { createTaskCategory, deleteTaskCategory, getTaskCategories, updateTaskCategory } from "../../services/taskService";
 
-const emptyForm = { name: "", description: "", icon: "" };
+const emptyForm = { name: "" };
 const errorMessage = (error, fallback) => error.response?.data?.message || fallback;
 
 export default function TaskCategoriesManager({ open, onClose, onCategoriesChange }) {
@@ -64,16 +64,13 @@ export default function TaskCategoriesManager({ open, onClose, onCategoriesChang
 
   function startEditing(category) {
     setEditingId(category._id);
-    setForm({ name: category.name || "", description: category.description || "", icon: category.icon || "" });
+    setForm({ name: category.name || "" });
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
-    const payload = {
-      name: form.name.trim(),
-      description: form.description.trim(),
-      icon: form.icon.trim() || null,
-    };
+    // Custom categories are just a name; the picker shows its first letter as the icon.
+    const payload = { name: form.name.trim() };
     if (!payload.name) return;
     setSaving(true);
     try {
@@ -146,11 +143,9 @@ export default function TaskCategoriesManager({ open, onClose, onCategoriesChang
           <Typography sx={{ color: "text.secondary", mb: 2 }}>
             Organize reusable work categories for tasks in your organization.
           </Typography>
-          <Box component="form" onSubmit={handleSubmit} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5, mb: 3 }}>
+          <Box component="form" onSubmit={handleSubmit} sx={{ display: "grid", gap: 1.5, mb: 3 }}>
             <TextField label="Category name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} inputProps={{ maxLength: 100 }} required fullWidth />
-            <TextField label="Icon name (optional)" value={form.icon} onChange={(event) => setForm((current) => ({ ...current, icon: event.target.value }))} inputProps={{ maxLength: 100 }} fullWidth />
-            <TextField label="Description (optional)" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} inputProps={{ maxLength: 500 }} sx={{ gridColumn: { sm: "1 / -1" } }} fullWidth />
-            <Box sx={{ display: "flex", gap: 1, gridColumn: { sm: "1 / -1" } }}>
+            <Box sx={{ display: "flex", gap: 1 }}>
               <Button type="submit" variant="contained" startIcon={editingId ? <EditOutlinedIcon /> : <AddRoundedIcon />} disabled={saving || !form.name.trim()}>
                 {saving ? "Saving…" : editingId ? "Save Category" : "Add Category"}
               </Button>
@@ -166,8 +161,7 @@ export default function TaskCategoriesManager({ open, onClose, onCategoriesChang
               {categories.map((category) => (
                 <Box key={category._id} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1.5, opacity: category.isActive === false ? 0.65 : 1 }}>
                   <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography sx={{ fontWeight: 700 }}>{category.name}{category.icon ? <Box component="span" sx={{ ml: 1, color: "text.secondary", fontWeight: 400 }}>({category.icon})</Box> : null}</Typography>
-                    {category.description && <Typography variant="body2" color="text.secondary">{category.description}</Typography>}
+                    <Typography sx={{ fontWeight: 700 }}>{category.name}</Typography>
                   </Box>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                     <Typography variant="caption">{category.isActive === false ? "Inactive" : "Active"}</Typography>

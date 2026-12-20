@@ -215,13 +215,9 @@ export const deleteTaskUnit = async (unitId) => {
   return data;
 };
 
-// Issue tags: the ready-made list plus the organization's own tags.
+// Issue tags: the organization's list to pick from (no custom tags).
 export const getTaskIssueTags = async () => {
   const { data } = await axiosInstance.get("/task-issue-tags");
   return data.tags || [];
 };
 
-export const createTaskIssueTag = async (name) => {
-  const { data } = await axiosInstance.post("/task-issue-tags", { name });
-  return data.tag;
-};

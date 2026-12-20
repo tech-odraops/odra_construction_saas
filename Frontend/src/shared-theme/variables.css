@@ -310,8 +310,8 @@
   --status-chip-padding-block: 0.5rem;
   --status-chip-padding-inline: 1rem;
   --status-chip-radius: 999px;
-  --task-issues-filter-max-width: 16rem;
-  --task-tag-filter-max-height: 18rem;
+  --task-filter-panel-height: 22rem;
+  --task-filter-panel-nav-width: 10rem;
   --toggle-gap: 1.25rem;
   --toggle-thumb-border-radius: 50%;
   --toggle-thumb-offset: 1.25rem;

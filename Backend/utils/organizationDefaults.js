@@ -100,10 +100,11 @@ const ensureOrganizationDefaultsSafely = async (organizationId) => {
     }
 };
 
-// Maps typed issue tags to the organization's list: reuses the existing
-// spelling when the name matches in any case, and adds new names to the
-// list so they can be picked next time. Returns the tag names to store.
-const resolveIssueTags = async ({ organizationId, userId, tags = [] }) => {
+// Maps chosen issue tags to the organization's list, using the list's
+// spelling when the name matches in any case. Tags must come from the
+// list: people pick from the ready-made tags and can't add their own.
+// Returns the tag names to store.
+const resolveIssueTags = async ({ organizationId, tags = [] }) => {
     const unique = [];
     const seen = new Set();
     tags.map(tag => String(tag || "").trim()).filter(Boolean).forEach(tag => {
@@ -113,20 +114,15 @@ const resolveIssueTags = async ({ organizationId, userId, tags = [] }) => {
     });
     if (!unique.length) return [];
 
-    const existing = await TaskIssueTag.find({ organizationId }).select("name").lean();
+    await ensureOrganizationDefaultsSafely(organizationId);
+    const existing = await TaskIssueTag.find({ organizationId, isActive: true }).select("name").lean();
     const byName = new Map(existing.map(tag => [lower(tag.name), tag.name]));
-    const missing = unique.filter(tag => !byName.has(lower(tag)));
+    const unknown = unique.filter(tag => !byName.has(lower(tag)));
 
-    if (missing.length) {
-        try {
-            await TaskIssueTag.insertMany(
-                missing.map(name => ({ organizationId, name, createdBy: userId })),
-                { ordered: false }
-            );
-        } catch (error) {
-            if (!onlyDuplicateErrors(error)) throw error;
-        }
-        missing.forEach(tag => byName.set(lower(tag), tag));
+    if (unknown.length) {
+        const error = new Error(`Choose tags from the list. Not on the list: ${unknown.join(", ")}.`);
+        error.statusCode = 400;
+        throw error;
     }
 
     return unique.map(tag => byName.get(lower(tag)));

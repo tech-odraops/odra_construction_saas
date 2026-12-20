@@ -1,6 +1,56 @@
 .task-issues__filter {
-  max-width: var(--task-issues-filter-max-width);
+  display: grid;
+  gap: var(--detail-section-gap);
   margin-bottom: var(--detail-section-gap);
+}
+
+.task-issues__filter-label {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.task-issues__filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--detail-section-gap);
+}
+
+/* Same look as the quick filter chips on the task list. */
+.task-issues__filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dialog-subtitle-gap);
+  padding: var(--detail-section-gap) var(--detail-section-padding);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-button-radius);
+  background: var(--palette-background-paper);
+  color: var(--color-organization-profile-text);
+  font-family: inherit;
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: border-color var(--motion-fast-duration) var(--motion-easing);
+}
+
+.task-issues__filter-chip:hover {
+  border-color: var(--palette-primary-main);
+}
+
+.task-issues__filter-chip--active {
+  border-color: var(--color-status-chip-compact-orange-border);
+  background: var(--color-status-chip-compact-orange-background);
+  color: var(--color-status-chip-compact-orange-text);
+}
+
+.task-issues__filter-chip:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+.task-issues__filter-count {
+  color: var(--color-dashboard-muted-text);
+  font-weight: var(--font-weight-medium);
 }
 
 .task-issues__tags {
@@ -8,4 +58,10 @@
   flex-wrap: wrap;
   gap: var(--detail-section-gap);
   margin-top: var(--detail-section-gap);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-issues__filter-chip {
+    transition: none;
+  }
 }

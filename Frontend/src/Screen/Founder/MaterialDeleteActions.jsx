@@ -14,11 +14,12 @@ import "./MaterialDeleteActions.css";
 // More actions on a material: the Founder deletes it (or reviews a Site
 // Engineer's delete request); a Site Engineer requests the delete.
 // The server blocks deleting a material any indent or PO was raised against.
-export default function MaterialDeleteActions({ materialId, materialName, onDeleted }) {
+export default function MaterialDeleteActions({ materialId, materialName, locationId, openOnMount = false, onDeleted }) {
   const role = useSelector(selectRole);
   const isFounder = role === "Founder";
   const { showPopup } = usePopup();
-  const [open, setOpen] = useState(false);
+  // Opened straight away when a delete-request notification links here.
+  const [open, setOpen] = useState(openOnMount);
   const [requestOpen, setRequestOpen] = useState(false);
   const [material, setMaterial] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -68,7 +69,7 @@ export default function MaterialDeleteActions({ materialId, materialName, onDele
 
   const sendRequest = async (reason) => {
     try {
-      const { data } = await axios.post(`/inventory/materials/${encodeURIComponent(materialId)}/deletion-request`, { reason });
+      const { data } = await axios.post(`/inventory/materials/${encodeURIComponent(materialId)}/deletion-request`, { reason, ...(locationId ? { locationId } : {}) });
       setMaterial(data.material || null);
       showPopup({ variant: "success", title: "Delete request sent", message: "The Founder will review it." });
       return true;
@@ -90,12 +91,9 @@ export default function MaterialDeleteActions({ materialId, materialName, onDele
       subtitle={materialName}
       closeLabel="Close material actions"
       closeDisabled={Boolean(busy)}
-      actions={<>
-        <Button variant="outlined" disabled={Boolean(busy)} onClick={close}>Close</Button>
-        {!loading && material && !request && (isFounder
-          ? <Button variant="contained" disabled={Boolean(busy)} state={busy === "delete" ? "running" : undefined} onClick={() => run("delete")}>Delete material</Button>
-          : <Button variant="contained" onClick={() => setRequestOpen(true)}>Request delete</Button>)}
-      </>}
+      actions={!loading && material && !request ? (isFounder
+        ? <Button variant="contained" disabled={Boolean(busy)} state={busy === "delete" ? "running" : undefined} onClick={() => run("delete")}>Delete material</Button>
+        : <Button variant="contained" onClick={() => setRequestOpen(true)}>Request delete</Button>) : undefined}
     >
       {loading ? (
         <div aria-label="Loading material" role="status"><Skeleton width="80%" /><Skeleton width="60%" /></div>

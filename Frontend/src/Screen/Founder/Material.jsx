@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { selectUserId } from "../../redux/slices/authSlice";
 import {
@@ -83,7 +84,10 @@ const emptyIndentForm = () => ({ materialId: "", quantity: "", expected: "", not
 export default function Material({ embedded = false, projectId, projectName, socket }) {
   const { showPopup } = usePopup();
   const currentUserId = useSelector(selectUserId);
-  const [area, setArea] = React.useState("Procurement");
+  // The Material page opens on Inventory.
+  const [area, setArea] = React.useState("Inventory");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [linkedMaterialId, setLinkedMaterialId] = React.useState("");
   const [tab, setTab] = React.useState(0);
   const [indents, setIndents] = React.useState([]);
   const [indentsLoading, setIndentsLoading] = React.useState(true);
@@ -111,6 +115,26 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [indentMembers, setIndentMembers] = React.useState([]);
   const [indentMembersLoading, setIndentMembersLoading] = React.useState(false);
   const [indentMembersError, setIndentMembersError] = React.useState("");
+
+  // Deep link from a material delete-request notification:
+  // /founder/material?materialId=...&locationId=... opens that material.
+  useEffect(() => {
+    if (embedded) return;
+    const materialId = searchParams.get("materialId");
+    if (!materialId) return;
+    const locationId = searchParams.get("locationId");
+    setArea("Inventory");
+    if (locationId) setInventoryLocationId(locationId);
+    setLinkedMaterialId(materialId);
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      next.delete("materialId");
+      next.delete("locationId");
+      return next;
+    }, { replace: true });
+  }, [embedded, searchParams, setSearchParams]);
+
+  const clearLinkedMaterial = useCallback(() => setLinkedMaterialId(""), []);
 
   const loadCatalogAndLocations = useCallback(async () => {
     setLoading(true);
@@ -478,6 +502,8 @@ export default function Material({ embedded = false, projectId, projectName, soc
           locationsLoading={loading}
           onDetailOpenChange={setDeliveryDetailsOpen}
           onCreateIndent={openIndentForMaterial}
+          linkedMaterialId={linkedMaterialId}
+          onLinkedMaterialHandled={clearLinkedMaterial}
         />}
       </Paper>
       <IndentActionsModal

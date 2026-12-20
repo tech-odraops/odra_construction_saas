@@ -14,6 +14,7 @@ import usePopup from "../../contexts/usePopup";
 import TaskUnitsManager from "./TaskUnitsManager";
 import AssignTaskDialog from "./AssignTaskDialog";
 import Button from "../../Components/atoms/Button/Button";
+import Input from "../../Components/atoms/Input/Input";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import DialogModal from "../../Components/molecules/DialogModal/DialogModal";
 import { Icon } from "../../Components/atoms/Icon/Icon";
@@ -337,12 +338,16 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
           </button>
           {quantityFieldsOpen && (
             <Box id="create-task-quantity-fields" className="create-task-form__quantity-fields">
-              <TextField
-                label="Total quantity"
+              <Input
+                size="free"
                 type="number"
+                className="create-task-form__quantity"
+                placeholder="Total quantity"
+                aria-label="Total quantity"
                 value={quantity}
                 onChange={(event) => setQuantity(event.target.value)}
-                inputProps={{ min: 0.01, step: "any", "aria-label": "Total quantity" }}
+                min={0.01}
+                step="any"
               />
               <TextField
                 value={selectedUnit ? `${selectedUnit.name} (${selectedUnit.abbreviation})` : ""}
@@ -524,11 +529,7 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
               }}
             >
               <span className={`task-category-picker__category-icon task-category-picker__category-icon--${category.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
-                {category.icon && /^https?:\/\//i.test(category.icon) ? (
-                  <img src={category.icon} alt="" />
-                ) : (
-                  <span>{category.icon || category.name.charAt(0).toUpperCase()}</span>
-                )}
+                <span aria-hidden="true">{category.name.trim().charAt(0).toUpperCase()}</span>
               </span>
               <span className="task-category-picker__name">{category.name}</span>
             </button>
