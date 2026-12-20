@@ -1,10 +1,7 @@
 const TaskIssueTag = require("../models/TaskIssueTag");
-const {
-    ensureOrganizationDefaultsSafely,
-    resolveIssueTags
-} = require("../utils/organizationDefaults");
+const { ensureOrganizationDefaultsSafely } = require("../utils/organizationDefaults");
 
-// GET ISSUE TAGS: the ready-made list plus the organization's own tags.
+// GET ISSUE TAGS: the organization's list of tags to pick from.
 exports.getTaskIssueTags = async (req, res) => {
     try {
         const organizationId = req.user.organizationId;
@@ -29,36 +26,6 @@ exports.getTaskIssueTags = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Unable to fetch issue tags."
-        });
-    }
-};
-
-// CREATE ISSUE TAG ("Add your own"). Returns the existing tag when the
-// name is already on the list in any upper or lower case.
-exports.createTaskIssueTag = async (req, res) => {
-    try {
-        const organizationId = req.user.organizationId;
-        const [name] = await resolveIssueTags({
-            organizationId,
-            userId: req.user.User_id,
-            tags: [req.body.name]
-        });
-
-        const tag = await TaskIssueTag.findOne({ organizationId, name })
-            .select("name")
-            .lean();
-
-        return res.status(201).json({
-            success: true,
-            message: "Issue tag saved.",
-            tag
-        });
-    } catch (error) {
-        console.error("Create Task Issue Tag Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Unable to save the issue tag."
         });
     }
 };

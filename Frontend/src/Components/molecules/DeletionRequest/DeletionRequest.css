@@ -28,8 +28,15 @@
   color: var(--color-dashboard-muted-text);
 }
 
+/* Reject and Approve share one row under the request, even in a narrow dialog. */
 .deletion-request__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
   gap: var(--detail-section-gap);
+}
+
+.deletion-request__actions .button-atom {
+  flex: 1 1 0;
+  min-width: 0;
 }

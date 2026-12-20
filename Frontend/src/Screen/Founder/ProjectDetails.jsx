@@ -44,6 +44,8 @@ import {
   saveLastVisitedProjectTab
 } from "../../utils/projectDetailsTabStorage";
 import TaskCategoriesManager from "./TaskCategoriesManager";
+import TaskFilterPanel from "./TaskFilterPanel";
+import { countTaskFilters } from "./taskFilters";
 import SiteEngineerMembershipActions from "./SiteEngineerMembershipActions";
 import {
   createTask,
@@ -153,9 +155,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [categoryDraft, setCategoryDraft] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState([]);
   const [issueTags, setIssueTags] = useState([]);
-  const [tagAnchor, setTagAnchor] = useState(null);
-  const [tagDraft, setTagDraft] = useState([]);
   const [tagFilter, setTagFilter] = useState([]);
+  // Which group the Filters page opens on; null while it's closed.
+  const [filterPanelGroup, setFilterPanelGroup] = useState(null);
   const socketRef = useRef(null);
   const railRef = useRef(null);
   const [socket, setSocket] = useState(null);
@@ -397,6 +399,37 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
   const tagOptions = Array.from(new Set([...issueTags, ...allTasks.flatMap((task) => task.issueTags || [])]))
     .sort((first, second) => first.localeCompare(second));
+  const categoryOptions = Array.from(new Set([...taskCategories.map((category) => category.name), ...allTasks.map((task) => task.category).filter(Boolean)]));
+
+  // The Filters page shows the same filters as the chips above the task list.
+  const toOptions = (values) => values.map((value) => ({ value, label: value }));
+  const taskFilterGroups = [
+    { key: "quick", label: "Quick filters", options: toOptions(["In Progress", "Delayed", "Task open issue"]) },
+    { key: "schedule", label: "Schedule", options: [
+      { value: "today", label: "Today" },
+      { value: "next3", label: "Next 3 days" },
+      { value: "next7", label: "Next 7 days" },
+    ] },
+    { key: "status", label: "Status", options: toOptions(["Pending", "In Progress", "Completed"]) },
+    { key: "category", label: "Category", options: toOptions(categoryOptions), emptyText: "No categories yet." },
+    { key: "tags", label: "Tags", options: toOptions(tagOptions), emptyText: "No issue tags yet." },
+  ];
+  const appliedTaskFilters = {
+    quick: quickFilters,
+    schedule: scheduleFilter,
+    status: statusFilter,
+    category: categoryFilter,
+    tags: tagFilter,
+  };
+  const activeTaskFilterCount = countTaskFilters(appliedTaskFilters);
+  const applyTaskFilters = (filters) => {
+    setQuickFilters(filters.quick);
+    setScheduleFilter(filters.schedule);
+    setStatusFilter(filters.status);
+    setCategoryFilter(filters.category);
+    setTagFilter(filters.tags);
+    setFilterPanelGroup(null);
+  };
 
   const renderTasksSection = () => (
     <Box sx={{ width: "100%", pt: 1 }}>
@@ -450,8 +483,17 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: "auto" }}>
           <Box
+            component="button"
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={Boolean(filterPanelGroup)}
+            aria-label={activeTaskFilterCount ? `Filters, ${activeTaskFilterCount} selected` : "Filters"}
+            onClick={() => setFilterPanelGroup("quick")}
+            className={activeTaskFilterCount ? "task-filter-button task-filter-button--active" : "task-filter-button"}
             sx={{
               display: "inline-flex",
+              position: "relative",
+              p: 0,
               alignItems: "center",
               justifyContent: "center",
               width: 42,
@@ -472,6 +514,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             }}
           >
             <FilterAltOutlinedIcon sx={{ fontSize: 22, color: "#374151" }} />
+            {activeTaskFilterCount > 0 && <span className="task-filter-button__count" aria-hidden="true">{activeTaskFilterCount}</span>}
           </Box>
 
           <Box
@@ -581,16 +624,15 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             component="button"
             type="button"
             aria-haspopup="dialog"
-            aria-expanded={filter === "Schedule" ? Boolean(scheduleAnchor) : filter === "Status" ? Boolean(statusAnchor) : filter === "Tags" ? Boolean(tagAnchor) : Boolean(categoryAnchor)}
+            aria-expanded={filter === "Schedule" ? Boolean(scheduleAnchor) : filter === "Status" ? Boolean(statusAnchor) : filter === "Tags" ? filterPanelGroup === "tags" : Boolean(categoryAnchor)}
             onClick={filter === "Schedule" ? (event) => {
               setScheduleDraft(scheduleFilter);
               setScheduleAnchor(event.currentTarget);
             } : filter === "Status" ? (event) => {
               setStatusDraft(statusFilter);
               setStatusAnchor(event.currentTarget);
-            } : filter === "Tags" ? (event) => {
-              setTagDraft(tagFilter);
-              setTagAnchor(event.currentTarget);
+            } : filter === "Tags" ? () => {
+              setFilterPanelGroup("tags");
             } : (event) => {
               setCategoryDraft(categoryFilter);
               setCategoryAnchor(event.currentTarget);
@@ -704,7 +746,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           slotProps={{ paper: { className: "task-schedule-popover task-category-popover" } }}
         >
           <Box className="task-schedule-popover__options task-category-popover__options" role="group" aria-label="Task category filters">
-            {Array.from(new Set([...taskCategories.map((category) => category.name), ...allTasks.map((task) => task.category).filter(Boolean)])).map((option) => (
+            {categoryOptions.map((option) => (
               <label className="task-schedule-option" key={option}>
                 <Checkbox
                   checked={categoryDraft.includes(option)}
@@ -727,39 +769,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             }}>Apply</button>
           </Box>
         </Popover>
-        <Popover
-          open={Boolean(tagAnchor)}
-          anchorEl={tagAnchor}
-          onClose={() => setTagAnchor(null)}
-          anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-          transformOrigin={{ vertical: "top", horizontal: "left" }}
-          slotProps={{ paper: { className: "task-schedule-popover task-category-popover" } }}
-        >
-          <Box className="task-schedule-popover__options task-category-popover__options task-tag-filter" role="group" aria-label="Issue tag filters">
-            {tagOptions.length === 0 && <span className="task-tag-filter__empty">No issue tags yet.</span>}
-            {tagOptions.map((option) => (
-              <label className="task-schedule-option" key={option}>
-                <Checkbox
-                  checked={tagDraft.includes(option)}
-                  onChange={(event) => setTagDraft((current) => event.target.checked
-                    ? [...current, option]
-                    : current.filter((value) => value !== option))}
-                  icon={<span className="task-schedule-checkbox" />}
-                  checkedIcon={<span className="task-schedule-checkbox task-schedule-checkbox--checked">✓</span>}
-                  inputProps={{ "aria-label": option }}
-                />
-                <span>{option}</span>
-              </label>
-            ))}
-          </Box>
-          <Box className="task-schedule-popover__actions task-category-popover__actions">
-            <button type="button" className="task-schedule-clear" onClick={() => setTagDraft([])}>Clear All</button>
-            <button type="button" className="task-schedule-apply" onClick={() => {
-              setTagFilter(tagDraft);
-              setTagAnchor(null);
-            }}>Apply</button>
-          </Box>
-        </Popover>
       </Box>
 
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1.4 }}>
@@ -773,6 +782,15 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           <ListItemCardList sections={[{ name: "", items: visibleTasks.map(toTaskCard) }]} />
         )}
       </Box>
+
+      <TaskFilterPanel
+        open={Boolean(filterPanelGroup)}
+        initialGroup={filterPanelGroup}
+        groups={taskFilterGroups}
+        filters={appliedTaskFilters}
+        onClose={() => setFilterPanelGroup(null)}
+        onApply={applyTaskFilters}
+      />
 
       <BottomActionBar aria-label="Task actions" floatingOnPhone>
         <Button variant="contained" size="compact" startIcon={<AddOutlinedIcon />} onClick={() => setShowCreateTask(true)}>Add Task</Button>

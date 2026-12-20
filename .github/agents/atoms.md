@@ -405,7 +405,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Styles: `Frontend/src/Components/molecules/DeletionRequest/DeletionRequest.css`
 - The "Site Engineer requests, Founder approves" delete flow, used for tasks (`TaskProgressDetails`) and materials (`MaterialDeleteActions`).
 - `RequestDeleteDialog`: props `open`, `itemLabel`, `onClose`, `onSubmit(reason)`. Built on the Dialog, Input (textarea) and Button atoms. It requires a reason, shows the busy state while `onSubmit` runs, and closes only when `onSubmit` returns `true` (the caller shows the Popup).
-- `DeletionRequestNotice`: props `request` (`{ requestedBy, reason, requestedAt }`), `itemLabel`, `canReview`, `busy` (`""`, `"approve"` or `"reject"`), `onApprove`, `onReject`. Shows a red compact "Delete requested" StatusChip with who asked, when and why. With `canReview` (the Founder) it adds Reject and "Approve and delete". Renders nothing when there is no pending request.
+- `DeletionRequestNotice`: props `request` (`{ requestedBy, reason, requestedAt }`), `itemLabel`, `canReview`, `busy` (`""`, `"approve"` or `"reject"`), `onApprove`, `onReject`. Shows a red compact "Delete requested" StatusChip with who asked, when and why. With `canReview` (the Founder) it adds Reject and Approve side by side on one row, each taking half the width. Renders nothing when there is no pending request.
 
   ```jsx
   <DeletionRequestNotice request={task.deletionRequest} itemLabel={task.title} canReview={isFounder} busy={busy} onApprove={approve} onReject={reject} />

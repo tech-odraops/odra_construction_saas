@@ -80,6 +80,15 @@ const removeMaterial = async (material, organizationId) => runInTransaction(asyn
 
 const materialsUrl = (role) => (role === "Site Engineer" ? "/site-engineer/projects" : "/founder/material");
 
+// The Founder's delete-request notification opens that material on the
+// Material page; with a location it opens straight to the material's detail.
+const materialRequestUrl = (materialId, locationId) => (role) => {
+  if (role === "Site Engineer") return materialsUrl(role);
+  const params = new URLSearchParams({ materialId: String(materialId) });
+  if (locationId) params.set("locationId", String(locationId));
+  return `/founder/material?${params.toString()}`;
+};
+
 // DELETE /inventory/materials/:materialId (Founder)
 exports.deleteMaterial = async (req, res) => {
   try {
@@ -117,6 +126,20 @@ exports.requestMaterialDeletion = async (req, res) => {
 
     const material = await loadMaterial(req);
     if (material.deletionRequest?.requestedAt) fail(409, "A delete request is already waiting for the Founder.");
+
+    // Optional: the location the request came from, for the notification link.
+    // It must be a stock row of this material in the same organization.
+    let linkLocationId = null;
+    const requestedLocationId = req.body?.locationId;
+    if (requestedLocationId !== undefined && requestedLocationId !== null && requestedLocationId !== "") {
+      if (!mongoose.isValidObjectId(requestedLocationId)) fail(400, "Invalid location ID");
+      const stockRow = await InventoryItem.exists({
+        organizationId: req.user.organizationId,
+        locationId: requestedLocationId,
+        materialId: material._id
+      });
+      if (stockRow) linkLocationId = requestedLocationId;
+    }
     // Tell the Site Engineer now if the Founder couldn't delete it anyway.
     await assertMaterialUnused(material, req.user.organizationId, null);
 
@@ -143,7 +166,8 @@ exports.requestMaterialDeletion = async (req, res) => {
       type: "material_delete_requested",
       title: "Material delete requested",
       body: `${requester?.name || "A Site Engineer"} asked to delete ${material.name}: ${reason}`,
-      url: materialsUrl
+      url: materialRequestUrl(material._id, linkLocationId),
+      data: { materialId: String(material._id) }
     });
 
     return res.status(200).json({ success: true, message: "Delete request sent to the Founder.", material: updated });
