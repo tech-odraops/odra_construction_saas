@@ -45,7 +45,7 @@ const pickFields = (source, fields) => Object.fromEntries(fields.map((name) => [
 
 // Adds a catalogue material (POST /inventory/materials) with a stock row at this location,
 // so it can be picked straight away in the indent.
-export default function AddNewMaterialForm({ locationId, eyebrow = "Create Indent", onBack, onSaved }) {
+export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
   const [form, setForm] = useState(emptyForm);
   // The standard material picked from the suggestions; its units and HSN codes become choices.
   const [picked, setPicked] = useState(null);
@@ -168,7 +168,7 @@ export default function AddNewMaterialForm({ locationId, eyebrow = "Create Inden
   return (
     <div className="po-step po-step--embedded add-material">
       <div className="po-step__inner">
-        <FormStepHeader eyebrow={eyebrow} title="Add New Material" backLabel="Back to material list" backDisabled={Boolean(saving)} onBack={onBack} />
+        <FormStepHeader title="Add New Material" backLabel="Back to material list" backDisabled={Boolean(saving)} onBack={onBack} />
 
         {error && <p className="add-material__error" role="alert">{error}</p>}
 
