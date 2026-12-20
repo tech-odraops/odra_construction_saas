@@ -18,7 +18,7 @@
 .form-step-header__step {
   font-size: var(--font-body-font-size);
   font-weight: var(--font-weight-regular);
-  color: var(--palette-text-secondary);
+  color: var(--palette-primary-main);
   text-transform: lowercase;
   white-space: nowrap;
 }
