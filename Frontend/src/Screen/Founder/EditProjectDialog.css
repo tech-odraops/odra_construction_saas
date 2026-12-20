@@ -3,17 +3,12 @@
   padding-top: var(--dialog-gap);
 }
 
-.edit-project .dialog-atom__header {
-  align-items: center;
-}
-
 .edit-project .dialog-atom__title {
   font-weight: var(--font-weight-bold);
 }
 
-/* Dark close icon; the negative margin keeps its large tap area from stretching the header. */
+/* Dark close icon. */
 .edit-project .dialog-atom__header .button-atom {
-  margin: calc((var(--icon-button) - var(--button-icon-only-width)) / 2);
   color: var(--color-organization-profile-text);
 }
 
