@@ -4281,6 +4281,18 @@ main,
   }
 }
 
+/* Project page: Invite New Site Member dialog. */
+.project-members-invite-form {
+  display: grid;
+  gap: var(--dialog-gap);
+}
+
+.project-members-invite-form__note {
+  margin: 0;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-body-font-size);
+}
+
 /* Project page: assigned Site Engineers shown as avatars. */
 .project-members__assigned {
   display: grid;

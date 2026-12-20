@@ -12,6 +12,7 @@ import ManageSiteMembersMobile from './ManageSiteMembersMobile';
 import EditProjectDialog from './EditProjectDialog';
 import Button from '../../Components/atoms/Button/Button';
 import Input from '../../Components/atoms/Input/Input';
+import DialogAtom from '../../Components/atoms/Dialog/Dialog';
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import ChatModal from '../../Components/ChatModal';
@@ -1414,65 +1415,63 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         </Dialog>
       )}
 
-      {!isSiteEngineer && <Dialog
+      {!isSiteEngineer && <DialogAtom
         open={openInviteDialog}
         onClose={() => {
           if (!sendingInvite) setOpenInviteDialog(false);
         }}
-        fullWidth
-        maxWidth="sm"
+        title="Invite New Site Member"
+        closeLabel="Close"
+        closeDisabled={sendingInvite}
+        actions={
+          <Button
+            type="submit"
+            form="invite-site-member-form"
+            variant="contained"
+            disabled={sendingInvite}
+            state={sendingInvite ? "running" : undefined}
+          >
+            Send Invitation
+          </Button>
+        }
       >
-        <DialogTitle>Invite New Site Member</DialogTitle>
-        <Box component="form" onSubmit={inviteSiteMember}>
-          <DialogContent>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              An activation email will be sent. This member will become selectable for project assignment after activating their account.
-            </Typography>
-            <TextField
-              fullWidth
-              required
-              margin="normal"
-              label="Full name"
-              value={inviteName}
-              onChange={(event) => setInviteName(event.target.value)}
-              inputProps={{ maxLength: 100 }}
-            />
-            <TextField
-              fullWidth
-              required
-              margin="normal"
-              type="email"
-              label="Email address"
-              value={inviteEmail}
-              onChange={(event) => setInviteEmail(event.target.value)}
-              inputProps={{ maxLength: 254 }}
-            />
-            <TextField
-              fullWidth
-              required
-              select
-              margin="normal"
-              label="Role"
-              value={inviteRole}
-              onChange={(event) => setInviteRole(event.target.value)}
-            >
-              <MenuItem value="Site Engineer">Site Engineer</MenuItem>
-              <MenuItem value="Site Supervisor">Site Supervisor</MenuItem>
-            </TextField>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button
-              onClick={() => setOpenInviteDialog(false)}
-              disabled={sendingInvite}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" variant="contained" disabled={sendingInvite}>
-              {sendingInvite ? "Sending..." : "Send Invitation"}
-            </Button>
-          </DialogActions>
-        </Box>
-      </Dialog>}
+        <form id="invite-site-member-form" className="project-members-invite-form" onSubmit={inviteSiteMember}>
+          <p className="project-members-invite-form__note">
+            An activation email will be sent. This member will become selectable for project assignment after activating their account.
+          </p>
+          <Input
+            size="free"
+            required
+            label="Full name"
+            value={inviteName}
+            onChange={(event) => setInviteName(event.target.value)}
+            maxLength={100}
+            disabled={sendingInvite}
+          />
+          <Input
+            size="free"
+            required
+            type="email"
+            label="Email address"
+            value={inviteEmail}
+            onChange={(event) => setInviteEmail(event.target.value)}
+            maxLength={254}
+            disabled={sendingInvite}
+          />
+          <Input
+            size="free"
+            required
+            select
+            label="Role"
+            value={inviteRole}
+            onChange={(event) => setInviteRole(event.target.value)}
+            disabled={sendingInvite}
+          >
+            <option value="Site Engineer">Site Engineer</option>
+            <option value="Site Supervisor">Site Supervisor</option>
+          </Input>
+        </form>
+      </DialogAtom>}
 
       {!isSiteEngineer && openEditModal && <EditProjectDialog
         project={project}
