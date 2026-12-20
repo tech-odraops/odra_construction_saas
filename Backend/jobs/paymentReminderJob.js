@@ -79,7 +79,7 @@ const runPaymentReminderCheck = async (io, now = new Date()) => {
                     type: "po_payment_due",
                     title: "Payment due soon",
                     body: `${order.poNumber}${order.vendorSnapshot?.name ? ` · ${order.vendorSnapshot.name}` : ""}: ₹${amount} is due on ${formatDay(order.expectedPaymentDate)}.`,
-                    url: role => (projectId ? projectUrlForRole(role, projectId, { tab: "Material" }) : "/founder/material"),
+                    url: role => (projectId ? projectUrlForRole(role, projectId, { tab: "Material" }) : "/founder/project"),
                     data: { projectId, purchaseOrderId: String(order._id) }
                 });
                 reminded += 1;

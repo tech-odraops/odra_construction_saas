@@ -105,6 +105,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const linkedTaskId = searchParams.get("taskId");
   const linkedTab = searchParams.get("tab");
   const linkedChat = searchParams.get("chat") === "1";
+  const linkedMaterialParam = searchParams.get("materialId");
+  const linkedLocationParam = searchParams.get("locationId");
+  const linkedReviewParam = searchParams.get("review") === "1";
+  // A material notification (e.g. a delete request) opens that material in the Material tab.
+  const [linkedMaterial, setLinkedMaterial] = useState(null);
   const currentUserId = useSelector(selectUserId);
   const tabRole = isSiteEngineer ? "site-engineer" : "founder";
   const [openMiscModal, setOpenMiscModal] = useState(false);
@@ -209,6 +214,21 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       return next;
     }, { replace: true });
   }, [linkedTab, id, tabRole, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!linkedMaterialParam) return;
+    setLinkedMaterial({ materialId: linkedMaterialParam, locationId: linkedLocationParam || "", openActions: linkedReviewParam });
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      // Also drop "tab": this runs after the tab link above and would put it back.
+      next.delete("tab");
+      next.delete("materialId");
+      next.delete("locationId");
+      next.delete("review");
+      return next;
+    }, { replace: true });
+  }, [linkedMaterialParam, linkedLocationParam, linkedReviewParam, setSearchParams]);
+  const clearLinkedMaterial = useCallback(() => setLinkedMaterial(null), []);
 
   // Chat push: the chat opens from the link, then the flag is dropped from the URL.
   const clearLinkedChat = useCallback(() => {
@@ -1358,7 +1378,16 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         //     />
         //   </Box>
         ) : activeTab === "Material" ? (
-          <MaterialPage embedded projectId={id} projectName={project?.title} socket={socket} />
+          <MaterialPage
+            embedded
+            projectId={id}
+            projectName={project?.title}
+            socket={socket}
+            linkedMaterialId={linkedMaterial?.materialId || ""}
+            linkedLocationId={linkedMaterial?.locationId || ""}
+            linkedOpenActions={Boolean(linkedMaterial?.openActions)}
+            onLinkedMaterialHandled={clearLinkedMaterial}
+          />
         ) : activeTab !== "Overview" ? (
           <ComingSoon />
         ) : null}

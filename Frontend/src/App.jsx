@@ -27,7 +27,6 @@ const FounderWorkers = lazy(() => import("./Screen/Founder/FounderWorkers"));
 const AssignWorker = lazy(() => import("./Screen/Founder/AssignWorker"));
 const ProjectInventory = lazy(() => import("./Screen/Founder/ProjectInventory"));
 const InventoryHistory = lazy(() => import("./Screen/Founder/InventoryHistory"));
-const Material = lazy(() => import("./Screen/Founder/Material"));
 const Gallery = lazy(() => import("./Screen/Founder/Gallery"));
 import ActivateAccount from './Screen/ActivateAccount'
 const MyProjects = lazy(() => import("./Screen/SiteEngineer/MyProjects"));
@@ -264,7 +263,8 @@ function App() {
             <Route path="/reset-password" element={<Login />} />
             <Route element={<ProtectedRoleLayout />}>
               <Route path="/founder/home" element={<HomeDashboard />} />
-              <Route path="/founder/material" element={<Material />} />
+              {/* Material lives in each project's Material tab; old links land on the project list. */}
+              <Route path="/founder/material" element={<Navigate to="/founder/project" replace />} />
               <Route path="/founder/organization-profile" element={<OrganizationProfile />} />
               <Route path="/founder/edit-organization-profile" element={<OrganizationProfile />} />
               <Route path="/organization-profile" element={<OrganizationProfile />} />

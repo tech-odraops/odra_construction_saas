@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { selectUserId } from "../../redux/slices/authSlice";
 import {
@@ -81,13 +80,11 @@ const toIndentRow = (indent) => {
 
 const emptyIndentForm = () => ({ materialId: "", quantity: "", expected: "", notes: "", assignedTo: "" });
 
-export default function Material({ embedded = false, projectId, projectName, socket }) {
+export default function Material({ embedded = false, projectId, projectName, socket, linkedMaterialId = "", linkedLocationId = "", linkedOpenActions = false, onLinkedMaterialHandled }) {
   const { showPopup } = usePopup();
   const currentUserId = useSelector(selectUserId);
   // The Material page opens on Inventory.
   const [area, setArea] = React.useState("Inventory");
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [linkedMaterialId, setLinkedMaterialId] = React.useState("");
   const [tab, setTab] = React.useState(0);
   const [indents, setIndents] = React.useState([]);
   const [indentsLoading, setIndentsLoading] = React.useState(true);
@@ -116,25 +113,13 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [indentMembersLoading, setIndentMembersLoading] = React.useState(false);
   const [indentMembersError, setIndentMembersError] = React.useState("");
 
-  // Deep link from a material delete-request notification:
-  // /founder/material?materialId=...&locationId=... opens that material.
+  // Deep link from a material notification (the project page passes the
+  // material and location from the link): show Inventory at that location.
   useEffect(() => {
-    if (embedded) return;
-    const materialId = searchParams.get("materialId");
-    if (!materialId) return;
-    const locationId = searchParams.get("locationId");
+    if (!linkedMaterialId) return;
     setArea("Inventory");
-    if (locationId) setInventoryLocationId(locationId);
-    setLinkedMaterialId(materialId);
-    setSearchParams((params) => {
-      const next = new URLSearchParams(params);
-      next.delete("materialId");
-      next.delete("locationId");
-      return next;
-    }, { replace: true });
-  }, [embedded, searchParams, setSearchParams]);
-
-  const clearLinkedMaterial = useCallback(() => setLinkedMaterialId(""), []);
+    if (linkedLocationId) setInventoryLocationId(linkedLocationId);
+  }, [linkedMaterialId, linkedLocationId]);
 
   const loadCatalogAndLocations = useCallback(async () => {
     setLoading(true);
@@ -467,22 +452,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
           </ToggleButtonGroup>
         </Box>}
 
-        {!deliveryDetailsOpen && !projectId && area === "Procurement" && (
-          <TextField
-            select
-            fullWidth
-            label="Project site"
-            value={selectedLocationId}
-            onChange={(event) => setSelectedLocationId(event.target.value)}
-            disabled={loading}
-            sx={{ mb: 1.5, "& .MuiSelect-select.MuiSelect-select": { display: "block" } }}
-          >
-            {locations.map((location) => (
-              <MenuItem key={location._id} value={location._id}>{location.name}</MenuItem>
-            ))}
-          </TextField>
-        )}
-
         {area === "Procurement" ? <>
           {!deliveryDetailsOpen && <Tabs variant="scrollable" scrollButtons={false} value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
             <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
@@ -503,7 +472,8 @@ export default function Material({ embedded = false, projectId, projectName, soc
           onDetailOpenChange={setDeliveryDetailsOpen}
           onCreateIndent={openIndentForMaterial}
           linkedMaterialId={linkedMaterialId}
-          onLinkedMaterialHandled={clearLinkedMaterial}
+          linkedOpenActions={linkedOpenActions}
+          onLinkedMaterialHandled={onLinkedMaterialHandled}
         />}
       </Paper>
       <IndentActionsModal
