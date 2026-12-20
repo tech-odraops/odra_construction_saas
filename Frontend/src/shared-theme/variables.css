@@ -301,6 +301,10 @@
   --site-grn-row-gap: 0.5rem;
   --site-grn-subline-gap: 0.25rem;
   --site-grn-value-gap: 0.125rem;
+  --site-member-avatar-item-width: 4.5rem;
+  --site-member-avatar-ring-width: 0.125rem;
+  --site-member-avatar-size: 2.75rem;
+  --site-member-menu-width: 17rem;
   --skeleton-radius: 0.25rem;
   --skeleton-text-height: 1.2em;
   --status-chip-compact-padding-block: 0.125rem;

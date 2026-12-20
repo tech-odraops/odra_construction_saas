@@ -11,6 +11,7 @@ import ProjectOverviewMobile from './ProjectOverviewMobile';
 import ManageSiteMembersMobile from './ManageSiteMembersMobile';
 import EditProjectDialog from './EditProjectDialog';
 import Button from '../../Components/atoms/Button/Button';
+import Input from '../../Components/atoms/Input/Input';
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import ChatModal from '../../Components/ChatModal';
@@ -46,7 +47,7 @@ import {
 import TaskCategoriesManager from "./TaskCategoriesManager";
 import TaskFilterPanel from "./TaskFilterPanel";
 import { countTaskFilters } from "./taskFilters";
-import SiteEngineerMembershipActions from "./SiteEngineerMembershipActions";
+import SiteEngineerAvatars from "./SiteEngineerAvatars";
 import {
   createTask,
   deleteTask,
@@ -1191,24 +1192,27 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 Search for an active Site Engineer in your organization and assign them to this project. New members must activate their account before they can be assigned.
               </Typography>
 
-              <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 1.5, mb: 2 }}>
-                <TextField
-                  fullWidth
-                  size="small"
-                  label="Search Site Engineers"
-                  placeholder="Enter name or email"
+              <div className="project-members__search">
+                <Input
+                  size="free"
+                  type="search"
+                  icon="search"
+                  aria-label="Search Site Engineers"
+                  placeholder="Search site engineers by name or email"
                   value={memberSearch}
                   onChange={(event) => searchSiteMembers(event.target.value)}
-                  inputProps={{ maxLength: 100 }}
+                  maxLength={100}
+                  autoComplete="off"
                 />
                 <Button
                   variant="outlined"
+                  icon="plus-math"
                   className="project-members-invite"
                   onClick={() => setOpenInviteDialog(true)}
                 >
-                  + Invite New Member
+                  Invite New Member
                 </Button>
-              </Box>
+              </div>
 
               {memberSearchLoading && <CircularProgress size={24} sx={{ mb: 1 }} />}
 
@@ -1251,42 +1255,13 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 </Box>
               )}
 
-              <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, backgroundColor: "#f8fafc" }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  Currently assigned site engineers
-                </Typography>
-                {assignedSiteEngineers.length > 0 ? (
-                  <Box component="ul" sx={{ mt: 0.75, mb: 0, pl: 2.5 }}>
-                    {assignedSiteEngineers.map((engineer, index) => (
-                      <li key={typeof engineer === "object" ? engineer?._id || index : engineer} className="project-members__engineer">
-                        <Typography component="span" variant="body2" sx={{ fontWeight: 500 }}>
-                          {typeof engineer === "object" ? engineer?.name || "Site Engineer" : "Site Engineer"}
-                        </Typography>
-                        {typeof engineer === "object" && engineer?.email && (
-                          <>
-                            {" — "}
-                            <Typography
-                              component="a"
-                              variant="body2"
-                              href={`mailto:${engineer.email}`}
-                              sx={{ color: "text.secondary", overflowWrap: "anywhere", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
-                            >
-                              {engineer.email}
-                            </Typography>
-                          </>
-                        )}
-                        {typeof engineer === "object" && (
-                          <SiteEngineerMembershipActions projectId={id} engineer={engineer} onChanged={fetchProject} />
-                        )}
-                      </li>
-                    ))}
-                  </Box>
-                ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                    No site engineers assigned yet.
-                  </Typography>
-                )}
-              </Box>
+              <div className="project-members__assigned">
+                <div className="project-members__assigned-header">
+                  <h3 className="project-members__assigned-title">Assigned Site Engineers ({assignedSiteEngineers.length})</h3>
+                  {assignedSiteEngineers.length > 0 && <span className="project-members__hint">Click an engineer for options</span>}
+                </div>
+                <SiteEngineerAvatars projectId={id} engineers={assignedSiteEngineers} onChanged={fetchProject} />
+              </div>
             </Box>}
 
 
