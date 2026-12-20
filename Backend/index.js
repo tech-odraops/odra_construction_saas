@@ -34,6 +34,7 @@ const profileRoutes = require("./routes/profileRoutes");
 const assetRoutes = require("./routes/assetRoutes");
 const taskCategoryRoutes = require("./routes/taskCategoryRoutes");
 const taskUnitRoutes = require("./routes/taskUnitRoutes");
+const taskIssueTagRoutes = require("./routes/taskIssueTagRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const mongoose = require("mongoose");
 const Task = require("./models/Task");
@@ -495,6 +496,9 @@ app.use("/task-categories", taskCategoryRoutes);
 // Task Unit Management
 app.use("/task-units", taskUnitRoutes);
 
+// Task Issue Tags (ready-made list plus custom tags)
+app.use("/task-issue-tags", taskIssueTagRoutes);
+
 // Task Management
 app.use("/tasks", taskRoutes);
 
@@ -524,10 +528,15 @@ httpServer.listen(port, () => {
     console.log("Connection to backend established")
 })
 
-// Overdue task alerts: start once the DB is connected (io already exists)
+// Overdue task alerts and PO payment reminders: start once the DB is
+// connected (io already exists)
 const { startOverdueTaskJob } = require("./jobs/overdueTaskJob");
+const { startPaymentReminderJob } = require("./jobs/paymentReminderJob");
 
 // connecting to database
 connectDb()
-    .then(() => startOverdueTaskJob(io))
-    .catch((err) => console.error("DB connection failed, overdue job not started:", err));
+    .then(() => {
+        startOverdueTaskJob(io);
+        startPaymentReminderJob(io);
+    })
+    .catch((err) => console.error("DB connection failed, scheduled jobs not started:", err));

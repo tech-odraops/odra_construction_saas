@@ -87,7 +87,9 @@ components:
         status: { type: string, enum: [Ongoing, Completed] }
         startDate: { type: string, format: date-time }
         endDate: { type: string, format: date-time }
-        contractor: { oneOf: [{ type: string }, { type: object }] }
+        contractor:
+          description: The project's Founder (user ID or populated user). The field keeps its old internal name.
+          oneOf: [{ type: string }, { type: object }]
         siteEngineer: { oneOf: [{ type: string }, { type: object }] }
         reports:
           type: array
@@ -120,8 +122,8 @@ components:
         images:
           type: array
           items: { type: string }
-        contractorStatus: { type: string, enum: [approved, declined, pending] }
-        contractorComment: { type: string }
+        contractorStatus: { type: string, enum: [approved, declined, pending], description: The Founder's review status. }
+        contractorComment: { type: string, description: The Founder's review comment. }
         aiSummary: { type: object, additionalProperties: true }
         createdAt: { type: string, format: date-time }
     Worker:
@@ -396,9 +398,10 @@ components:
           description: Defaults to every unallocated indent quantity when created from an indent.
           items: { $ref: '#/components/schemas/InventoryPurchaseOrderLineInput' }
         vendorId: { type: string }
-        deliverTo: { type: string, enum: [site, vendor_address], default: site }
+        deliverTo: { type: string, enum: [site], default: site, description: Every purchase order is delivered to the site. }
         deliveryDate: { type: string, format: date }
-        deliveryAddress: { type: string, description: Defaults to the site or vendor address. }
+        expectedPaymentDate: { type: string, format: date, description: Optional. The Founder is reminded 3 days before. Send null or an empty string to clear it. }
+        deliveryAddress: { type: string, description: Defaults to the site address. }
         billingAddressId: { type: string }
         notes: { type: string }
         termsAndConditions: { type: string }
@@ -427,8 +430,10 @@ components:
         vendorStatus: { type: string, enum: [not_sent, sent] }
         deliveryStatus: { type: string, enum: [not_delivered, partially_delivered, delivered] }
         paymentStatus: { type: string, enum: [payable_pending] }
-        deliverTo: { type: string, enum: [site, vendor_address] }
+        deliverTo: { type: string, enum: [site, vendor_address], description: vendor_address appears only on older purchase orders. }
         deliveryDate: { type: string, format: date }
+        expectedPaymentDate: { type: string, format: date-time, nullable: true }
+        paymentReminderSentAt: { type: string, format: date-time, nullable: true, description: When the Founder was reminded about the current expected payment date. }
         deliveryAddress: { type: string }
         billingAddress: { $ref: '#/components/schemas/BillingAddress' }
         items:
@@ -728,14 +733,14 @@ x-socket-io:
   clientEvents:
     join:
       payload:
-        contractorId: { type: string }
+        contractorId: { type: string, description: The Founder's user ID. }
         projectId: { type: string }
         siteEngineerId: { type: string }
         organizationId: { type: string }
         isChat: { type: boolean }
     leave:
       payload:
-        contractorId: { type: string }
+        contractorId: { type: string, description: The Founder's user ID. }
         projectId: { type: string }
         siteEngineerId: { type: string }
     chat:new:

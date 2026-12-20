@@ -189,7 +189,7 @@ export default function ProjectOverviewMobile({ project, projectId, homePath, on
           </div>
           <p>Start: {formatDate(project.startDate)} • Target End: {formatDate(project.endDate)}</p>
           <p>
-            Contractor: {personName(project.contractor, "N/A")}
+            Founder: {personName(project.contractor, "N/A")}
             {" • "}
             {engineers.length > 1 ? "Site Engineers" : "Site Engineer"}: {engineers.length ? engineers.join(", ") : "N/A"}
           </p>

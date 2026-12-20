@@ -97,6 +97,11 @@ const inventoryPurchaseOrderSchema = new mongoose.Schema(
       default: "not_delivered"
     },
     paymentStatus: { type: String, enum: ["payable_pending"], default: "payable_pending" },
+    // Date the vendor is expected to be paid. The Founder gets a reminder
+    // 3 days before (jobs/paymentReminderJob.js).
+    expectedPaymentDate: { type: Date },
+    // Set when that reminder is sent; cleared when the date changes.
+    paymentReminderSentAt: { type: Date, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }
   },
   { timestamps: true, optimisticConcurrency: true }
@@ -105,6 +110,7 @@ const inventoryPurchaseOrderSchema = new mongoose.Schema(
 inventoryPurchaseOrderSchema.index({ organizationId: 1, locationId: 1, createdAt: -1 });
 inventoryPurchaseOrderSchema.index({ organizationId: 1, poNumber: 1 }, { unique: true });
 inventoryPurchaseOrderSchema.index({ organizationId: 1, "items.materialId": 1, createdAt: -1 });
+inventoryPurchaseOrderSchema.index({ organizationId: 1, expectedPaymentDate: 1, paymentReminderSentAt: 1 });
 
 const InventoryPurchaseOrder = mongoose.model("InventoryPurchaseOrder", inventoryPurchaseOrderSchema);
 InventoryPurchaseOrder.STATUSES = PO_STATUSES;

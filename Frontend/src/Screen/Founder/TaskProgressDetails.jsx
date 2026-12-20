@@ -19,8 +19,13 @@ import TaskIssuesPanel from "./TaskIssuesPanel";
 import AssignTaskDialog from "./AssignTaskDialog";
 import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
+import RequestDeleteDialog from "../../Components/molecules/DeletionRequest/RequestDeleteDialog";
+import DeletionRequestNotice from "../../Components/molecules/DeletionRequest/DeletionRequestNotice";
 import {
   addTaskAssignees,
+  approveTaskDeletion,
+  rejectTaskDeletion,
+  requestTaskDeletion,
   getTaskActivity,
   getTaskProgress,
   removeTaskAttachment,
@@ -72,12 +77,18 @@ export default function TaskProgressDetails({
   categories = [],
   units = [],
   canDelete = true,
+  // Site Engineers ask the Founder to delete instead of deleting.
+  canRequestDelete = false,
+  // The Founder approves or rejects a Site Engineer's delete request.
+  canReviewDeletion = false,
   canRemoveAssignees = true,
   canEdit = true,
   socket,
   onBack,
   onTaskUpdated,
   onDeleteTask,
+  // Called after an approved delete request removed the task.
+  onTaskDeleted,
   onAddMembers,
   // Opens straight on the progress update (the task list's Update button); Back then returns to the list.
   startInProgressUpdate = false,
@@ -101,6 +112,8 @@ export default function TaskProgressDetails({
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [requestDeleteOpen, setRequestDeleteOpen] = useState(false);
+  const [deletionBusy, setDeletionBusy] = useState("");
   const [taskForm, setTaskForm] = useState({
     title: task?.title || "",
     description: task?.description || "",
@@ -309,6 +322,51 @@ export default function TaskProgressDetails({
     }
   }
 
+  const deletionRequest = task?.deletionRequest?.requestedAt ? task.deletionRequest : null;
+
+  // Reloads the task after a delete-request change. The change itself already
+  // succeeded, so a failed reload says so instead of reporting a failed request.
+  async function refreshAfterDeletionChange() {
+    try {
+      await onTaskUpdatedRef.current?.();
+    } catch {
+      toast.error("The change was saved, but the task could not be reloaded. Go back and open it again.");
+    }
+  }
+
+  async function handleRequestDelete(reason) {
+    try {
+      await requestTaskDeletion(taskId, reason);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not send the delete request.");
+      return false;
+    }
+    toast.success("Delete request sent to the Founder.");
+    await refreshAfterDeletionChange();
+    return true;
+  }
+
+  async function handleReviewDeletion(approve) {
+    if (deletionBusy) return;
+    setDeletionBusy(approve ? "approve" : "reject");
+    try {
+      if (approve) {
+        await approveTaskDeletion(taskId);
+        toast.success("Delete request approved. The task was deleted.");
+        onTaskDeleted?.();
+        return;
+      }
+      await rejectTaskDeletion(taskId);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not review the delete request.");
+      setDeletionBusy("");
+      return;
+    }
+    toast.success("Delete request rejected. The Site Engineer was told.");
+    await refreshAfterDeletionChange();
+    setDeletionBusy("");
+  }
+
   async function handleDeleteTask() {
     try {
       await onDeleteTask?.();
@@ -361,8 +419,18 @@ export default function TaskProgressDetails({
             <Box className="task-progress-page__tools">
               {taskCanEdit && <IconButton aria-label="Edit task details" onClick={() => setEditNameOpen(true)}><EditOutlinedIcon /></IconButton>}
               {canDelete && <IconButton aria-label="Delete task" onClick={() => setDeleteOpen(true)}><DeleteOutlineOutlinedIcon /></IconButton>}
+              {canRequestDelete && !deletionRequest && <Tooltip title="Request delete"><IconButton aria-label="Request delete for this task" onClick={() => setRequestDeleteOpen(true)}><DeleteOutlineOutlinedIcon /></IconButton></Tooltip>}
             </Box>
           </Box>
+
+          {deletionRequest && <DeletionRequestNotice
+            request={deletionRequest}
+            itemLabel={`${task.taskNumber || "this task"} · ${task.title}`}
+            canReview={canReviewDeletion}
+            busy={deletionBusy}
+            onApprove={() => handleReviewDeletion(true)}
+            onReject={() => handleReviewDeletion(false)}
+          />}
 
           <Box className="task-progress-summary" aria-label={`${task.title} progress summary`}>
             <Box className="task-progress-summary__heading">
@@ -573,6 +641,13 @@ export default function TaskProgressDetails({
           </Box>
         </Box>
       </Dialog>
+
+      <RequestDeleteDialog
+        open={requestDeleteOpen}
+        itemLabel={task.title}
+        onClose={() => setRequestDeleteOpen(false)}
+        onSubmit={handleRequestDelete}
+      />
 
       <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} maxWidth="xs" fullWidth className="task-delete-dialog">
         <Box className="task-delete-dialog__content">

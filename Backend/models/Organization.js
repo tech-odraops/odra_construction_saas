@@ -80,6 +80,14 @@ const organizationSchema = new mongoose.Schema(
             min: 0
         },
 
+        // Version of the ready-made task categories, units and issue tags
+        // already added for this organization (utils/organizationDefaults.js).
+        defaultListsVersion: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+
         // Picked on purchase orders; the PO stores a copy of the text.
         billingAddresses: [
             {

@@ -41,7 +41,7 @@ const {
   withAttachmentUrls
 } = require("./shared");
 
-const OPEN_HEADER_FIELDS = ["termsAndConditions", "paymentTerms", "sitePOC", "officePOC", "notes", "deliveryDate"];
+const OPEN_HEADER_FIELDS = ["termsAndConditions", "paymentTerms", "sitePOC", "officePOC", "notes", "deliveryDate", "expectedPaymentDate"];
 const DRAFT_FIELDS = [
   ...OPEN_HEADER_FIELDS,
   "items", "vendorId", "deliverTo", "deliveryAddress", "billingAddressId",
@@ -161,7 +161,9 @@ const applyDraftFields = async ({ purchaseOrder, body, indent, location, user, p
     }
   }
   if (body.deliverTo !== undefined) {
-    if (!["site", "vendor_address"].includes(body.deliverTo)) fail(400, "Deliver to must be site or vendor_address");
+    // Every purchase order is delivered to the site. "vendor_address" stays in the
+    // model only so older purchase orders still load.
+    if (body.deliverTo !== "site") fail(400, "Purchase orders can only be delivered to the site");
     purchaseOrder.deliverTo = body.deliverTo;
   }
   const deliveryAddress = optionalString(body.deliveryAddress, "Delivery address", { max: 1000 });
@@ -199,6 +201,14 @@ const applyHeaderFields = async ({ purchaseOrder, body, user, project, session }
     if (body.deliveryDate === null || body.deliveryDate === "") purchaseOrder.deliveryDate = undefined;
     else if (!isDateOnly(body.deliveryDate)) fail(400, "Expected delivery must be a valid YYYY-MM-DD date");
     else purchaseOrder.deliveryDate = body.deliveryDate;
+  }
+  if (body.expectedPaymentDate !== undefined) {
+    const previous = purchaseOrder.expectedPaymentDate ? purchaseOrder.expectedPaymentDate.toISOString().slice(0, 10) : "";
+    if (body.expectedPaymentDate === null || body.expectedPaymentDate === "") purchaseOrder.expectedPaymentDate = undefined;
+    else if (!isDateOnly(body.expectedPaymentDate)) fail(400, "Expected payment date must be a valid YYYY-MM-DD date");
+    else purchaseOrder.expectedPaymentDate = body.expectedPaymentDate;
+    // A new date gets its own reminder.
+    if ((body.expectedPaymentDate || "") !== previous) purchaseOrder.paymentReminderSentAt = null;
   }
   for (const [field, label] of [["sitePOC", "Site POC"], ["officePOC", "Office POC"]]) {
     if (body[field] === undefined) continue;

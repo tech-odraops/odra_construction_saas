@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, Button, Dialog, IconButton, MenuItem, TextField, Typography } from "@mui/material";
+import "./TaskIssuesPanel.css";
+import { Autocomplete, Box, Button, Dialog, IconButton, MenuItem, TextField, Typography } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import AttachFileOutlinedIcon from "@mui/icons-material/AttachFileOutlined";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { popupToast as toast } from "../../utils/popupToast.js";
+import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
+import Input from "../../Components/atoms/Input/Input";
 import {
   createTaskIssue,
   getTaskIssue,
+  getTaskIssueTags,
   getTaskIssues,
   reassignTaskIssue,
   removeTaskIssueAttachment,
@@ -22,6 +26,40 @@ const errorMessage = (error, fallback) => error.response?.data?.message || fallb
 const personName = (person) => person?.name || person?.email || "Site Engineer";
 const personId = (person) => String(person?._id || person || "");
 const dateLabel = (value) => value ? new Date(value).toLocaleDateString() : "No due date";
+const DESCRIPTION_REQUIRED = "Add a description";
+const emptyCreateForm = () => ({ title: "", description: "", assignedTo: "", dueDate: "", tags: [] });
+
+// Issue tags: pick from the organization's list, or type a new one and press Enter.
+function IssueTagsField({ options, value, onChange, disabled }) {
+  return (
+    <Autocomplete
+      multiple
+      freeSolo
+      options={options}
+      value={value}
+      disabled={disabled}
+      filterSelectedOptions
+      onChange={(_event, next) => {
+        const seen = new Set();
+        onChange(next.map((tag) => String(tag).trim()).filter((tag) => {
+          const key = tag.toLowerCase();
+          if (!tag || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 20));
+      }}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label="Tags"
+          placeholder={value.length ? "" : "Choose or type a tag"}
+          helperText="Pick from the list, or type your own and press Enter."
+          inputProps={{ ...params.inputProps, maxLength: 50 }}
+        />
+      )}
+    />
+  );
+}
 
 export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = false, socket }) {
   const inputRef = useRef(null);
@@ -35,8 +73,22 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
   const [uploading, setUploading] = useState(false);
   const [removingAttachment, setRemovingAttachment] = useState("");
   const [files, setFiles] = useState([]);
-  const [createForm, setCreateForm] = useState({ title: "", description: "", assignedTo: "", dueDate: "", tags: "" });
-  const [editForm, setEditForm] = useState({ title: "", description: "", dueDate: "", tags: "" });
+  const [createForm, setCreateForm] = useState(emptyCreateForm);
+  const [createDescriptionError, setCreateDescriptionError] = useState("");
+  const [editForm, setEditForm] = useState({ title: "", description: "", dueDate: "", tags: [] });
+  const [editDescriptionError, setEditDescriptionError] = useState("");
+  const [tagOptions, setTagOptions] = useState([]);
+  const [tagFilter, setTagFilter] = useState("");
+
+  const refreshTagOptions = useCallback(() => {
+    getTaskIssueTags()
+      .then((tags) => setTagOptions(tags.map((tag) => tag.name)))
+      .catch(() => {
+        // Typing a tag still works without the list.
+      });
+  }, []);
+
+  useEffect(() => { refreshTagOptions(); }, [refreshTagOptions]);
 
   const refreshIssues = useCallback(async () => {
     setLoading(true);
@@ -58,8 +110,9 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
         title: issue.title || "",
         description: issue.description || "",
         dueDate: issue.dueDate ? String(issue.dueDate).slice(0, 10) : "",
-        tags: (issue.tags || []).join(", "),
+        tags: issue.tags || [],
       });
+      setEditDescriptionError("");
     } catch (error) {
       toast.error(errorMessage(error, "Could not load issue details."));
     } finally {
@@ -92,6 +145,11 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
 
   async function handleCreate(event) {
     event.preventDefault();
+    if (createSaving) return;
+    if (!createForm.description.trim()) {
+      setCreateDescriptionError(DESCRIPTION_REQUIRED);
+      return;
+    }
     setCreateSaving(true);
     try {
       await createTaskIssue(taskId, {
@@ -99,10 +157,11 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
         description: createForm.description.trim(),
         assignedTo: createForm.assignedTo,
         ...(createForm.dueDate ? { dueDate: new Date(`${createForm.dueDate}T00:00:00`).toISOString() } : {}),
-        tags: createForm.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        tags: createForm.tags,
       });
       setCreateOpen(false);
-      setCreateForm({ title: "", description: "", assignedTo: "", dueDate: "", tags: "" });
+      setCreateForm(emptyCreateForm());
+      refreshTagOptions();
       await refreshIssues();
       toast.success("Task issue created.");
     } catch (error) {
@@ -114,15 +173,20 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
 
   async function handleSaveDetails(event) {
     event.preventDefault();
-    if (!selectedIssue) return;
+    if (!selectedIssue || saving) return;
+    if (!editForm.description.trim()) {
+      setEditDescriptionError(DESCRIPTION_REQUIRED);
+      return;
+    }
     setSaving(true);
     try {
       await updateTaskIssue(taskId, selectedIssue._id, {
         title: editForm.title.trim(),
         description: editForm.description.trim(),
         dueDate: editForm.dueDate ? new Date(`${editForm.dueDate}T00:00:00`).toISOString() : null,
-        tags: editForm.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        tags: editForm.tags,
       });
+      refreshTagOptions();
       await refreshSelected();
       toast.success("Issue details updated.");
     } catch (error) {
@@ -200,15 +264,32 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
     }
   }
 
+  const usedTags = Array.from(new Set(issues.flatMap((issue) => issue.tags || []))).sort((first, second) => first.localeCompare(second));
+  const visibleIssues = tagFilter ? issues.filter((issue) => (issue.tags || []).includes(tagFilter)) : issues;
+
   return (
     <Box className="task-progress-description" sx={{ mt: 2 }}>
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1 }}>
         <Typography component="h3">Task Issues</Typography>
         {canEdit && <Button size="small" variant="outlined" startIcon={<AddRoundedIcon />} onClick={() => setCreateOpen(true)}>Report issue</Button>}
       </Box>
-      {loading ? <Typography color="text.secondary">Loading issues…</Typography> : issues.length ? (
+      {!loading && usedTags.length > 0 && (
+        <Box className="task-issues__filter">
+          <Input
+            select
+            size="free"
+            label="Filter by tag"
+            value={tagFilter}
+            onChange={(event) => setTagFilter(event.target.value)}
+          >
+            <option value="">All tags</option>
+            {usedTags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
+          </Input>
+        </Box>
+      )}
+      {loading ? <Typography color="text.secondary">Loading issues…</Typography> : visibleIssues.length ? (
         <Box sx={{ display: "grid", gap: 1 }}>
-          {issues.map((issue) => (
+          {visibleIssues.map((issue) => (
             <Button key={issue._id} onClick={() => openIssue(issue._id)} sx={{ display: "block", textAlign: "left", p: 1.5, border: "1px solid #eaecf0", borderRadius: 2, color: "inherit", textTransform: "none" }}>
               <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                 <strong>{issue.title}</strong><span>{issue.status}</span>
@@ -217,24 +298,29 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
                 Assigned to {personName(issue.assignedTo)} · Due {dateLabel(issue.dueDate)}
               </Typography>
               {issue.description && <Typography variant="body2" sx={{ mt: 0.5 }}>{issue.description}</Typography>}
+              {issue.tags?.length > 0 && (
+                <span className="task-issues__tags" aria-label="Tags">
+                  {issue.tags.map((tag) => <StatusChips key={tag} variant="compact" tone="gray" label={tag} />)}
+                </span>
+              )}
             </Button>
           ))}
         </Box>
-      ) : <Typography color="text.secondary">No issues have been reported for this task.</Typography>}
+      ) : <Typography color="text.secondary">{issues.length ? "No issues have this tag." : "No issues have been reported for this task."}</Typography>}
 
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth>
-        <Box component="form" onSubmit={handleCreate} sx={{ p: 3, display: "grid", gap: 1.5 }}>
+      <Dialog open={createOpen} onClose={() => { if (!createSaving) { setCreateOpen(false); setCreateDescriptionError(""); } }} maxWidth="sm" fullWidth>
+        <Box component="form" noValidate onSubmit={handleCreate} sx={{ p: 3, display: "grid", gap: 1.5 }}>
           <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <Typography component="h2" variant="h6">Report task issue</Typography>
             <IconButton aria-label="Close" onClick={() => setCreateOpen(false)}><CloseRoundedIcon /></IconButton>
           </Box>
           <TextField label="Title" required inputProps={{ maxLength: 200 }} value={createForm.title} onChange={(event) => setCreateForm((form) => ({ ...form, title: event.target.value }))} />
-          <TextField label="Description" multiline minRows={3} inputProps={{ maxLength: 3000 }} value={createForm.description} onChange={(event) => setCreateForm((form) => ({ ...form, description: event.target.value }))} />
+          <TextField label="Description" required multiline minRows={3} inputProps={{ maxLength: 3000 }} value={createForm.description} error={Boolean(createDescriptionError)} helperText={createDescriptionError || undefined} onChange={(event) => { setCreateForm((form) => ({ ...form, description: event.target.value })); setCreateDescriptionError(""); }} />
           <TextField select label="Assign to Site Engineer" required value={createForm.assignedTo} onChange={(event) => setCreateForm((form) => ({ ...form, assignedTo: event.target.value }))}>
             {assignees.map((person) => <MenuItem key={personId(person)} value={personId(person)}>{personName(person)}</MenuItem>)}
           </TextField>
           <TextField label="Due date" type="date" InputLabelProps={{ shrink: true }} value={createForm.dueDate} onChange={(event) => setCreateForm((form) => ({ ...form, dueDate: event.target.value }))} />
-          <TextField label="Tags (comma separated)" value={createForm.tags} onChange={(event) => setCreateForm((form) => ({ ...form, tags: event.target.value }))} />
+          <IssueTagsField options={tagOptions} value={createForm.tags} onChange={(tags) => setCreateForm((form) => ({ ...form, tags }))} disabled={createSaving} />
           <Button type="submit" variant="contained" disabled={!createForm.title.trim() || !createForm.assignedTo || createSaving}>{createSaving ? "Creating…" : "Create issue"}</Button>
         </Box>
       </Dialog>
@@ -246,11 +332,11 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
               <Typography component="h2" variant="h6">Issue details</Typography>
               <IconButton aria-label="Close" onClick={() => setSelectedIssue(null)}><CloseRoundedIcon /></IconButton>
             </Box>
-            <Box component="form" onSubmit={handleSaveDetails} sx={{ display: "grid", gap: 1.5 }}>
+            <Box component="form" noValidate onSubmit={handleSaveDetails} sx={{ display: "grid", gap: 1.5 }}>
               <TextField label="Title" required inputProps={{ maxLength: 200 }} value={editForm.title} onChange={(event) => setEditForm((form) => ({ ...form, title: event.target.value }))} disabled={!canEdit} />
-              <TextField label="Description" multiline minRows={3} inputProps={{ maxLength: 3000 }} value={editForm.description} onChange={(event) => setEditForm((form) => ({ ...form, description: event.target.value }))} disabled={!canEdit} />
+              <TextField label="Description" required multiline minRows={3} inputProps={{ maxLength: 3000 }} value={editForm.description} error={Boolean(editDescriptionError)} helperText={editDescriptionError || undefined} onChange={(event) => { setEditForm((form) => ({ ...form, description: event.target.value })); setEditDescriptionError(""); }} disabled={!canEdit} />
               <TextField label="Due date" type="date" InputLabelProps={{ shrink: true }} value={editForm.dueDate} onChange={(event) => setEditForm((form) => ({ ...form, dueDate: event.target.value }))} disabled={!canEdit} />
-              <TextField label="Tags (comma separated)" value={editForm.tags} onChange={(event) => setEditForm((form) => ({ ...form, tags: event.target.value }))} disabled={!canEdit} />
+              <IssueTagsField options={tagOptions} value={editForm.tags} onChange={(tags) => setEditForm((form) => ({ ...form, tags }))} disabled={!canEdit || saving} />
               {canEdit && <Button type="submit" variant="contained" startIcon={<EditOutlinedIcon />} disabled={saving || !editForm.title.trim()}>{saving ? "Saving…" : "Save issue details"}</Button>}
             </Box>
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}>

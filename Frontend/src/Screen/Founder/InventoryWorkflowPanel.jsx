@@ -934,16 +934,16 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
           <Button size="small" variant="outlined" onClick={() => { setMaterialForm({ name: "", category: "", unit: "" }); setDialog("newMaterial"); }}>Add material</Button>
         </Box>
         <TableContainer><Table size="small">
-          <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Category</TableCell><TableCell>Unit</TableCell><TableCell>Status</TableCell><TableCell align="right">Action</TableCell></TableRow></TableHead>
+          <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Category</TableCell><TableCell>Unit</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
           <TableBody>
             {materials.map((material) => (
               <TableRow key={material._id}>
                 <TableCell>{material.name}</TableCell><TableCell>{material.category}</TableCell><TableCell>{material.unit}</TableCell>
+                {/* Materials are deleted from the material detail page, not deactivated. */}
                 <TableCell><Chip size="small" label={material.isActive ? "Active" : "Inactive"} color={material.isActive ? "success" : "default"} /></TableCell>
-                <TableCell align="right"><Button size="small" onClick={() => runMutation(() => api.updateMaterial(material._id, { isActive: !material.isActive }), material.isActive ? "Material deactivated" : "Material activated")}>{material.isActive ? "Deactivate" : "Activate"}</Button></TableCell>
               </TableRow>
             ))}
-            {!materials.length && renderEmptyRow("No materials in the catalog.", 5)}
+            {!materials.length && renderEmptyRow("No materials in the catalog.", 4)}
           </TableBody>
         </Table></TableContainer>
       </Box>

@@ -158,6 +158,27 @@ exports.validateTaskId = [
         .withMessage("Invalid task ID")
 ];
 
+// Validate a Site Engineer's task delete request
+exports.validateTaskDeletionRequest = [
+    param("id")
+        .isMongoId()
+        .withMessage("Invalid task ID"),
+
+    body("reason")
+        .exists({ values: "null" })
+        .withMessage("Add a reason for deleting this task")
+        .bail()
+        .isString()
+        .withMessage("Reason must be text")
+        .bail()
+        .trim()
+        .notEmpty()
+        .withMessage("Add a reason for deleting this task")
+        .bail()
+        .isLength({ max: 500 })
+        .withMessage("Reason cannot exceed 500 characters")
+];
+
 // Validate Get Tasks query parameters
 exports.validateGetTasks = [
     query("projectId")

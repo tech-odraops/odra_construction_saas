@@ -1,0 +1,12 @@
+.engineer-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--detail-section-gap);
+}
+
+.engineer-actions__error {
+  margin: 0;
+  color: var(--palette-error-main);
+  font-size: var(--font-body-font-size);
+  overflow-wrap: anywhere;
+}

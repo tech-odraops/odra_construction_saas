@@ -164,6 +164,10 @@ export default function InventoryList({
         onBack={() => setDetailKey("")}
         onUpdateStock={() => setUpdatingItem(detailItem)}
         onCreateIndent={(materialId) => onCreateIndent?.(selectedLocation, materialId)}
+        onDeleted={() => {
+          setDetailKey("");
+          loadInventory(selectedLocation._id).catch((error) => setErrorMessage(error.response?.data?.message || error.message || "Inventory could not be loaded."));
+        }}
       />
     );
   }

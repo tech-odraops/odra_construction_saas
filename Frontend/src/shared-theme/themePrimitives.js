@@ -232,6 +232,10 @@ export const sizing = {
   projectMobileRingSize: "4.5rem",
   projectOverviewDesktopRingSize: "6.5rem",
   materialCatalogListMaxHeight: "16rem",
+  // Task dashboard Tags filter list; scrolls past this height.
+  taskTagFilterMaxHeight: "18rem",
+  // Width of the "Filter by tag" select above a task's issue list.
+  taskIssuesFilterMaxWidth: "16rem",
   materialCatalogListLayer: "10",
   tooltipMaxWidth: "16rem",
   tooltipPaddingBlock: "0.375rem",
@@ -563,6 +567,8 @@ export const motion = {
   spinDuration: "2.8s",
   skeletonWaveDuration: "1.6s",
   reducedMotionDuration: "0.01ms",
+  // How long a live notification pop-up stays before it closes itself (ms).
+  notificationPopupDurationMs: 6000,
   easing: "ease",
   linearEasing: "linear",
 };

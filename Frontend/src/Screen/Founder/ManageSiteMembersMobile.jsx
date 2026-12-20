@@ -5,12 +5,13 @@ import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import usePopup from "../../contexts/usePopup";
 import axiosInstance from "../../utils/axiosInstance";
+import SiteEngineerMembershipActions from "./SiteEngineerMembershipActions";
 import "./ManageSiteMembersMobile.css";
 
 const SEARCH_DELAY_MS = 300;
 
 // "Manage Site Members" card for phones and tablets: search, assign, invite and the assigned list.
-export default function ManageSiteMembersMobile({ projectId, engineers, assignedIds, onAssigned, onInvite }) {
+export default function ManageSiteMembersMobile({ projectId, engineers, assignedIds, onAssigned, onMembersChanged, onInvite }) {
   const { showPopup } = usePopup();
   const [search, setSearch] = useState("");
   const [members, setMembers] = useState([]);
@@ -119,9 +120,12 @@ export default function ManageSiteMembersMobile({ projectId, engineers, assigned
         {engineers.length ? (
           <ul className="manage-members__list">
             {engineers.map((engineer, index) => (
-              <li key={engineer?._id || index} className="manage-members__person">
-                <strong>{engineer?.name || "Site Engineer"}</strong>
-                {engineer?.email && <a className="manage-members__muted" href={`mailto:${engineer.email}`}>{engineer.email}</a>}
+              <li key={engineer?._id || index} className="manage-members__row">
+                <span className="manage-members__person">
+                  <strong>{engineer?.name || "Site Engineer"}</strong>
+                  {engineer?.email && <a className="manage-members__muted" href={`mailto:${engineer.email}`}>{engineer.email}</a>}
+                </span>
+                <SiteEngineerMembershipActions projectId={projectId} engineer={engineer} onChanged={onMembersChanged} />
               </li>
             ))}
           </ul>

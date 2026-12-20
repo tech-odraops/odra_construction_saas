@@ -1,0 +1,11 @@
+.task-issues__filter {
+  max-width: var(--task-issues-filter-max-width);
+  margin-bottom: var(--detail-section-gap);
+}
+
+.task-issues__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--detail-section-gap);
+  margin-top: var(--detail-section-gap);
+}

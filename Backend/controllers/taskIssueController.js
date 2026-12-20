@@ -18,6 +18,7 @@ const {
     taskParticipantIds
 } = require("../utils/socketRooms");
 const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
+const { resolveIssueTags } = require("../utils/organizationDefaults");
 
 // Create an issue for a task
 exports.createTaskIssue = async (req, res) => {
@@ -167,6 +168,13 @@ exports.createTaskIssue = async (req, res) => {
         }
 
         // 8. Create issue and activity records transactionally
+        // Use the organization's tag spelling and add new tags to its list.
+        const issueTags = await resolveIssueTags({
+            organizationId,
+            userId: creatorId,
+            tags
+        });
+
         session = await mongoose.startSession();
 
         let createdIssue;
@@ -182,9 +190,9 @@ exports.createTaskIssue = async (req, res) => {
                         raisedByRole: creatorRole,
                         assignedTo,
                         title: title.trim(),
-                        description: description?.trim() || "",
+                        description: description.trim(),
                         dueDate: dueDate || null,
-                        tags,
+                        tags: issueTags,
                         status: "Open"
                     }
                 ],
@@ -742,6 +750,14 @@ exports.updateTaskIssue = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Please provide at least one field to update."
+            });
+        }
+
+        if (updates.tags) {
+            updates.tags = await resolveIssueTags({
+                organizationId,
+                userId: req.user.User_id,
+                tags: updates.tags
             });
         }
 

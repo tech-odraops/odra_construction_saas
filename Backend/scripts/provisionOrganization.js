@@ -16,6 +16,7 @@ require("dotenv").config({
 const User = require("../models/user");
 const Organization = require("../models/Organization");
 const Invitation = require("../models/Invitation");
+const { ensureOrganizationDefaultsSafely } = require("../utils/organizationDefaults");
 
 const rl = readline.createInterface({ input: stdin, output: stdout });
 
@@ -123,6 +124,10 @@ async function provisionOrganization() {
             expiresAt,
             status: "invited"
         });
+
+        // Ready-made task categories, units and issue tags. If this fails the
+        // lists are added the first time the organization opens them.
+        await ensureOrganizationDefaultsSafely(organization._id);
 
         const activationUrl =
             `${appBaseUrl}/activate-account?token=${rawToken}`;

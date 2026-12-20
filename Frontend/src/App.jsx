@@ -11,6 +11,7 @@ import Popup from "./Components/atoms/Popup/Popup";
 import usePopup from "./contexts/usePopup";
 import { createAuthenticatedSocket } from "./utils/socket";
 import { INBOX_EVENT } from "./services/notificationCenterService";
+import { motion } from "./shared-theme/themePrimitives";
 
 const Home = lazy(() => import("./Screen/Home"));
 const Login = lazy(() => import("./Screen/Login"));
@@ -94,7 +95,8 @@ function NotificationHandler() {
         variant: "error",
         title: "Task overdue",
         message: `${[payload.taskNumber || "Task", payload.title].filter(Boolean).join(" · ")} has passed its end date.`,
-        duration: 0,
+        duration: motion.notificationPopupDurationMs,
+        closeIcon: "close",
         // Ignore clicks on the dismiss button, which bubble up to the popup.
         onClick: (event) => {
           if (event.target.closest?.(".popup__close")) return;
@@ -112,6 +114,8 @@ function NotificationHandler() {
         variant: "success",
         title: payload.title,
         message: payload.body || "",
+        duration: motion.notificationPopupDurationMs,
+        closeIcon: "close",
         onClick: (event) => {
           if (event.target.closest?.(".popup__close")) return;
           if (payload.url) navigate(payload.url);
@@ -175,8 +179,13 @@ function NotificationHandler() {
         variant: "success",
         title,
         message: body,
-        duration: 0,
-        onClick: () => targetUrl && navigate(targetUrl),
+        duration: motion.notificationPopupDurationMs,
+        closeIcon: "close",
+        // Ignore clicks on the close button, which bubble up to the popup.
+        onClick: (event) => {
+          if (event.target.closest?.(".popup__close")) return;
+          if (targetUrl) navigate(targetUrl);
+        },
       });
     });
 
