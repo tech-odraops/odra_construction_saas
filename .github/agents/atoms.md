@@ -251,7 +251,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeIcon` (icon name for that button, default `multiply`; `close` is a thin × that takes the text color), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
 - MUI pickers or menus inside it must not portal to `body` (the dialog sits in the top layer), for example `SelectProps={{ MenuProps: { disablePortal: true } }}`.
 - Children render only while open. The body is a grid with `--dialog-gap` between items.
-- The title and the × are centred on one row. The × keeps its large tap area, but a negative margin stops it from making the header taller than the title.
+- The title and the × are centred on one row. A `subtitle` goes in a row of its own underneath, so the × stays level with the title line, not the middle of title plus subtitle. The × keeps its large tap area, but a negative margin stops it from making the header taller than the title.
 - In an `xs` dialog the footer buttons always share one row, each taking an equal width (for example Cancel and Save revision side by side).
 - Below 900px it opens as a bottom sheet: full width, rounded top corners, sliding up, with the footer buttons sharing the width. MUI dialogs get the same bottom-sheet layout from the theme (`customizations/feedback.jsx`), except `fullScreen` ones.
 

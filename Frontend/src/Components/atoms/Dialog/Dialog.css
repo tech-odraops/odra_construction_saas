@@ -33,11 +33,18 @@
   padding: var(--dialog-padding);
 }
 
+/* The × sits in the title's row and is centred on the title line alone;
+   a subtitle goes in its own row underneath, so it can't push the × down. */
 .dialog-atom__header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--dialog-gap);
+  column-gap: var(--dialog-gap);
+}
+
+.dialog-atom__close {
+  grid-column: 2;
+  grid-row: 1;
 }
 
 /* The close button keeps its large tap area; the negative margin stops it from making the header taller than the title. */
@@ -46,7 +53,17 @@
 }
 
 .dialog-atom__heading {
-  min-width: 0;
+  display: contents;
+}
+
+.dialog-atom__title {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.dialog-atom__subtitle {
+  grid-column: 1;
+  grid-row: 2;
 }
 
 .dialog-atom__subtitle {

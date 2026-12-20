@@ -88,7 +88,7 @@ export default function SiteEngineerMembershipActions({ projectId, engineer, mod
       size="xs"
       title={mode === "move" ? `Move ${name}` : `Remove ${name}?`}
       subtitle={mode === "move"
-        ? "They leave this project and its tasks, and join the project you choose."
+        ? `Reassign ${name} to another project.`
         : "They lose access to this project and are taken off its tasks."}
       closeLabel="Close"
       closeDisabled={saving}
