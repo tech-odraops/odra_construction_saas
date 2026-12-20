@@ -35,9 +35,14 @@
 
 .dialog-atom__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--dialog-gap);
+}
+
+/* The close button keeps its large tap area; the negative margin stops it from making the header taller than the title. */
+.dialog-atom__close {
+  margin: calc((var(--icon-button) - var(--button-icon-only-width)) / 2);
 }
 
 .dialog-atom__heading {
