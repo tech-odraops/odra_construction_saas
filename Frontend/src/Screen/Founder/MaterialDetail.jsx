@@ -9,6 +9,7 @@ import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomAc
 import axios from "../../utils/axiosInstance";
 import "./MaterialDetail.css";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
+import MaterialDeleteActions from "./MaterialDeleteActions";
 
 const PAGE_SIZE = 20;
 const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
@@ -37,7 +38,7 @@ const entryTitle = (movement) => {
   }
 };
 
-export default function MaterialDetail({ item, location, reloadKey = 0, onBack, onUpdateStock, onCreateIndent }) {
+export default function MaterialDetail({ item, location, reloadKey = 0, openActions = false, onBack, onUpdateStock, onCreateIndent, onDeleted }) {
   const material = item.materialId && typeof item.materialId === "object" ? item.materialId : {};
   const materialId = material._id || item.materialKey;
   const unit = item.unit || material.unit || "";
@@ -77,7 +78,9 @@ export default function MaterialDetail({ item, location, reloadKey = 0, onBack, 
         <h1>{item.name}</h1>
         <span className="material-detail__heading-actions">
           <Tooltip title="Under development"><RoundIconButton icon="document" aria-label="Material document" aria-disabled="true" /></Tooltip>
-          <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label={`More actions for ${item.name}`} aria-disabled="true" /></Tooltip>
+          {material._id
+            ? <MaterialDeleteActions materialId={material._id} materialName={item.name} locationId={location._id} openOnMount={openActions} onDeleted={onDeleted} />
+            : <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label={`More actions for ${item.name}`} aria-disabled="true" /></Tooltip>}
         </span>
       </header>
 

@@ -5,6 +5,7 @@ const User = require("../models/user");
 const Organization = require("../models/Organization");
 const { emitToRooms } = require("../utils/socketRooms");
 const { sendToUsers } = require("../services/notification.service");
+const { saveInboxNotifications } = require("../services/notificationInbox.service");
 
 const DEFAULT_SCHEDULE = "*/15 * * * *";
 // Upper bound on tasks claimed per organization per run; the rest are picked up next run.
@@ -93,6 +94,19 @@ const notifyOverdueTask = async (io, task, organization) => {
     } catch (error) {
         console.error(`Overdue socket emit failed for task ${taskId}:`, error);
     }
+
+    await saveInboxNotifications({
+        io,
+        organizationId: organization._id,
+        entries: recipients.map(user => ({
+            userId: user._id,
+            url: taskUrlForRole(user.role, projectId, taskId)
+        })),
+        type: "task_overdue",
+        title: "Task overdue",
+        body: `${task.taskNumber} · ${task.title} has passed its end date.`,
+        projectId
+    });
 
     // Group tokens by role-specific URL so a click opens the right page.
     const tokensByUrl = new Map();

@@ -1,10 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
-import { Box, Dialog, IconButton, InputAdornment, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
+import { Box, InputAdornment, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import PersonAddAltOutlinedIcon from "@mui/icons-material/PersonAddAltOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
-import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import HomeWorkOutlinedIcon from "@mui/icons-material/HomeWorkOutlined";
 import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
@@ -15,7 +14,10 @@ import usePopup from "../../contexts/usePopup";
 import TaskUnitsManager from "./TaskUnitsManager";
 import AssignTaskDialog from "./AssignTaskDialog";
 import Button from "../../Components/atoms/Button/Button";
+import Input from "../../Components/atoms/Input/Input";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
+import DialogModal from "../../Components/molecules/DialogModal/DialogModal";
+import { Icon } from "../../Components/atoms/Icon/Icon";
 import CameraCapture from "../../Components/atoms/CameraCapture/CameraCapture";
 import ImageCropDialog from "../../Components/atoms/ImageCropDialog/ImageCropDialog";
 import { getAssets } from "../../services/assetService";
@@ -50,7 +52,6 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
   const [categorySearch, setCategorySearch] = useState("");
   const [progressUnitId, setProgressUnitId] = useState("");
   const [unitPickerOpen, setUnitPickerOpen] = useState(false);
-  const [unitSearchOpen, setUnitSearchOpen] = useState(false);
   const [unitSearch, setUnitSearch] = useState("");
   const [attachmentPickerOpen, setAttachmentPickerOpen] = useState(false);
   const [galleryAssets, setGalleryAssets] = useState([]);
@@ -97,7 +98,6 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
 
   function closeUnitPicker() {
     setUnitPickerOpen(false);
-    setUnitSearchOpen(false);
     setUnitSearch("");
   }
 
@@ -338,12 +338,16 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
           </button>
           {quantityFieldsOpen && (
             <Box id="create-task-quantity-fields" className="create-task-form__quantity-fields">
-              <TextField
-                label="Total quantity"
+              <Input
+                size="free"
                 type="number"
+                className="create-task-form__quantity"
+                placeholder="Total quantity"
+                aria-label="Total quantity"
                 value={quantity}
                 onChange={(event) => setQuantity(event.target.value)}
-                inputProps={{ min: 0.01, step: "any", "aria-label": "Total quantity" }}
+                min={0.01}
+                step="any"
               />
               <TextField
                 value={selectedUnit ? `${selectedUnit.name} (${selectedUnit.abbreviation})` : ""}
@@ -494,132 +498,71 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
         />
       )}
       <TaskUnitsManager open={unitsManagerOpen} onClose={() => setUnitsManagerOpen(false)} onUnitsChange={onUnitsChange} />
-      <Dialog
+      <DialogModal
         open={categoryPickerOpen}
         onClose={closeCategoryPicker}
-        fullWidth
-        maxWidth="sm"
-        className="task-category-picker"
-        aria-labelledby="task-category-picker-title"
+        title="Select Work Category"
+        width="var(--dialog-modal-width-xl)"
+        search={{ variant: "open", value: categorySearch, onChange: setCategorySearch, placeholder: "Search category...", label: "Search category" }}
       >
-        <Box className="task-category-picker__header">
-          <Typography id="task-category-picker-title" component="h2">Select Work Category</Typography>
-          <Box className="task-category-picker__search">
-            <SearchRoundedIcon />
-            <input
-              value={categorySearch}
-              onChange={(event) => setCategorySearch(event.target.value)}
-              placeholder="Search category..."
-              aria-label="Search category"
-              autoComplete="off"
-            />
-          </Box>
+        <button
+          type="button"
+          className="task-category-picker__add"
+          onClick={() => {
+            closeCategoryPicker();
+            onManageCategories?.();
+          }}
+        >
+          <span className="task-category-picker__add-icon"><HomeWorkOutlinedIcon /></span>
+          <span>Add new category</span>
+        </button>
+
+        <Box className="task-category-picker__list">
+          {filteredCategories.map((category) => (
+            <button
+              type="button"
+              key={category._id}
+              className={`task-category-picker__option${categoryId === category._id ? " task-category-picker__option--selected" : ""}`}
+              onClick={() => {
+                setCategoryId(category._id);
+                closeCategoryPicker();
+              }}
+            >
+              <span className={`task-category-picker__category-icon task-category-picker__category-icon--${category.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
+                <span aria-hidden="true">{category.name.trim().charAt(0).toUpperCase()}</span>
+              </span>
+              <span className="task-category-picker__name">{category.name}</span>
+            </button>
+          ))}
+          {filteredCategories.length === 0 && (
+            <Typography className="task-category-picker__empty">
+              {categorySearch.trim() ? "No categories match your search." : "No active categories available."}
+            </Typography>
+          )}
+        </Box>
+      </DialogModal>
+      <DialogModal
+        open={unitPickerOpen}
+        onClose={closeUnitPicker}
+        title="Select unit of work"
+        width="var(--dialog-modal-width-lg)"
+        search={{ variant: "compact", value: unitSearch, onChange: setUnitSearch, placeholder: "Search unit...", label: "Search units" }}
+        headerActions={(
           <Button
             iconOnly
             border={false}
             hover={false}
-            onClick={closeCategoryPicker}
-            aria-label="Close category picker"
-            style={{ color: "var(--palette-text-secondary)" }}
-          >
-            <CloseRoundedIcon />
-          </Button>
-        </Box>
-        <Box className="task-category-picker__body">
-          <button
-            type="button"
-            className="task-category-picker__add"
-            onClick={() => {
-              closeCategoryPicker();
-              onManageCategories?.();
-            }}
-          >
-            <span className="task-category-picker__add-icon"><HomeWorkOutlinedIcon /></span>
-            <span>Add new category</span>
-          </button>
-
-          <Box className="task-category-picker__list">
-            {filteredCategories.map((category) => (
-              <button
-                type="button"
-                key={category._id}
-                className={`task-category-picker__option${categoryId === category._id ? " task-category-picker__option--selected" : ""}`}
-                onClick={() => {
-                  setCategoryId(category._id);
-                  closeCategoryPicker();
-                }}
-              >
-                <span className={`task-category-picker__category-icon task-category-picker__category-icon--${category.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
-                  {category.icon && /^https?:\/\//i.test(category.icon) ? (
-                    <img src={category.icon} alt="" />
-                  ) : (
-                    <span>{category.icon || category.name.charAt(0).toUpperCase()}</span>
-                  )}
-                </span>
-                <span className="task-category-picker__name">{category.name}</span>
-              </button>
-            ))}
-            {filteredCategories.length === 0 && (
-              <Typography className="task-category-picker__empty">
-                {categorySearch.trim() ? "No categories match your search." : "No active categories available."}
-              </Typography>
-            )}
-          </Box>
-        </Box>
-      </Dialog>
-      <Dialog
-        open={unitPickerOpen}
-        onClose={closeUnitPicker}
-        fullWidth
-        maxWidth="sm"
-        className="task-unit-picker"
-        aria-labelledby="task-unit-picker-title"
-      >
-        <Box className="task-unit-picker__header">
-          <Typography id="task-unit-picker-title" component="h2">Select unit of work update</Typography>
-          <IconButton
-            className="task-unit-picker__action"
+            className="dialog-modal__header-button"
             onClick={() => {
               closeUnitPicker();
               setUnitsManagerOpen(true);
             }}
             aria-label="Add unit"
           >
-            <AddRoundedIcon />
-          </IconButton>
-          <IconButton
-            className={`task-unit-picker__action${unitSearchOpen ? " task-unit-picker__action--active" : ""}`}
-            onClick={() => {
-              setUnitSearchOpen((open) => !open);
-              setUnitSearch("");
-            }}
-            aria-label={unitSearchOpen ? "Close unit search" : "Search units"}
-          >
-            <SearchRoundedIcon />
-          </IconButton>
-          <Button
-            iconOnly
-            border={false}
-            hover={false}
-            onClick={closeUnitPicker}
-            aria-label="Close unit picker"
-            style={{ color: "var(--palette-text-secondary)" }}
-          >
-            <CloseRoundedIcon />
+            <Icon variant="plus-math" size="md" gradient="primary" />
           </Button>
-        </Box>
-        {unitSearchOpen && (
-          <Box className="task-unit-picker__search">
-            <SearchRoundedIcon />
-            <input
-              value={unitSearch}
-              onChange={(event) => setUnitSearch(event.target.value)}
-              placeholder="Search unit..."
-              aria-label="Search units"
-              autoComplete="off"
-            />
-          </Box>
         )}
+      >
         <Box className="task-unit-picker__list">
           {filteredUnits.map((unit) => (
             <button
@@ -641,28 +584,14 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
             </Typography>
           )}
         </Box>
-      </Dialog>
-      <Dialog
+      </DialogModal>
+      <DialogModal
         open={attachmentPickerOpen}
         onClose={closeAttachmentPicker}
-        fullWidth
-        maxWidth="xs"
-        className="task-attachment-picker"
-        aria-labelledby="task-attachment-picker-title"
+        title="Add Attachment"
+        width="var(--dialog-modal-width-md)"
+        footer={selectedGalleryAssets.length > 0 && <Button onClick={closeAttachmentPicker}>Add {selectedGalleryAssets.length} selected</Button>}
       >
-        <Box className="task-attachment-picker__header">
-          <Typography id="task-attachment-picker-title" component="h2">Add Attachment</Typography>
-          <Button
-            iconOnly
-            border={false}
-            hover={false}
-            onClick={closeAttachmentPicker}
-            aria-label="Close attachment picker"
-            style={{ color: "var(--palette-text-secondary)" }}
-          >
-            <CloseRoundedIcon />
-          </Button>
-        </Box>
         <Box className="task-attachment-picker__options">
           <button
             type="button"
@@ -699,9 +628,8 @@ export default function CreateTaskForm({ projectId, siteEngineers = [], categori
               <img src={asset.thumbnailUrl || asset.imageUrl} alt={asset.originalName || "Project photo"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             </button>; })}
           </Box>}
-          {selectedGalleryAssets.length > 0 && <Box sx={{ display: "flex", justifyContent: "flex-end", p: 1.5, pt: 0 }}><Button onClick={closeAttachmentPicker}>Add {selectedGalleryAssets.length} selected</Button></Box>}
         </Box>
-      </Dialog>
+      </DialogModal>
       <CameraCapture
         open={cameraDialogOpen}
         cropImage={true}

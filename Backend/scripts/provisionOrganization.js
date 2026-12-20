@@ -4,6 +4,10 @@ const crypto = require("crypto");
 const readline = require("readline/promises");
 const { stdin, stdout } = require("process");
 const path = require("path");
+const dns = require("dns");
+
+// Same fix as databaseConnect.js: avoids querySrv ECONNREFUSED on Windows.
+dns.setServers(["8.8.8.8", "8.8.4.4", "1.1.1.1"]);
 
 require("dotenv").config({
     path: path.resolve(__dirname, "../.env")
@@ -12,6 +16,7 @@ require("dotenv").config({
 const User = require("../models/user");
 const Organization = require("../models/Organization");
 const Invitation = require("../models/Invitation");
+const { ensureOrganizationDefaultsSafely } = require("../utils/organizationDefaults");
 
 const rl = readline.createInterface({ input: stdin, output: stdout });
 
@@ -119,6 +124,10 @@ async function provisionOrganization() {
             expiresAt,
             status: "invited"
         });
+
+        // Ready-made task categories, units and issue tags. If this fails the
+        // lists are added the first time the organization opens them.
+        await ensureOrganizationDefaultsSafely(organization._id);
 
         const activationUrl =
             `${appBaseUrl}/activate-account?token=${rawToken}`;

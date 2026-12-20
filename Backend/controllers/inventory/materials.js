@@ -214,7 +214,7 @@ exports.getMaterial = async (req, res) => {
     const material = await InventoryMaterial.findOne({
       _id: req.params.materialId,
       organizationId: req.user.organizationId
-    });
+    }).populate("deletionRequest.requestedBy", "name");
     if (!material) return sendError(res, 404, "Material not found");
     return res.status(200).json({ success: true, material });
   } catch (error) {

@@ -8,8 +8,6 @@ import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
-import Dialog from "../../Components/atoms/Dialog/Dialog";
-import Input from "../../Components/atoms/Input/Input";
 import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
@@ -18,16 +16,12 @@ import axios from "../../utils/axiosInstance";
 import { sharePurchaseOrderPdf } from "../../utils/purchaseOrderPdf";
 import { selectOrganizationName } from "../../redux/slices/authSlice";
 import IndentActionsModal from "./IndentActionsModal";
+import CreateGoodsReceipt from "./CreateGoodsReceipt";
 import "./InventoryDeliveries.css";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 
-const idOf = (value) => (value && typeof value === "object" ? value._id : value);
 const roundQuantity = (value) => Math.round(Number(value || 0) * 1e6) / 1e6;
-const localToday = () => {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
 const formatDate = (value) => value
   ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value))
   : "—";
@@ -85,10 +79,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [detailReloadKey, setDetailReloadKey] = useState(0);
-  const [grnOpen, setGrnOpen] = useState(false);
-  const [grnForm, setGrnForm] = useState({ receivedDate: "", notes: "", quantities: {} });
-  const [grnErrors, setGrnErrors] = useState({});
-  const [saving, setSaving] = useState(false);
+  const [creatingGrn, setCreatingGrn] = useState(false);
   const [actionsOrder, setActionsOrder] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -117,6 +108,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
 
   useEffect(() => { loadPurchaseOrders(); }, [loadPurchaseOrders]);
   useEffect(() => { setSelectedId(""); }, [locationId]);
+  useEffect(() => { setCreatingGrn(false); }, [selectedId]);
   useEffect(() => { onDetailOpenChange?.(Boolean(selectedId)); }, [onDetailOpenChange, selectedId]);
   useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
 
@@ -146,55 +138,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
   const order = detail || purchaseOrders.find((item) => String(item._id) === String(selectedId)) || null;
   const pendingLines = pendingLinesOf(order);
 
-  const openGrn = () => {
-    setGrnForm({
-      receivedDate: localToday(),
-      notes: "",
-      quantities: Object.fromEntries(pendingLines.map((line) => [String(idOf(line.materialId)), String(line.pending)]))
-    });
-    setGrnErrors({});
-    setGrnOpen(true);
-  };
-
-  const submitGrn = async () => {
-    if (saving || !order) return;
-    const errors = {};
-    const items = [];
-    pendingLines.forEach((line) => {
-      const key = String(idOf(line.materialId));
-      const raw = grnForm.quantities[key];
-      if (raw === undefined || raw === "") return;
-      const value = Number(raw);
-      if (!Number.isFinite(value) || value < 0) errors[key] = "Enter zero or a positive quantity.";
-      else if (value > line.pending) errors[key] = `Cannot exceed the remaining ${line.pending} ${line.unit}.`;
-      else if (value > 0) items.push({ materialId: key, receivedQuantity: value });
-    });
-    if (!grnForm.receivedDate) errors.receivedDate = "Received date is required.";
-    if (!items.length && !Object.keys(errors).length) errors.form = "Enter a received quantity for at least one material.";
-    setGrnErrors(errors);
-    if (Object.keys(errors).length) return;
-
-    setSaving(true);
-    try {
-      await axios.post("/inventory/goods-receipts", {
-        purchaseOrderId: order._id,
-        receivedDate: grnForm.receivedDate,
-        notes: grnForm.notes.trim() || undefined,
-        items
-      });
-      showPopup({ variant: "success", title: "GRN recorded", message: "The delivery has been added to site inventory." });
-      setGrnOpen(false);
-      setDetailReloadKey((key) => key + 1);
-      await loadPurchaseOrders();
-    } catch (requestError) {
-      showPopup({
-        variant: "error",
-        title: "GRN could not be recorded",
-        message: requestError.response?.data?.message || "Please try again."
-      });
-    } finally {
-      setSaving(false);
-    }
+  const handleGrnCreated = async () => {
+    setCreatingGrn(false);
+    setDetailReloadKey((key) => key + 1);
+    await loadPurchaseOrders();
   };
 
   const uploadAttachments = async (event) => {
@@ -249,6 +196,21 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
     }
   };
 
+  const markOrderSent = async (purchaseOrder) => {
+    try {
+      const { data } = await axios.patch(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}/sent`);
+      const vendorStatus = data.purchaseOrder?.vendorStatus || "sent";
+      setPurchaseOrders((orders) => orders.map((order) => (order._id === purchaseOrder._id ? { ...order, vendorStatus } : order)));
+      if (selectedId === purchaseOrder._id) setDetailReloadKey((key) => key + 1);
+    } catch (requestError) {
+      showPopup({
+        variant: "error",
+        title: "Shared, but not marked as sent",
+        message: requestError.response?.data?.message || "The PDF was shared, but the purchase order still shows Not sent to Vendor. Please refresh and try again."
+      });
+    }
+  };
+
   const shareOrder = async (purchaseOrder) => {
     if (!purchaseOrder || actionBusy) return;
     setActionBusy(true);
@@ -259,6 +221,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       setActionsOrder(null);
       if (result === "downloaded") {
         showPopup({ variant: "success", title: "Purchase order downloaded", message: `${purchaseOrder.poNumber} has been saved as a PDF.` });
+      }
+      // Sharing the PDF is how the PO reaches the vendor, so mark it as sent.
+      if (result === "shared" && data.purchaseOrder.status === "open" && data.purchaseOrder.vendorStatus !== "sent") {
+        await markOrderSent(purchaseOrder);
       }
     } catch (requestError) {
       showPopup({
@@ -290,6 +256,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
 
   if (!locationId && !locationsLoading) {
     return <Alert severity="info">Select a project site to view its deliveries.</Alert>;
+  }
+
+  if (selectedId && creatingGrn && detail) {
+    return <CreateGoodsReceipt order={detail} onBack={() => setCreatingGrn(false)} onCreated={handleGrnCreated} />;
   }
 
   if (selectedId) {
@@ -356,6 +326,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
                   <Value label="Vendor" value={vendor.name || "—"} />
                   <Value label="Vendor Contact" value={vendor.contactName || vendor.phone || "—"} sub={vendor.contactName && vendor.phone ? vendor.phone : undefined} />
                   <Value label="Expected on" value={formatDate(order.deliveryDate)} />
+                  <Value label="Payment due" value={formatDate(order.expectedPaymentDate)} />
                   <Value label="Site POC" loading={awaitingDetail} value={order.sitePOC?.name || "—"} />
                   <Value label="Office POC" loading={awaitingDetail} value={order.officePOC?.name || "—"} />
                   <Value wide label="Created By" value={order.createdBy?.name ? `${order.createdBy.name} | ${formatDateTime(order.createdAt)}` : "—"} />
@@ -388,20 +359,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
           </div>
 
           {canReceive && <BottomActionBar aria-label="Purchase order actions">
-            <Button variant="contained" startIcon={<AddIcon />} onClick={openGrn} disabled={detailLoading || saving}>Create GRN</Button>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreatingGrn(true)} disabled={detailLoading || !detail}>Create GRN</Button>
           </BottomActionBar>}
         </>}
 
-        <GrnDialog
-          open={grnOpen}
-          lines={pendingLines}
-          form={grnForm}
-          errors={grnErrors}
-          saving={saving}
-          onClose={() => !saving && setGrnOpen(false)}
-          onChange={(updater) => { setGrnForm(updater); setGrnErrors({}); }}
-          onSubmit={submitGrn}
-        />
         {actionsModal}
       </div>
     );
@@ -436,55 +397,6 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
             }]} />}
       {actionsModal}
     </div>
-  );
-}
-
-function GrnDialog({ open, lines, form, errors, saving, onClose, onChange, onSubmit }) {
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title="Create goods receipt note"
-      actions={<>
-        <Button variant="outlined" onClick={onClose} disabled={saving}>Cancel</Button>
-        <Button variant="contained" onClick={onSubmit} disabled={saving} state={saving ? "running" : undefined}>Save GRN</Button>
-      </>}
-    >
-      <Input
-        required
-        type="date"
-        label="Received on"
-        value={form.receivedDate}
-        onChange={(event) => onChange((current) => ({ ...current, receivedDate: event.target.value }))}
-        validationState={errors.receivedDate ? "error" : undefined}
-        validationMessage={errors.receivedDate}
-      />
-      {lines.map((line) => {
-        const key = String(idOf(line.materialId));
-        return (
-          <Input
-            key={key}
-            type="number"
-            label={`${line.materialName} (${line.unit})`}
-            value={form.quantities[key] ?? ""}
-            onChange={(event) => onChange((current) => ({ ...current, quantities: { ...current.quantities, [key]: event.target.value } }))}
-            min={0}
-            max={line.pending}
-            step="any"
-            validationState={errors[key] ? "error" : undefined}
-            validationMessage={errors[key] || `Remaining: ${line.pending} ${line.unit}`}
-          />
-        );
-      })}
-      <Input
-        type="textarea"
-        label="Remarks"
-        value={form.notes}
-        maxLength={5000}
-        onChange={(event) => onChange((current) => ({ ...current, notes: event.target.value }))}
-      />
-      {errors.form && <Alert severity="error">{errors.form}</Alert>}
-    </Dialog>
   );
 }
 

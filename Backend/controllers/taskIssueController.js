@@ -18,6 +18,7 @@ const {
     taskParticipantIds
 } = require("../utils/socketRooms");
 const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
+const { resolveIssueTags } = require("../utils/organizationDefaults");
 
 // Create an issue for a task
 exports.createTaskIssue = async (req, res) => {
@@ -167,6 +168,12 @@ exports.createTaskIssue = async (req, res) => {
         }
 
         // 8. Create issue and activity records transactionally
+        // Tags must come from the organization's list (no custom tags).
+        const issueTags = await resolveIssueTags({
+            organizationId,
+            tags
+        });
+
         session = await mongoose.startSession();
 
         let createdIssue;
@@ -182,9 +189,9 @@ exports.createTaskIssue = async (req, res) => {
                         raisedByRole: creatorRole,
                         assignedTo,
                         title: title.trim(),
-                        description: description?.trim() || "",
+                        description: description.trim(),
                         dueDate: dueDate || null,
-                        tags,
+                        tags: issueTags,
                         status: "Open"
                     }
                 ],
@@ -745,6 +752,13 @@ exports.updateTaskIssue = async (req, res) => {
             });
         }
 
+        if (updates.tags) {
+            updates.tags = await resolveIssueTags({
+                organizationId,
+                tags: updates.tags
+            });
+        }
+
         await session.withTransaction(async () => {
             const updatedIssue = await TaskIssue.findOneAndUpdate(
                 {
@@ -801,6 +815,13 @@ exports.updateTaskIssue = async (req, res) => {
 
     } catch (error) {
         console.error("Update Task Issue Error:", error);
+
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message
+            });
+        }
 
         return res.status(500).json({
             success: false,

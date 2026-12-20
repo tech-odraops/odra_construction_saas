@@ -18,7 +18,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import usePopup from "../../contexts/usePopup";
 import { createTaskUnit, deleteTaskUnit, getTaskUnits, updateTaskUnit } from "../../services/taskService";
 
-const emptyForm = { name: "", abbreviation: "", description: "" };
+const emptyForm = { name: "", abbreviation: "" };
 
 export default function TaskUnitsManager({ open, onClose, onUnitsChange }) {
   const { showPopup } = usePopup();
@@ -63,7 +63,7 @@ export default function TaskUnitsManager({ open, onClose, onUnitsChange }) {
 
   function startEditing(unit) {
     setEditingId(unit._id);
-    setForm({ name: unit.name || "", abbreviation: unit.abbreviation || "", description: unit.description || "" });
+    setForm({ name: unit.name || "", abbreviation: unit.abbreviation || "" });
   }
 
   async function handleSubmit(event) {
@@ -71,7 +71,6 @@ export default function TaskUnitsManager({ open, onClose, onUnitsChange }) {
     const payload = {
       name: form.name.trim(),
       abbreviation: form.abbreviation.trim(),
-      description: form.description.trim(),
     };
     if (!payload.name || !payload.abbreviation) return;
     setSaving(true);
@@ -163,14 +162,6 @@ export default function TaskUnitsManager({ open, onClose, onUnitsChange }) {
               required
               fullWidth
             />
-            <TextField
-              label="Description (optional)"
-              value={form.description}
-              onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
-              inputProps={{ maxLength: 500 }}
-              sx={{ gridColumn: { sm: "1 / -1" } }}
-              fullWidth
-            />
             <Box sx={{ display: "flex", gap: 1, gridColumn: { sm: "1 / -1" } }}>
               <Button type="submit" variant="contained" startIcon={editingId ? <EditOutlinedIcon /> : <AddRoundedIcon />} disabled={saving || !form.name.trim() || !form.abbreviation.trim()}>
                 {saving ? "Saving…" : editingId ? "Save Unit" : "Add Unit"}
@@ -188,7 +179,6 @@ export default function TaskUnitsManager({ open, onClose, onUnitsChange }) {
                 <Box key={unit._id} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1.5, opacity: unit.isActive === false ? 0.65 : 1 }}>
                   <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Typography sx={{ fontWeight: 700 }}>{unit.name} <Box component="span" sx={{ color: "text.secondary", fontWeight: 500 }}>({unit.abbreviation})</Box></Typography>
-                    {unit.description && <Typography variant="body2" color="text.secondary">{unit.description}</Typography>}
                   </Box>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                     <Typography variant="caption">{unit.isActive === false ? "Inactive" : "Active"}</Typography>

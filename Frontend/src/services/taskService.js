@@ -35,6 +35,23 @@ export const deleteTask = async (taskId) => {
   return data;
 };
 
+// Site Engineer: ask the Founder to delete a task.
+export const requestTaskDeletion = async (taskId, reason) => {
+  const { data } = await axiosInstance.post(`/tasks/${taskId}/deletion-request`, { reason });
+  return data.task;
+};
+
+// Founder: approve (deletes the task) or reject a Site Engineer's delete request.
+export const approveTaskDeletion = async (taskId) => {
+  const { data } = await axiosInstance.post(`/tasks/${taskId}/deletion-request/approve`);
+  return data;
+};
+
+export const rejectTaskDeletion = async (taskId) => {
+  const { data } = await axiosInstance.post(`/tasks/${taskId}/deletion-request/reject`);
+  return data.task;
+};
+
 export const addTaskAssignees = async (taskId, userIds) => {
   const { data } = await axiosInstance.post(`/tasks/${taskId}/assignees`, { userIds });
   return data.task;
@@ -197,3 +214,10 @@ export const deleteTaskUnit = async (unitId) => {
   const { data } = await axiosInstance.delete(`/task-units/${unitId}`);
   return data;
 };
+
+// Issue tags: the organization's list to pick from (no custom tags).
+export const getTaskIssueTags = async () => {
+  const { data } = await axiosInstance.get("/task-issue-tags");
+  return data.tags || [];
+};
+

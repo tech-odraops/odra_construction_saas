@@ -4,6 +4,7 @@ const InventoryMaterial = require("../../models/InventoryMaterial");
 const User = require("../../models/user");
 const { uploadAttachment, deleteImage, getImageUrl } = require("../../services/s3Service");
 const { sendToUser, notifyUsers, projectUrlForRole } = require("../../services/notification.service");
+const { saveInboxNotifications } = require("../../services/notificationInbox.service");
 const Project = require("../../models/project");
 const { InventoryError, fail, getAccessibleLocation } = require("../../utils/inventoryWorkflow");
 const {
@@ -244,21 +245,35 @@ const notifyIndentAssignee = async (req, indent, location, action) => {
     if (String(indent.assignedTo) === String(req.user.User_id)) return;
     const assignee = await User.findOne({
       _id: indent.assignedTo,
-      organizationId: req.user.organizationId
-    }).select("role fcmToken");
-    if (!assignee?.fcmToken) return;
+      organizationId: req.user.organizationId,
+      status: "active"
+    }).select("_id role fcmToken");
+    if (!assignee) return;
+    const title = action === "assigned" ? "Indent assigned to you" : "New indent assigned to you";
+    const body = `Indent ${indent.indentNumber} at ${location.name}`;
+    // Indents live in the project's Material tab. Central-store indents have no project.
+    const url = location.projectId
+      ? projectUrlForRole(assignee.role, String(location.projectId), { tab: "Material" })
+      : (assignee.role === "Site Engineer" ? "/site-engineer/home" : "/founder/project");
+    await saveInboxNotifications({
+      io: req.app.get("io"),
+      organizationId: req.user.organizationId,
+      entries: [{ userId: assignee._id, url }],
+      type: "inventory",
+      title,
+      body,
+      projectId: location.projectId
+    });
+    if (!assignee.fcmToken) return;
     await sendToUser({
       token: assignee.fcmToken,
-      title: action === "assigned" ? "Indent assigned to you" : "New indent assigned to you",
-      body: `Indent ${indent.indentNumber} at ${location.name}`,
+      title,
+      body,
       data: {
         type: "inventory",
         projectId: String(location.projectId || ""),
         indentId: String(indent._id),
-        // Indents live in the project's Material tab. Central-store indents have no project.
-        url: location.projectId
-          ? projectUrlForRole(assignee.role, String(location.projectId), { tab: "Material" })
-          : (assignee.role === "Site Engineer" ? "/site-engineer/home" : "/founder/material")
+        url
       }
     });
   } catch (error) {

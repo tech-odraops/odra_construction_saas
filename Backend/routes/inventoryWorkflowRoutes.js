@@ -5,6 +5,7 @@ const attachments = require("../middleware/inventoryAttachmentUpload");
 const controller = Object.assign(
   {},
   require("../controllers/inventory/materials"),
+  require("../controllers/inventory/materialDeletion"),
   require("../controllers/inventory/locations"),
   require("../controllers/inventory/indents"),
   require("../controllers/inventory/transfers"),
@@ -97,7 +98,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *       "200": { description: Material details. }
  *   patch:
  *     tags: [Inventory]
- *     summary: Update or deactivate a material
+ *     summary: Update a material
  *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
  *     requestBody:
  *       required: true
@@ -106,6 +107,54 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *           schema: { $ref: "#/components/schemas/InventoryMaterial" }
  *     responses:
  *       "200": { description: Material updated. }
+ *   delete:
+ *     tags: [Inventory]
+ *     summary: Delete a material (Founder)
+ *     description: Deletes the material with its stock rows and stock history. Blocked with 409 when an indent or PO has been raised against it (the message names them), or when goods receipts, transfers or usage exist. A pending delete request is approved by this too.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
+ *     responses:
+ *       "200": { description: Material deleted. }
+ *       "403": { description: Only the Founder can delete materials. }
+ *       "409": { description: The material is in use. }
+ * /inventory/materials/{materialId}/deletion-request:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Ask the Founder to delete a material (Site Engineer)
+ *     description: Records the request with a reason and notifies the Founder. Rejected with 409 when the material is already in use or a request is waiting.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [reason]
+ *             properties:
+ *               reason: { type: string, maxLength: 500 }
+ *               locationId: { type: string, description: "Optional. Inventory location the request was sent from; it must hold this material. It is saved on the request, and the notifications open that project's Material tab at this material." }
+ *     responses:
+ *       "200": { description: "Request sent; returns the material with deletionRequest { requestedBy, reason, requestedAt }." }
+ *       "400": { description: Reason missing or too long. }
+ *       "403": { description: Only Site Engineers send delete requests. }
+ *       "409": { description: Material in use, or a request is already waiting. }
+ * /inventory/materials/{materialId}/deletion-request/approve:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Approve a material delete request (Founder)
+ *     description: Deletes the material (same rules as DELETE) and notifies the Site Engineer.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
+ *     responses:
+ *       "200": { description: Material deleted. }
+ *       "409": { description: No request to review, or the material is in use. }
+ * /inventory/materials/{materialId}/deletion-request/reject:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Reject a material delete request (Founder)
+ *     description: Clears the request and notifies the Site Engineer.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
+ *     responses:
+ *       "200": { description: Request cleared; returns the material. }
+ *       "409": { description: No request to review. }
  * /inventory/materials/{materialId}/price-history:
  *   get:
  *     tags: [Inventory]
@@ -180,6 +229,14 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *               isActive: { type: boolean, description: Can't deactivate while stock remains. }
  *     responses:
  *       "200": { description: Location updated. }
+ * /inventory/locations/{locationId}/members:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: People who can receive goods at a location
+ *     description: Active Founders plus the Site Engineers assigned to the location's project (all active Site Engineers for a warehouse).
+ *     parameters: [{ $ref: "#/components/parameters/inventoryLocationId" }]
+ *     responses:
+ *       "200": { description: "{ members: [{ _id, name, role }] }" }
  * /inventory/locations/{locationId}/inventory:
  *   get:
  *     tags: [Inventory]
@@ -624,7 +681,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *   patch:
  *     tags: [Inventory]
  *     summary: Edit a draft, or only header text fields of an open PO
- *     description: "Open POs accept termsAndConditions, paymentTerms, sitePOC, officePOC, notes and deliveryDate, plus attachment changes."
+ *     description: "Open POs accept termsAndConditions, paymentTerms, sitePOC, officePOC, notes, deliveryDate and expectedPaymentDate, plus attachment changes."
  *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
  *     requestBody:
  *       content:
@@ -714,6 +771,12 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *     responses:
  *       "201": { description: GRN created; stock, PO and indent updated. }
  *       "409": { description: Quantity exceeds what is still to be received. }
+ * /inventory/goods-receipts/next-number:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Preview the next GRN number (does not consume it)
+ *     responses:
+ *       "200": { description: "{ grnNumber }" }
  * /inventory/goods-receipts/{receiptId}:
  *   get:
  *     tags: [Inventory]
@@ -781,6 +844,10 @@ router.get("/materials/categories", controller.listCategories);
 router.get("/materials/catalog", controller.searchCatalog);
 router.get("/materials/:materialId", controller.getMaterial);
 router.patch("/materials/:materialId", controller.updateMaterial);
+router.delete("/materials/:materialId", controller.deleteMaterial);
+router.post("/materials/:materialId/deletion-request", controller.requestMaterialDeletion);
+router.post("/materials/:materialId/deletion-request/approve", controller.approveMaterialDeletion);
+router.post("/materials/:materialId/deletion-request/reject", controller.rejectMaterialDeletion);
 router.get("/materials/:materialId/price-history", controller.getPriceHistory);
 
 router.get("/availability", controller.getAvailability);
@@ -790,6 +857,7 @@ router.post("/locations", controller.createLocation);
 router.get("/locations/:locationId", controller.getLocation);
 router.patch("/locations/:locationId", controller.updateLocation);
 router.get("/locations/:locationId/inventory", controller.getLocationInventory);
+router.get("/locations/:locationId/members", controller.listLocationMembers);
 router.get("/locations/:locationId/movements", controller.listMovements);
 router.post("/locations/:locationId/stock/add", controller.addStock);
 router.post("/locations/:locationId/stock/use", controller.useStock);
@@ -838,6 +906,7 @@ router.patch("/purchase-orders/:purchaseOrderId/close", controller.closePurchase
 
 router.get("/goods-receipts", controller.listGoodsReceipts);
 router.post("/goods-receipts", attachments, controller.createGoodsReceipt);
+router.get("/goods-receipts/next-number", controller.nextGoodsReceiptNumber);
 router.get("/goods-receipts/:receiptId", controller.getGoodsReceipt);
 router.patch("/goods-receipts/:receiptId", attachments, controller.updateGoodsReceipt);
 router.post("/goods-receipts/:receiptId/returns", controller.returnGoodsReceipt);

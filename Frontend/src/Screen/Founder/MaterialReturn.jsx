@@ -107,7 +107,7 @@ export default function MaterialReturn({ receipt, materialById, locationId, onCl
 
   return <div className="po-step po-step--embedded material-return">
     <div className="po-step__inner">
-      <FormStepHeader className="material-return__header" eyebrow={`Return Material / Step ${step} of 2`} title={step === 1 ? "Select materials" : "Enter return quantity and reason"} backLabel={step === 2 ? "Back to material selection" : "Back to GRN"} backDisabled={saving} onBack={goBack} />
+      <FormStepHeader className="material-return__header" step={`step ${step} of 2`} title={step === 1 ? "Select materials" : "Enter return quantity and reason"} backLabel={step === 2 ? "Back to material selection" : "Back to GRN"} backDisabled={saving} onBack={goBack} />
 
       <div className="po-step__indent-bar">
         <span className="po-step__muted">Linked GRN</span>

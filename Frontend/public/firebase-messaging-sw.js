@@ -53,7 +53,7 @@ function resolveTargetUrl(data) {
 messaging.onBackgroundMessage((payload) => {
   const title = payload.notification?.title || payload.data?.title || "ODRAOPS";
   const body = payload.notification?.body || payload.data?.body || "";
-  const icon = payload.notification?.icon || "/icon/icon-192x192.png";
+  const icon = payload.notification?.icon || "/icon/odraops-192.png";
   const targetPath = resolveTargetUrl(payload.data);
 
   self.registration.showNotification(title, {

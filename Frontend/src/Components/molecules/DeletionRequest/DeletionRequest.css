@@ -1,0 +1,42 @@
+.deletion-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dashboard-gap);
+  padding: var(--detail-section-padding);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  background: var(--color-dashboard-surface);
+}
+
+.deletion-request__copy {
+  display: grid;
+  justify-items: start;
+  gap: var(--detail-section-gap);
+  min-width: 0;
+}
+
+.deletion-request__text,
+.deletion-request__reason {
+  margin: 0;
+  font-size: var(--font-body-font-size);
+  overflow-wrap: anywhere;
+}
+
+.deletion-request__reason {
+  color: var(--color-dashboard-muted-text);
+}
+
+/* Reject and Approve share one row under the request, even in a narrow dialog. */
+.deletion-request__actions {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
+  gap: var(--detail-section-gap);
+}
+
+.deletion-request__actions .button-atom {
+  flex: 1 1 0;
+  min-width: 0;
+}

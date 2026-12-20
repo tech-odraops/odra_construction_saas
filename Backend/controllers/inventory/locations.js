@@ -4,6 +4,7 @@ const InventoryItem = require("../../models/inventoryItem");
 const InventoryLocation = require("../../models/InventoryLocation");
 const InventoryMaterial = require("../../models/InventoryMaterial");
 const InventoryStockMovement = require("../../models/InventoryStockMovement");
+const User = require("../../models/user");
 const {
   assertProjectNotCompleted,
   fail,
@@ -152,6 +153,28 @@ exports.getLocation = async (req, res) => {
     if (access.error) return sendError(res, access.error.status, access.error.message);
     await access.location.populate("holderUserId", "name role");
     return res.status(200).json({ success: true, location: access.location });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+// People who can be picked as "Received by" on a GRN: active Founders, plus Site Engineers assigned to the project.
+exports.listLocationMembers = async (req, res) => {
+  try {
+    const access = await getAccessibleLocation(req.params.locationId, req.user, { includeInactive: true });
+    if (access.error) return sendError(res, access.error.status, access.error.message);
+    const engineerFilter = access.project
+      ? { role: "Site Engineer", _id: { $in: access.project.siteEngineers || [] } }
+      : { role: "Site Engineer" };
+    const members = await User.find({
+      organizationId: req.user.organizationId,
+      status: "active",
+      $or: [{ role: "Founder" }, engineerFilter]
+    })
+      .select("_id name role")
+      .sort({ name: 1 })
+      .lean();
+    return res.status(200).json({ success: true, members });
   } catch (error) {
     return handleError(res, error);
   }
