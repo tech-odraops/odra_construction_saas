@@ -69,6 +69,16 @@
   gap: var(--dialog-gap);
 }
 
+/* Small dialogs: footer buttons share one row (e.g. Cancel and Save side by side). */
+.dialog-atom--xs .dialog-atom__actions {
+  flex-wrap: nowrap;
+}
+
+.dialog-atom--xs .dialog-atom__actions > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .dialog-atom[open] {
   animation: dialog-atom-in var(--motion-standard-duration) var(--motion-easing);
 }
