@@ -2677,10 +2677,24 @@ main,
   font-weight: 700;
 }
 
+/* Search field and Invite New Member on one row, the button as tall as the field. */
+.project-members__search {
+  display: flex;
+  align-items: center;
+  gap: var(--home-dashboard-compact-gap);
+  margin-bottom: var(--dashboard-gap);
+}
+
+.project-members__search .input-atom__field {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Fit the invite button to its text so the search field takes the rest. */
 .button-atom.project-members-invite {
   flex-shrink: 0;
   width: auto;
+  height: var(--input-height);
   white-space: nowrap;
 }
 
@@ -4267,11 +4281,31 @@ main,
   }
 }
 
-/* Project page: assigned Site Engineer row with Move and Remove. */
-.project-members__engineer {
+/* Project page: assigned Site Engineers shown as avatars. */
+.project-members__assigned {
+  display: grid;
+  gap: var(--dashboard-gap);
+  margin-top: var(--dashboard-gap);
+  padding: var(--dashboard-gap);
+  border-radius: var(--dashboard-container-radius);
+  background: var(--gray-50);
+}
+
+.project-members__assigned-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--detail-section-gap);
-  margin-bottom: var(--detail-section-gap);
+  justify-content: space-between;
+  gap: var(--home-dashboard-compact-gap);
+}
+
+.project-members__assigned-title {
+  margin: 0;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.project-members__hint {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
 }

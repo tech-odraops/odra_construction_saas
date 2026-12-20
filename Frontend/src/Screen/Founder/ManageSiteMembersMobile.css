@@ -58,3 +58,8 @@
   background: var(--gray-50);
   border-radius: var(--dashboard-container-radius);
 }
+
+/* Same height as the search field above it. */
+.button-atom.manage-members__invite {
+  height: var(--input-height);
+}

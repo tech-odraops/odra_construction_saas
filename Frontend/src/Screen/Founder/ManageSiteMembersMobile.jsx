@@ -5,7 +5,7 @@ import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import usePopup from "../../contexts/usePopup";
 import axiosInstance from "../../utils/axiosInstance";
-import SiteEngineerMembershipActions from "./SiteEngineerMembershipActions";
+import SiteEngineerAvatars from "./SiteEngineerAvatars";
 import "./ManageSiteMembersMobile.css";
 
 const SEARCH_DELAY_MS = 300;
@@ -76,6 +76,7 @@ export default function ManageSiteMembersMobile({ projectId, engineers, assigned
         autoComplete="off"
         onChange={(event) => setSearch(event.target.value)}
       />
+      <Button variant="outlined" icon="plus-math" fullWidth className="manage-members__invite" onClick={onInvite}>Invite New Member</Button>
 
       {query && (loading ? (
         <div className="manage-members__list" role="status" aria-label="Searching site engineers">
@@ -116,25 +117,10 @@ export default function ManageSiteMembersMobile({ projectId, engineers, assigned
       ))}
 
       <div className="manage-members__assigned">
-        <h3 className="manage-members__subtitle">Currently assigned site engineers</h3>
-        {engineers.length ? (
-          <ul className="manage-members__list">
-            {engineers.map((engineer, index) => (
-              <li key={engineer?._id || index} className="manage-members__row">
-                <span className="manage-members__person">
-                  <strong>{engineer?.name || "Site Engineer"}</strong>
-                  {engineer?.email && <a className="manage-members__muted" href={`mailto:${engineer.email}`}>{engineer.email}</a>}
-                </span>
-                <SiteEngineerMembershipActions projectId={projectId} engineer={engineer} onChanged={onMembersChanged} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="manage-members__muted">No site engineers assigned yet.</p>
-        )}
+        <h3 className="manage-members__subtitle">Assigned Site Engineers ({engineers.length})</h3>
+        <SiteEngineerAvatars projectId={projectId} engineers={engineers} onChanged={onMembersChanged} sheet />
+        {engineers.length > 0 && <p className="manage-members__muted">Tap an engineer to move or remove them.</p>}
       </div>
-
-      <Button variant="outlined" icon="plus-math" fullWidth onClick={onInvite}>Invite New Member</Button>
     </section>
   );
 }
