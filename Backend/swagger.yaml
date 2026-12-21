@@ -419,7 +419,7 @@ components:
       type: object
       properties:
         _id: { type: string }
-        poNumber: { type: string, example: PO-2026-27-000007 }
+        poNumber: { type: string, example: PO-2026-27-007 }
         financialYear: { type: string, example: 2026-27 }
         indentId: { oneOf: [{ type: string }, { type: object }], nullable: true }
         locationId: { oneOf: [{ type: string }, { type: object }] }
