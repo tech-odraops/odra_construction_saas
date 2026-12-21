@@ -88,8 +88,8 @@
 }
 
 .deliveries-value-label {
-  font-size: var(--font-body-font-size);
-  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-regular);
   color: var(--color-dashboard-muted-text);
 }
 
@@ -100,7 +100,7 @@
 }
 
 .deliveries-value strong {
-  font-size: var(--font-h6-font-size);
+  font-size: var(--font-body-font-size);
   font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
   white-space: pre-line;
@@ -142,7 +142,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--font-h4-font-size);
+  font-size: var(--font-body-font-size);
   font-weight: var(--font-weight-bold);
 }
 
@@ -185,7 +185,7 @@
 }
 
 .deliveries-indent-number {
-  font-size: var(--font-h6-font-size);
+  font-size: var(--font-body-font-size);
   font-weight: var(--font-weight-semibold);
   color: var(--palette-primary-main);
 }
@@ -209,7 +209,7 @@
 
 .deliveries-remarks strong {
   font-size: var(--font-body-font-size);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -244,6 +244,20 @@
   }
 }
 
+/* Phones and tablets: match the indent detail page's mobile sizes. */
+@media (max-width: 899.98px) {
+  .deliveries-value-label,
+  .deliveries-value-sub {
+    font-size: var(--font-detail-label-mobile-font-size);
+  }
+
+  .deliveries-value strong,
+  .deliveries-remarks strong,
+  .deliveries-indent-number {
+    font-size: var(--font-detail-value-mobile-font-size);
+  }
+}
+
 @media (max-width: 600px) {
   .deliveries-detail-heading {
     flex-wrap: wrap;
@@ -254,7 +268,6 @@
     flex: 1 1 40%;
     white-space: normal;
     overflow-wrap: anywhere;
-    font-size: var(--font-h6-font-size);
   }
 
   .deliveries-detail-heading .status-chip {
