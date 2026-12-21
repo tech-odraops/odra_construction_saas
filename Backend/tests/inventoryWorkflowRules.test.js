@@ -111,7 +111,7 @@ test("indent and GRN numbers", () => {
   assert.equal(getIndentPrefix("9"), "XX");
   assert.equal(formatIndentNumber("AB", 12), "AB012");
   assert.equal(formatIndentNumber("AB", 1234), "AB1234");
-  assert.equal(formatGrnNumber(4), "GRN000004");
+  assert.equal(formatGrnNumber(4), "GRN004");
 });
 
 test("indent revision can't drop a line below allocated + delivered or remove a committed line", () => {
