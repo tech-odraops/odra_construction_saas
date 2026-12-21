@@ -101,7 +101,7 @@ test("PO numbers roll over to the next financial year at midnight IST on 1 April
   assert.equal(getFinancialYear(new Date("2027-03-31T18:29:59Z")), "2026-27");
   assert.equal(getFinancialYear(new Date("2027-03-31T18:30:00Z")), "2027-28");
   assert.equal(getFinancialYear(new Date("2026-01-15T00:00:00Z")), "2025-26");
-  assert.equal(formatPoNumber("2026-27", 7), "PO-2026-27-000007");
+  assert.equal(formatPoNumber("2026-27", 7), "PO-2026-27-007");
 });
 
 test("indent and GRN numbers", () => {

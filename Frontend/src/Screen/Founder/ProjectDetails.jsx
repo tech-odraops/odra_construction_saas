@@ -41,10 +41,6 @@ import TaskProgressDetails from "./TaskProgressDetails";
 import MaterialPage from "./Material";
 import ComingSoon from "../../Components/molecules/ComingSoon/ComingSoon";
 import PageLoader from "../../Components/PageLoader";
-import {
-  getLastVisitedProjectTab,
-  saveLastVisitedProjectTab
-} from "../../utils/projectDetailsTabStorage";
 import TaskCategoriesManager from "./TaskCategoriesManager";
 import TaskFilterPanel from "./TaskFilterPanel";
 import { countTaskFilters } from "./taskFilters";
@@ -113,7 +109,6 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   // A material notification (e.g. a delete request) opens that material in the Material tab.
   const [linkedMaterial, setLinkedMaterial] = useState(null);
   const currentUserId = useSelector(selectUserId);
-  const tabRole = isSiteEngineer ? "site-engineer" : "founder";
   const [openMiscModal, setOpenMiscModal] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState(false);
   const [tasks, setTasks] = useState([]);
@@ -139,7 +134,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   });
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(() => getLastVisitedProjectTab(id, tabRole));
+  const [activeTab, setActiveTab] = useState("Overview");
   const [openWageModal, setOpenWageModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
@@ -189,12 +184,12 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
-    saveLastVisitedProjectTab(id, tabRole, tab);
   };
 
+  // Opening a project always starts on Overview; only a deep link (?tab=) picks another tab.
   useEffect(() => {
-    setActiveTab(getLastVisitedProjectTab(id, tabRole));
-  }, [id, tabRole]);
+    setActiveTab("Overview");
+  }, [id]);
 
   // Keep the active tab visible when the tab bar scrolls on small screens.
   useEffect(() => {
@@ -208,14 +203,13 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     if (!linkedTab) return;
     if (actionTabs.some((tab) => tab.label === linkedTab)) {
       setActiveTab(linkedTab);
-      saveLastVisitedProjectTab(id, tabRole, linkedTab);
     }
     setSearchParams((params) => {
       const next = new URLSearchParams(params);
       next.delete("tab");
       return next;
     }, { replace: true });
-  }, [linkedTab, id, tabRole, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linkedTab, id, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!linkedMaterialParam) return;
