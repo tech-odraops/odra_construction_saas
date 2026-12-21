@@ -473,7 +473,7 @@ components:
       type: object
       properties:
         _id: { type: string }
-        grnNumber: { type: string, example: GRN000004 }
+        grnNumber: { type: string, example: GRN004 }
         type: { type: string, enum: [purchase_order] }
         purchaseOrderId: { oneOf: [{ type: string }, { type: object }] }
         locationId: { oneOf: [{ type: string }, { type: object }] }
