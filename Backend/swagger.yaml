@@ -22,7 +22,8 @@ tags:
   - name: Dashboard Info
     description: Cards on the project dashboard. Call /dashboard for all of them at once, or one card's endpoint to refresh only that card.
   - name: Reports
-  - name: Attendance
+  - name: Labour
+    description: Labour attendance and payables. Dates are YYYY-MM-DD in India time; amounts are in rupees.
   - name: Chat
   - name: Workers
   - name: Inventory
@@ -141,19 +142,178 @@ components:
             - type: object
           nullable: true
         status: { type: string, enum: [free, assigned] }
-    Attendance:
+    Labour:
       type: object
-      additionalProperties: true
       properties:
-        projectId: { oneOf: [{ type: string }, { type: object }] }
-        date: { type: string }
+        _id: { type: string }
+        projectId: { type: string }
+        name: { type: string, example: Ramu }
+        labourType: { type: string, example: Mason }
+        status: { type: string, enum: [active, inactive] }
+        wageType: { type: string, enum: [daily, monthly] }
+        wage: { type: number, description: Per day or per month depending on wageType., example: 500 }
+        overtimeWage: { type: number, description: Per hour. 0 when not set., example: 75 }
+        workingHours: { type: number, example: 8 }
+        joiningDate: { type: string, format: date }
+        createdBy: { type: string }
+    LabourInput:
+      type: object
+      required: [name, wageType, wage]
+      properties:
+        name: { type: string, maxLength: 100, example: Ramu }
+        labourType: { type: string, maxLength: 60, example: Mason }
+        wageType: { type: string, enum: [daily, monthly] }
+        wage: { type: number, description: More than 0., example: 500 }
+        workingHours: { type: number, default: 8, maximum: 24 }
+        overtimeWage: { type: number, default: 0, example: 75 }
+        joiningDate: { type: string, format: date, description: Defaults to today. Attendance can't be marked before it. }
+    LabourUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100 }
+        labourType: { type: string, maxLength: 60 }
+        wageType: { type: string, enum: [daily, monthly] }
+        wage: { type: number }
+        workingHours: { type: number, maximum: 24 }
+        overtimeWage: { type: number }
+        joiningDate: { type: string, format: date }
+    LabourStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [active, inactive] }
+    LabourSummary:
+      type: object
+      properties:
+        totalEarned: { type: number, description: Wages due so far plus overtime. A monthly wage is added on the last day of the month., example: 5000 }
+        totalPaid: { type: number, description: Everything paid so far, advances included., example: 3000 }
+        totalDue: { type: number, description: Total Due amount, and To pay in the popup., example: 2000 }
+        advanceLeft: { type: number, description: Extra money the labourer has taken. 0 when something is due., example: 0 }
+        lastPaidAmount: { type: number, example: 1000 }
+        lastPaidDate: { type: string, format: date, nullable: true }
+    LabourResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        labour: { $ref: '#/components/schemas/Labour' }
+    LabourWithSummary:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        labour: { $ref: '#/components/schemas/Labour' }
+        summary: { $ref: '#/components/schemas/LabourSummary' }
+    LabourAttendanceCounts:
+      type: object
+      properties:
+        present: { type: integer }
+        halfDay: { type: integer }
+        absent: { type: integer }
+    LabourDailyAttendance:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        date: { type: string, format: date }
+        labourOnSite: { type: integer }
+        counts: { $ref: '#/components/schemas/LabourAttendanceCounts' }
+        labour:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Labour'
+              - type: object
+                properties:
+                  attendanceStatus: { type: string, nullable: true, enum: [present, halfDay, absent, null] }
+    LabourAttendanceInput:
+      type: object
+      required: [date, records]
+      properties:
+        date: { type: string, format: date, description: Today or earlier. }
+        records:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [labourId, status]
+            properties:
+              labourId: { type: string }
+              status: { type: string, enum: [present, halfDay, absent] }
+    LabourAttendanceMarked:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        date: { type: string, format: date }
+        labourOnSite: { type: integer }
         records:
           type: array
           items:
             type: object
             properties:
-              workerId: { oneOf: [{ type: string }, { type: object }] }
-              status: { type: string, enum: [absent, present] }
+              labourId: { type: string }
+              status: { type: string, enum: [present, halfDay, absent] }
+    LabourAttendanceHistory:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        counts: { $ref: '#/components/schemas/LabourAttendanceCounts' }
+        records:
+          type: array
+          items:
+            type: object
+            properties:
+              _id: { type: string }
+              date: { type: string, format: date }
+              status: { type: string, enum: [present, halfDay, absent] }
+              wageType: { type: string, enum: [daily, monthly] }
+              wage: { type: number, description: The wage in force that day. }
+              earned: { type: number, nullable: true, description: Null for monthly labour, who earn by month. }
+    LabourPayables:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        labourOnSite: { type: integer, description: Present plus Half Day today. }
+        labour:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Labour'
+              - $ref: '#/components/schemas/LabourSummary'
+    LabourPayment:
+      type: object
+      properties:
+        _id: { type: string }
+        labourId: { type: string }
+        date: { type: string, format: date }
+        type: { type: string, enum: [daily, monthly, overtime, advance] }
+        amount: { type: number }
+        overtimeHours: { type: number, nullable: true }
+        overtimeRate: { type: number, nullable: true, description: The overtime wage used for this entry. }
+        remark: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    LabourPaymentInput:
+      type: object
+      required: [date, type, amount]
+      properties:
+        date: { type: string, format: date, description: Today or earlier. }
+        type: { type: string, enum: [daily, monthly, overtime, advance] }
+        amount: { type: number, description: More than 0. May be 0 for overtime., example: 1000 }
+        overtimeHours: { type: number, description: Required for overtime and not allowed for other types. }
+        remark: { type: string, maxLength: 500 }
+    LabourPayments:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/LabourPayment' }
+    LabourPaymentSaved:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        payment: { $ref: '#/components/schemas/LabourPayment' }
+        summary: { $ref: '#/components/schemas/LabourSummary' }
     ChatMessage:
       type: object
       additionalProperties: true
@@ -758,6 +918,7 @@ x-socket-io:
     - report:new
     - report:reviewed
     - attendance:updated
+    - labour:updated
     - misc:new
     - misc:updated
     - inventory:item-added
