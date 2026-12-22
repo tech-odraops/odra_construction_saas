@@ -1,0 +1,6 @@
+.engineer-actions__error {
+  margin: 0;
+  color: var(--palette-error-main);
+  font-size: var(--font-body-font-size);
+  overflow-wrap: anywhere;
+}

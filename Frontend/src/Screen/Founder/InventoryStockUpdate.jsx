@@ -80,7 +80,7 @@ export default function InventoryStockUpdate({
 
   return (
     <Box sx={{ display: "grid", gap: 1.5 }}>
-      <FormStepHeader eyebrow="Inventory" title="Update Stock" backLabel="Back to material list" backDisabled={saving} onBack={onBack} />
+      <FormStepHeader title="Update Stock" backLabel="Back to material list" backDisabled={saving} onBack={onBack} />
       <Paper component="form" onSubmit={submit} sx={{ ...surfaceSx, overflow: "hidden" }}>
         <Box sx={{
           display: "grid",

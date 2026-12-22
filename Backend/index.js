@@ -14,7 +14,7 @@ const cookieParser = require('cookie-parser');
 const reportRoute = require('./routes/reportsRoute');
 const projectRoute = require('./routes/projectRoutes');
 const siteMemberRoutes = require("./routes/siteMemberRoutes");
-const attendanceRoute = require('./routes/attendanceRoute');
+const labourRoutes = require('./routes/labourRoutes');
 const chatRouter = require('./routes/chatRouter');
 const workerRoutes = require('./routes/workerRoutes');
 const ChatMessage = require("./models/chatMessage");
@@ -34,6 +34,7 @@ const profileRoutes = require("./routes/profileRoutes");
 const assetRoutes = require("./routes/assetRoutes");
 const taskCategoryRoutes = require("./routes/taskCategoryRoutes");
 const taskUnitRoutes = require("./routes/taskUnitRoutes");
+const taskIssueTagRoutes = require("./routes/taskIssueTagRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const mongoose = require("mongoose");
 const Task = require("./models/Task");
@@ -465,7 +466,7 @@ app.use('/', messagePost);
 // using the project and report routes
 app.use('/projects', projectRoute);
 app.use('/reports', reportRoute);
-app.use('/attendance', attendanceRoute);
+app.use('/labour', labourRoutes);
 app.use('/chat', chatRouter);
 app.use('/workers', workerRoutes);
 app.use('/inventory', inventoryWorkflowRoute);
@@ -494,6 +495,9 @@ app.use("/task-categories", taskCategoryRoutes);
 
 // Task Unit Management
 app.use("/task-units", taskUnitRoutes);
+
+// Task Issue Tags (ready-made list plus custom tags)
+app.use("/task-issue-tags", taskIssueTagRoutes);
 
 // Task Management
 app.use("/tasks", taskRoutes);
@@ -524,10 +528,15 @@ httpServer.listen(port, () => {
     console.log("Connection to backend established")
 })
 
-// Overdue task alerts: start once the DB is connected (io already exists)
+// Overdue task alerts and PO payment reminders: start once the DB is
+// connected (io already exists)
 const { startOverdueTaskJob } = require("./jobs/overdueTaskJob");
+const { startPaymentReminderJob } = require("./jobs/paymentReminderJob");
 
 // connecting to database
 connectDb()
-    .then(() => startOverdueTaskJob(io))
-    .catch((err) => console.error("DB connection failed, overdue job not started:", err));
+    .then(() => {
+        startOverdueTaskJob(io);
+        startPaymentReminderJob(io);
+    })
+    .catch((err) => console.error("DB connection failed, scheduled jobs not started:", err));

@@ -161,7 +161,18 @@ export const fontSizing = {
   detailSectionTitleMobileFontSize: "1rem",
   detailValueMobileFontSize: "0.8125rem",
   detailLabelMobileFontSize: "0.6875rem",
+  formStepHeaderTitleMobileFontSize: "1.3rem",
   navbarAvatarMobileFontSize: "1rem",
+  landingWordmarkFontSize: "1.25rem",
+  landingHeadlineFontSize: "3.75rem",
+  landingHeadlineMobileFontSize: "2.5rem",
+  landingHeadlineLineHeight: "1.05",
+  landingHeadlineLetterSpacing: "-0.02em",
+  landingLeadFontSize: "1.125rem",
+  landingLeadMobileFontSize: "1rem",
+  landingLeadLineHeight: "1.6",
+  landingFeatureTitleFontSize: "1rem",
+  landingFeatureTextLineHeight: "1.5",
 };
 
 export const typography = {
@@ -232,6 +243,9 @@ export const sizing = {
   projectMobileRingSize: "4.5rem",
   projectOverviewDesktopRingSize: "6.5rem",
   materialCatalogListMaxHeight: "16rem",
+  // Task Filters page: height of the groups and options area, and width of the groups list.
+  taskFilterPanelHeight: "22rem",
+  taskFilterPanelNavWidth: "10rem",
   materialCatalogListLayer: "10",
   tooltipMaxWidth: "16rem",
   tooltipPaddingBlock: "0.375rem",
@@ -395,6 +409,10 @@ export const sizing = {
   purchaseOrderSummaryMinWidth: "18.75rem",
   purchaseOrderGap: "0.75rem",
   purchaseOrderMaterialAvatarSize: "3.75rem",
+  siteMemberAvatarSize: "2.75rem",
+  siteMemberAvatarItemWidth: "4.5rem",
+  siteMemberAvatarRingWidth: "0.125rem",
+  siteMemberMenuWidth: "17rem",
   roundIconButtonPadding: "0.3125rem",
   roundIconButtonRadius: "50%",
   dashboardStatIconSize: "2.5rem",
@@ -432,6 +450,23 @@ export const sizing = {
   notificationCenterBadgePaddingInline: "0.3125rem",
   notificationCenterBadgeOffset: "0.25rem",
   notificationCenterStatePadding: "1.5rem",
+  landingHeaderPaddingBlock: "1.125rem",
+  landingHeroPaddingBlock: "6rem",
+  landingHeroMobilePaddingBlock: "2rem",
+  landingHeroGap: "1.5rem",
+  landingHeroActionsGap: "1.5rem",
+  landingCopyMaxWidth: "36rem",
+  landingLeadMaxWidth: "30rem",
+  landingHeroSketchWidth: "62%",
+  landingHeroSketchFadeStop: "22%",
+  landingMobileSketchHeight: "18rem",
+  landingMobileSketchFadeStop: "12%",
+  landingFeaturePaddingBlock: "2.5rem",
+  landingFeatureGap: "1.5rem",
+  landingFeatureItemGap: "1rem",
+  landingFeatureIconSize: "2.75rem",
+  landingFeatureIconRadius: "0.5rem",
+  landingFooterPaddingBlock: "1.25rem",
 };
 
 export const colors = {
@@ -569,6 +604,13 @@ export const colors = {
   notificationCenterShadow: "0 1rem 2.5rem rgba(15, 23, 42, 0.16)",
   notificationCenterUnreadSurface: "#fff7f2",
   notificationCenterMutedText: "#6b7280",
+  landingText: "#1a1a1a",
+  landingBodyText: "#4b5563",
+  landingMutedText: "#6b7280",
+  landingBorder: "#ececec",
+  landingSurface: "#ffffff",
+  landingFeatureSurface: "#f7f7f8",
+  landingAccentTint: "#feede5",
 };
 
 export const motion = {
@@ -577,6 +619,8 @@ export const motion = {
   spinDuration: "2.8s",
   skeletonWaveDuration: "1.6s",
   reducedMotionDuration: "0.01ms",
+  // How long a live notification pop-up stays before it closes itself (ms).
+  notificationPopupDurationMs: 6000,
   easing: "ease",
   linearEasing: "linear",
 };

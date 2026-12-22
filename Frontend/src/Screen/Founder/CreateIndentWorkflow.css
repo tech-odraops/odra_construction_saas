@@ -184,20 +184,4 @@
     outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
     outline-offset: var(--control-focus-outline-offset);
   }
-
-  .create-indent__attach-box {
-    display: grid;
-    justify-items: center;
-    gap: var(--bottom-nav-item-gap);
-    padding: var(--dashboard-gap);
-    text-align: center;
-    border: var(--dashboard-border-width) dashed var(--color-dashboard-border);
-    border-radius: var(--dashboard-container-radius);
-  }
-
-  .create-indent__attach-title {
-    color: var(--palette-primary-main);
-    font-weight: var(--font-weight-semibold);
-    opacity: 0.6;
-  }
 }

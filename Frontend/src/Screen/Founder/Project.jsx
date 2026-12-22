@@ -76,7 +76,7 @@ export default function Project() {
             <Typography component="p" className="projects-subtitle">{t("project.manage_projects")}</Typography>
           </div>
           <Button className="projects-add-button" component={Link} to="/founder/add-project" startIcon={<AddIcon />}>
-            Add New Project
+            Add Project
           </Button>
         </header>
 

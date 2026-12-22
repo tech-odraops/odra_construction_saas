@@ -11,6 +11,8 @@ import ProjectOverviewMobile from './ProjectOverviewMobile';
 import ManageSiteMembersMobile from './ManageSiteMembersMobile';
 import EditProjectDialog from './EditProjectDialog';
 import Button from '../../Components/atoms/Button/Button';
+import Input from '../../Components/atoms/Input/Input';
+import DialogAtom from '../../Components/atoms/Dialog/Dialog';
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import ChatModal from '../../Components/ChatModal';
@@ -40,16 +42,16 @@ import MaterialPage from "./Material";
 import ProjectAttendance from "./ProjectAttendance";
 import ComingSoon from "../../Components/molecules/ComingSoon/ComingSoon";
 import PageLoader from "../../Components/PageLoader";
-import {
-  getLastVisitedProjectTab,
-  saveLastVisitedProjectTab
-} from "../../utils/projectDetailsTabStorage";
 import TaskCategoriesManager from "./TaskCategoriesManager";
+import TaskFilterPanel from "./TaskFilterPanel";
+import { countTaskFilters } from "./taskFilters";
+import SiteEngineerAvatars from "./SiteEngineerAvatars";
 import {
   createTask,
   deleteTask,
   getTask,
   getTaskCategories,
+  getTaskIssueTags,
   getTasks,
   getTaskUnits,
   updateTask,
@@ -102,8 +104,12 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const linkedTaskId = searchParams.get("taskId");
   const linkedTab = searchParams.get("tab");
   const linkedChat = searchParams.get("chat") === "1";
+  const linkedMaterialParam = searchParams.get("materialId");
+  const linkedLocationParam = searchParams.get("locationId");
+  const linkedReviewParam = searchParams.get("review") === "1";
+  // A material notification (e.g. a delete request) opens that material in the Material tab.
+  const [linkedMaterial, setLinkedMaterial] = useState(null);
   const currentUserId = useSelector(selectUserId);
-  const tabRole = isSiteEngineer ? "site-engineer" : "founder";
   const [openMiscModal, setOpenMiscModal] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState(false);
   const [tasks, setTasks] = useState([]);
@@ -129,7 +135,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   });
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(() => getLastVisitedProjectTab(id, tabRole));
+  const [activeTab, setActiveTab] = useState("Overview");
   const [openWageModal, setOpenWageModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
@@ -151,6 +157,10 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [categoryAnchor, setCategoryAnchor] = useState(null);
   const [categoryDraft, setCategoryDraft] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState([]);
+  const [issueTags, setIssueTags] = useState([]);
+  const [tagFilter, setTagFilter] = useState([]);
+  // Which group the Filters page opens on; null while it's closed.
+  const [filterPanelGroup, setFilterPanelGroup] = useState(null);
   const socketRef = useRef(null);
   const railRef = useRef(null);
   const [socket, setSocket] = useState(null);
@@ -175,12 +185,12 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
-    saveLastVisitedProjectTab(id, tabRole, tab);
   };
 
+  // Opening a project always starts on Overview; only a deep link (?tab=) picks another tab.
   useEffect(() => {
-    setActiveTab(getLastVisitedProjectTab(id, tabRole));
-  }, [id, tabRole]);
+    setActiveTab("Overview");
+  }, [id]);
 
   // Keep the active tab visible when the tab bar scrolls on small screens.
   useEffect(() => {
@@ -194,14 +204,28 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     if (!linkedTab) return;
     if (actionTabs.some((tab) => tab.label === linkedTab)) {
       setActiveTab(linkedTab);
-      saveLastVisitedProjectTab(id, tabRole, linkedTab);
     }
     setSearchParams((params) => {
       const next = new URLSearchParams(params);
       next.delete("tab");
       return next;
     }, { replace: true });
-  }, [linkedTab, id, tabRole, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linkedTab, id, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!linkedMaterialParam) return;
+    setLinkedMaterial({ materialId: linkedMaterialParam, locationId: linkedLocationParam || "", openActions: linkedReviewParam });
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      // Also drop "tab": this runs after the tab link above and would put it back.
+      next.delete("tab");
+      next.delete("materialId");
+      next.delete("locationId");
+      next.delete("review");
+      return next;
+    }, { replace: true });
+  }, [linkedMaterialParam, linkedLocationParam, linkedReviewParam, setSearchParams]);
+  const clearLinkedMaterial = useCallback(() => setLinkedMaterial(null), []);
 
   // Chat push: the chat opens from the link, then the flag is dropped from the URL.
   const clearLinkedChat = useCallback(() => {
@@ -276,9 +300,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       || scheduleFilter.some((option) => isDueWithinDays(task, scheduleDays[option]));
     const matchesStatus = !statusFilter.length || statusFilter.includes(task.status);
     const matchesCategory = !categoryFilter.length || categoryFilter.includes(task.category);
+    // A task matches when at least one of its issues carries a chosen tag.
+    const matchesTags = !tagFilter.length || (task.issueTags || []).some((tag) => tagFilter.includes(tag));
     const query = taskSearch.trim().toLowerCase();
     const matchesSearch = !query || `${task.taskNumber} ${task.title}`.toLowerCase().includes(query);
-    return matchesQuick && matchesSchedule && matchesStatus && matchesCategory && matchesSearch;
+    return matchesQuick && matchesSchedule && matchesStatus && matchesCategory && matchesTags && matchesSearch;
   });
 
   const openTask = async (task, { update = false } = {}) => {
@@ -309,6 +335,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           : { label: `${task.progress}%`, tone: "orange", variant: "compact" },
         ...(task.openIssueCount > 0
           ? [{ label: `${task.openIssueCount} Open issue${task.openIssueCount === 1 ? "" : "s"}`, tone: "red", variant: "compact" }]
+          : []),
+        ...(task.deletionRequest?.requestedAt
+          ? [{ label: "Delete requested", tone: "red", variant: "compact" }]
           : []),
       ],
       details: [
@@ -378,8 +407,46 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
       })
       .catch((error) => toast.error(error.response?.data?.message || "Could not load task categories and units."))
       .finally(() => { if (active) setTaskMetaLoading(false); });
+    // The Tags filter still works from the tasks' own tags if this fails.
+    getTaskIssueTags()
+      .then((tags) => { if (active) setIssueTags(tags.map((tag) => tag.name)); })
+      .catch(() => {});
     return () => { active = false; };
   }, [id]);
+
+  const tagOptions = Array.from(new Set([...issueTags, ...allTasks.flatMap((task) => task.issueTags || [])]))
+    .sort((first, second) => first.localeCompare(second));
+  const categoryOptions = Array.from(new Set([...taskCategories.map((category) => category.name), ...allTasks.map((task) => task.category).filter(Boolean)]));
+
+  // The Filters page shows the same filters as the chips above the task list.
+  const toOptions = (values) => values.map((value) => ({ value, label: value }));
+  const taskFilterGroups = [
+    { key: "quick", label: "Quick filters", options: toOptions(["In Progress", "Delayed", "Task open issue"]) },
+    { key: "schedule", label: "Schedule", options: [
+      { value: "today", label: "Today" },
+      { value: "next3", label: "Next 3 days" },
+      { value: "next7", label: "Next 7 days" },
+    ] },
+    { key: "status", label: "Status", options: toOptions(["Pending", "In Progress", "Completed"]) },
+    { key: "category", label: "Category", options: toOptions(categoryOptions), emptyText: "No categories yet." },
+    { key: "tags", label: "Tags", options: toOptions(tagOptions), emptyText: "No issue tags yet." },
+  ];
+  const appliedTaskFilters = {
+    quick: quickFilters,
+    schedule: scheduleFilter,
+    status: statusFilter,
+    category: categoryFilter,
+    tags: tagFilter,
+  };
+  const activeTaskFilterCount = countTaskFilters(appliedTaskFilters);
+  const applyTaskFilters = (filters) => {
+    setQuickFilters(filters.quick);
+    setScheduleFilter(filters.schedule);
+    setStatusFilter(filters.status);
+    setCategoryFilter(filters.category);
+    setTagFilter(filters.tags);
+    setFilterPanelGroup(null);
+  };
 
   const renderTasksSection = () => (
     <Box sx={{ width: "100%", pt: 1 }}>
@@ -433,8 +500,17 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, ml: "auto" }}>
           <Box
+            component="button"
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={Boolean(filterPanelGroup)}
+            aria-label={activeTaskFilterCount ? `Filters, ${activeTaskFilterCount} selected` : "Filters"}
+            onClick={() => setFilterPanelGroup("quick")}
+            className={activeTaskFilterCount ? "task-filter-button task-filter-button--active" : "task-filter-button"}
             sx={{
               display: "inline-flex",
+              position: "relative",
+              p: 0,
               alignItems: "center",
               justifyContent: "center",
               width: 42,
@@ -455,6 +531,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             }}
           >
             <FilterAltOutlinedIcon sx={{ fontSize: 22, color: "#374151" }} />
+            {activeTaskFilterCount > 0 && <span className="task-filter-button__count" aria-hidden="true">{activeTaskFilterCount}</span>}
           </Box>
 
           <Box
@@ -558,19 +635,21 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           </Box>
           );
         })}
-        {["Schedule", "Status", "Category"].map((filter) => (
+        {["Schedule", "Status", "Category", "Tags"].map((filter) => (
           <Box
             key={filter}
             component="button"
             type="button"
             aria-haspopup="dialog"
-            aria-expanded={filter === "Schedule" ? Boolean(scheduleAnchor) : filter === "Status" ? Boolean(statusAnchor) : Boolean(categoryAnchor)}
+            aria-expanded={filter === "Schedule" ? Boolean(scheduleAnchor) : filter === "Status" ? Boolean(statusAnchor) : filter === "Tags" ? filterPanelGroup === "tags" : Boolean(categoryAnchor)}
             onClick={filter === "Schedule" ? (event) => {
               setScheduleDraft(scheduleFilter);
               setScheduleAnchor(event.currentTarget);
             } : filter === "Status" ? (event) => {
               setStatusDraft(statusFilter);
               setStatusAnchor(event.currentTarget);
+            } : filter === "Tags" ? () => {
+              setFilterPanelGroup("tags");
             } : (event) => {
               setCategoryDraft(categoryFilter);
               setCategoryAnchor(event.currentTarget);
@@ -600,6 +679,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               {filter === "Schedule" && scheduleFilter.length > 0 ? ` (${scheduleFilter.length})` : ""}
               {filter === "Status" && statusFilter.length > 0 ? ` (${statusFilter.length})` : ""}
               {filter === "Category" && categoryFilter.length > 0 ? ` (${categoryFilter.length})` : ""}
+              {filter === "Tags" && tagFilter.length > 0 ? ` (${tagFilter.length})` : ""}
             </Box>
             <Box component="span" sx={{ width: { xs: 18, md: 22 }, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#111827", fontSize: 12, borderLeft: "1px solid #e5e7eb", height: "100%" }}>
               <ExpandMoreOutlinedIcon sx={{ fontSize: 16 }} />
@@ -683,7 +763,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           slotProps={{ paper: { className: "task-schedule-popover task-category-popover" } }}
         >
           <Box className="task-schedule-popover__options task-category-popover__options" role="group" aria-label="Task category filters">
-            {Array.from(new Set([...taskCategories.map((category) => category.name), ...allTasks.map((task) => task.category).filter(Boolean)])).map((option) => (
+            {categoryOptions.map((option) => (
               <label className="task-schedule-option" key={option}>
                 <Checkbox
                   checked={categoryDraft.includes(option)}
@@ -719,6 +799,15 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
           <ListItemCardList sections={[{ name: "", items: visibleTasks.map(toTaskCard) }]} />
         )}
       </Box>
+
+      <TaskFilterPanel
+        open={Boolean(filterPanelGroup)}
+        initialGroup={filterPanelGroup}
+        groups={taskFilterGroups}
+        filters={appliedTaskFilters}
+        onClose={() => setFilterPanelGroup(null)}
+        onApply={applyTaskFilters}
+      />
 
       <BottomActionBar aria-label="Task actions" floatingOnPhone>
         <Button variant="contained" size="compact" startIcon={<AddOutlinedIcon />} onClick={() => setShowCreateTask(true)}>Add Task</Button>
@@ -1076,6 +1165,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                     }));
                     fetchProject();
                   }}
+                  onMembersChanged={fetchProject}
                   onInvite={() => setOpenInviteDialog(true)}
                 />
               )}
@@ -1098,24 +1188,27 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 Search for an active Site Engineer in your organization and assign them to this project. New members must activate their account before they can be assigned.
               </Typography>
 
-              <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 1.5, mb: 2 }}>
-                <TextField
-                  fullWidth
-                  size="small"
-                  label="Search Site Engineers"
-                  placeholder="Enter name or email"
+              <div className="project-members__search">
+                <Input
+                  size="free"
+                  type="search"
+                  icon="search"
+                  aria-label="Search Site Engineers"
+                  placeholder="Search site engineers by name or email"
                   value={memberSearch}
                   onChange={(event) => searchSiteMembers(event.target.value)}
-                  inputProps={{ maxLength: 100 }}
+                  maxLength={100}
+                  autoComplete="off"
                 />
                 <Button
                   variant="outlined"
+                  icon="plus-math"
                   className="project-members-invite"
                   onClick={() => setOpenInviteDialog(true)}
                 >
-                  + Invite New Member
+                  Invite New Member
                 </Button>
-              </Box>
+              </div>
 
               {memberSearchLoading && <CircularProgress size={24} sx={{ mb: 1 }} />}
 
@@ -1158,39 +1251,13 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 </Box>
               )}
 
-              <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, backgroundColor: "#f8fafc" }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  Currently assigned site engineers
-                </Typography>
-                {assignedSiteEngineers.length > 0 ? (
-                  <Box component="ul" sx={{ mt: 0.75, mb: 0, pl: 2.5 }}>
-                    {assignedSiteEngineers.map((engineer, index) => (
-                      <li key={typeof engineer === "object" ? engineer?._id || index : engineer}>
-                        <Typography component="span" variant="body2" sx={{ fontWeight: 500 }}>
-                          {typeof engineer === "object" ? engineer?.name || "Site Engineer" : "Site Engineer"}
-                        </Typography>
-                        {typeof engineer === "object" && engineer?.email && (
-                          <>
-                            {" — "}
-                            <Typography
-                              component="a"
-                              variant="body2"
-                              href={`mailto:${engineer.email}`}
-                              sx={{ color: "text.secondary", overflowWrap: "anywhere", textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
-                            >
-                              {engineer.email}
-                            </Typography>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </Box>
-                ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                    No site engineers assigned yet.
-                  </Typography>
-                )}
-              </Box>
+              <div className="project-members__assigned">
+                <div className="project-members__assigned-header">
+                  <h3 className="project-members__assigned-title">Assigned Site Engineers ({assignedSiteEngineers.length})</h3>
+                  {assignedSiteEngineers.length > 0 && <span className="project-members__hint">Click an engineer for options</span>}
+                </div>
+                <SiteEngineerAvatars projectId={id} engineers={assignedSiteEngineers} onChanged={fetchProject} />
+              </div>
             </Box>}
 
 
@@ -1243,6 +1310,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               categories={taskCategories}
               units={taskUnits}
               canDelete={!isSiteEngineer}
+              canRequestDelete={isSiteEngineer && (selectedTask.assignees || []).some((person) => String(person?._id || person) === String(currentUserId))}
+              canReviewDeletion={!isSiteEngineer}
               canRemoveAssignees={!isSiteEngineer}
               onAddMembers={isSiteEngineer ? undefined : () => setOpenInviteDialog(true)}
               canEdit={!isSiteEngineer || (selectedTask.assignees || []).some((person) => String(person?._id || person) === String(currentUserId))}
@@ -1255,13 +1324,18 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
                 if (changes && Object.keys(changes).length && !isFullTaskSnapshot && !isProgressSnapshot) await updateTask(selectedTask._id, changes);
                 const refreshedTask = isFullTaskSnapshot ? changes : await getTask(selectedTask._id);
                 setSelectedTask(refreshedTask);
-                setTasks((current) => current.map((task) => task._id === refreshedTask._id ? refreshedTask : task));
+                // Keep list-only fields (open issue count, issue tags) the detail endpoint doesn't send.
+                setTasks((current) => current.map((task) => task._id === refreshedTask._id ? { ...task, ...refreshedTask } : task));
               }}
               onDeleteTask={async () => {
                 await deleteTask(selectedTask._id);
                 setTasks((current) => current.filter((task) => task._id !== selectedTask._id));
                 setSelectedTask(null);
                 toast.success("Task deleted successfully.");
+              }}
+              onTaskDeleted={() => {
+                setTasks((current) => current.filter((task) => task._id !== selectedTask._id));
+                setSelectedTask(null);
               }}
             />
           ) : renderTasksSection()
@@ -1275,7 +1349,16 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         //     />
         //   </Box>
         ) : activeTab === "Material" ? (
-          <MaterialPage embedded projectId={id} projectName={project?.title} socket={socket} />
+          <MaterialPage
+            embedded
+            projectId={id}
+            projectName={project?.title}
+            socket={socket}
+            linkedMaterialId={linkedMaterial?.materialId || ""}
+            linkedLocationId={linkedMaterial?.locationId || ""}
+            linkedOpenActions={Boolean(linkedMaterial?.openActions)}
+            onLinkedMaterialHandled={clearLinkedMaterial}
+          />
         ) : activeTab === "Attendance" ? (
           <ProjectAttendance projectId={id} project={project} isSiteEngineer={isSiteEngineer} socket={socket} />
         ) : activeTab !== "Overview" ? (
@@ -1329,65 +1412,63 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
         </Dialog>
       )}
 
-      {!isSiteEngineer && <Dialog
+      {!isSiteEngineer && <DialogAtom
         open={openInviteDialog}
         onClose={() => {
           if (!sendingInvite) setOpenInviteDialog(false);
         }}
-        fullWidth
-        maxWidth="sm"
+        title="Invite New Site Member"
+        closeLabel="Close"
+        closeDisabled={sendingInvite}
+        actions={
+          <Button
+            type="submit"
+            form="invite-site-member-form"
+            variant="contained"
+            disabled={sendingInvite}
+            state={sendingInvite ? "running" : undefined}
+          >
+            Send Invitation
+          </Button>
+        }
       >
-        <DialogTitle>Invite New Site Member</DialogTitle>
-        <Box component="form" onSubmit={inviteSiteMember}>
-          <DialogContent>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              An activation email will be sent. This member will become selectable for project assignment after activating their account.
-            </Typography>
-            <TextField
-              fullWidth
-              required
-              margin="normal"
-              label="Full name"
-              value={inviteName}
-              onChange={(event) => setInviteName(event.target.value)}
-              inputProps={{ maxLength: 100 }}
-            />
-            <TextField
-              fullWidth
-              required
-              margin="normal"
-              type="email"
-              label="Email address"
-              value={inviteEmail}
-              onChange={(event) => setInviteEmail(event.target.value)}
-              inputProps={{ maxLength: 254 }}
-            />
-            <TextField
-              fullWidth
-              required
-              select
-              margin="normal"
-              label="Role"
-              value={inviteRole}
-              onChange={(event) => setInviteRole(event.target.value)}
-            >
-              <MenuItem value="Site Engineer">Site Engineer</MenuItem>
-              <MenuItem value="Site Supervisor">Site Supervisor</MenuItem>
-            </TextField>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button
-              onClick={() => setOpenInviteDialog(false)}
-              disabled={sendingInvite}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" variant="contained" disabled={sendingInvite}>
-              {sendingInvite ? "Sending..." : "Send Invitation"}
-            </Button>
-          </DialogActions>
-        </Box>
-      </Dialog>}
+        <form id="invite-site-member-form" className="project-members-invite-form" onSubmit={inviteSiteMember}>
+          <p className="project-members-invite-form__note">
+            An activation email will be sent. This member will become selectable for project assignment after activating their account.
+          </p>
+          <Input
+            size="free"
+            required
+            label="Full name"
+            value={inviteName}
+            onChange={(event) => setInviteName(event.target.value)}
+            maxLength={100}
+            disabled={sendingInvite}
+          />
+          <Input
+            size="free"
+            required
+            type="email"
+            label="Email address"
+            value={inviteEmail}
+            onChange={(event) => setInviteEmail(event.target.value)}
+            maxLength={254}
+            disabled={sendingInvite}
+          />
+          <Input
+            size="free"
+            required
+            select
+            label="Role"
+            value={inviteRole}
+            onChange={(event) => setInviteRole(event.target.value)}
+            disabled={sendingInvite}
+          >
+            <option value="Site Engineer">Site Engineer</option>
+            <option value="Site Supervisor">Site Supervisor</option>
+          </Input>
+        </form>
+      </DialogAtom>}
 
       {!isSiteEngineer && openEditModal && <EditProjectDialog
         project={project}

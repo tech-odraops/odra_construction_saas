@@ -1,0 +1,11 @@
+/* Create / edit indent dialog */
+.material-indent-dialog__field {
+  display: grid;
+  gap: var(--detail-section-gap);
+}
+
+.material-indent-dialog__hint {
+  margin: 0;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}

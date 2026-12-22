@@ -20,8 +20,8 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
   const [additionalDiscount, setAdditionalDiscount] = React.useState("0");
   const [roundOff, setRoundOff] = React.useState(false);
   const [vendor, setVendor] = React.useState("");
-  const [deliveryMode, setDeliveryMode] = React.useState("site");
   const [deliveryDate, setDeliveryDate] = React.useState("");
+  const [expectedPaymentDate, setExpectedPaymentDate] = React.useState("");
   const [deliveryAddress, setDeliveryAddress] = React.useState(item.locationId?.address || "");
   const [billingAddressId, setBillingAddressId] = React.useState("");
   const [remarks, setRemarks] = React.useState("");
@@ -111,8 +111,10 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
       status: "open",
       termsAccepted: true,
       vendorId: vendor,
-      deliverTo: deliveryMode === "vendor" ? "vendor_address" : "site",
+      deliverTo: "site",
       deliveryDate,
+      // Optional; the Founder is reminded 3 days before.
+      ...(expectedPaymentDate ? { expectedPaymentDate } : {}),
       deliveryAddress: deliveryAddress.trim(),
       billingAddressId,
       // Only send an ID the user changed; otherwise the server assigns the next one.
@@ -172,10 +174,10 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
       onCreateVendor={createVendor}
       onCreateBillingAddress={createBillingAddress}
       saving={saving}
-      deliveryMode={deliveryMode}
-      setDeliveryMode={setDeliveryMode}
       deliveryDate={deliveryDate}
       setDeliveryDate={setDeliveryDate}
+      expectedPaymentDate={expectedPaymentDate}
+      setExpectedPaymentDate={setExpectedPaymentDate}
       deliveryAddress={deliveryAddress}
       setDeliveryAddress={setDeliveryAddress}
       billingAddressId={billingAddressId}

@@ -11,6 +11,7 @@ import Popup from "./Components/atoms/Popup/Popup";
 import usePopup from "./contexts/usePopup";
 import { createAuthenticatedSocket } from "./utils/socket";
 import { INBOX_EVENT } from "./services/notificationCenterService";
+import { motion } from "./shared-theme/themePrimitives";
 
 const Home = lazy(() => import("./Screen/Home"));
 const Login = lazy(() => import("./Screen/Login"));
@@ -26,7 +27,6 @@ const FounderWorkers = lazy(() => import("./Screen/Founder/FounderWorkers"));
 const AssignWorker = lazy(() => import("./Screen/Founder/AssignWorker"));
 const ProjectInventory = lazy(() => import("./Screen/Founder/ProjectInventory"));
 const InventoryHistory = lazy(() => import("./Screen/Founder/InventoryHistory"));
-const Material = lazy(() => import("./Screen/Founder/Material"));
 const Gallery = lazy(() => import("./Screen/Founder/Gallery"));
 import ActivateAccount from './Screen/ActivateAccount'
 const MyProjects = lazy(() => import("./Screen/SiteEngineer/MyProjects"));
@@ -94,7 +94,8 @@ function NotificationHandler() {
         variant: "error",
         title: "Task overdue",
         message: `${[payload.taskNumber || "Task", payload.title].filter(Boolean).join(" · ")} has passed its end date.`,
-        duration: 0,
+        duration: motion.notificationPopupDurationMs,
+        closeIcon: "close",
         // Ignore clicks on the dismiss button, which bubble up to the popup.
         onClick: (event) => {
           if (event.target.closest?.(".popup__close")) return;
@@ -112,6 +113,8 @@ function NotificationHandler() {
         variant: "success",
         title: payload.title,
         message: payload.body || "",
+        duration: motion.notificationPopupDurationMs,
+        closeIcon: "close",
         onClick: (event) => {
           if (event.target.closest?.(".popup__close")) return;
           if (payload.url) navigate(payload.url);
@@ -175,8 +178,13 @@ function NotificationHandler() {
         variant: "success",
         title,
         message: body,
-        duration: 0,
-        onClick: () => targetUrl && navigate(targetUrl),
+        duration: motion.notificationPopupDurationMs,
+        closeIcon: "close",
+        // Ignore clicks on the close button, which bubble up to the popup.
+        onClick: (event) => {
+          if (event.target.closest?.(".popup__close")) return;
+          if (targetUrl) navigate(targetUrl);
+        },
       });
     });
 
@@ -255,7 +263,8 @@ function App() {
             <Route path="/reset-password" element={<Login />} />
             <Route element={<ProtectedRoleLayout />}>
               <Route path="/founder/home" element={<HomeDashboard />} />
-              <Route path="/founder/material" element={<Material />} />
+              {/* Material lives in each project's Material tab; old links land on the project list. */}
+              <Route path="/founder/material" element={<Navigate to="/founder/project" replace />} />
               <Route path="/founder/organization-profile" element={<OrganizationProfile />} />
               <Route path="/founder/edit-organization-profile" element={<OrganizationProfile />} />
               <Route path="/organization-profile" element={<OrganizationProfile />} />

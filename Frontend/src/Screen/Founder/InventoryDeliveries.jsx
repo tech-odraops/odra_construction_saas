@@ -196,6 +196,21 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
     }
   };
 
+  const markOrderSent = async (purchaseOrder) => {
+    try {
+      const { data } = await axios.patch(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}/sent`);
+      const vendorStatus = data.purchaseOrder?.vendorStatus || "sent";
+      setPurchaseOrders((orders) => orders.map((order) => (order._id === purchaseOrder._id ? { ...order, vendorStatus } : order)));
+      if (selectedId === purchaseOrder._id) setDetailReloadKey((key) => key + 1);
+    } catch (requestError) {
+      showPopup({
+        variant: "error",
+        title: "Shared, but not marked as sent",
+        message: requestError.response?.data?.message || "The PDF was shared, but the purchase order still shows Not sent to Vendor. Please refresh and try again."
+      });
+    }
+  };
+
   const shareOrder = async (purchaseOrder) => {
     if (!purchaseOrder || actionBusy) return;
     setActionBusy(true);
@@ -206,6 +221,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       setActionsOrder(null);
       if (result === "downloaded") {
         showPopup({ variant: "success", title: "Purchase order downloaded", message: `${purchaseOrder.poNumber} has been saved as a PDF.` });
+      }
+      // Sharing the PDF is how the PO reaches the vendor, so mark it as sent.
+      if (result === "shared" && data.purchaseOrder.status === "open" && data.purchaseOrder.vendorStatus !== "sent") {
+        await markOrderSent(purchaseOrder);
       }
     } catch (requestError) {
       showPopup({
@@ -307,6 +326,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
                   <Value label="Vendor" value={vendor.name || "—"} />
                   <Value label="Vendor Contact" value={vendor.contactName || vendor.phone || "—"} sub={vendor.contactName && vendor.phone ? vendor.phone : undefined} />
                   <Value label="Expected on" value={formatDate(order.deliveryDate)} />
+                  <Value label="Payment due" value={formatDate(order.expectedPaymentDate)} />
                   <Value label="Site POC" loading={awaitingDetail} value={order.sitePOC?.name || "—"} />
                   <Value label="Office POC" loading={awaitingDetail} value={order.officePOC?.name || "—"} />
                   <Value wide label="Created By" value={order.createdBy?.name ? `${order.createdBy.name} | ${formatDateTime(order.createdAt)}` : "—"} />

@@ -97,7 +97,6 @@ export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
       <div className="po-step__inner">
         <FormStepHeader
           card
-          eyebrow="Attendance / Add Worker"
           title="Create New Labour"
           backLabel="Back to attendance"
           backDisabled={saving}

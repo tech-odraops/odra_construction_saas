@@ -150,7 +150,7 @@ export default function InventorySelectorModal({
           OTHER INVENTORIES
         </Typography>
         <Box sx={{ display: "flex", gap: 0.75, px: 1, mb: 1 }}>
-          {["Subcontractor", "Team Member"].map((category) => (
+          {["Team Member"].map((category) => (
             <Chip
               key={category}
               label={category}
@@ -218,11 +218,6 @@ export default function InventorySelectorModal({
               );
             })}
           </>
-        )}
-        {inventoryCategory === "Subcontractor" && (
-          <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 1 }}>
-            No subcontractor inventories are available for this project.
-          </Typography>
         )}
       </DialogContent>
     </Dialog>

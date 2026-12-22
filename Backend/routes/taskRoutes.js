@@ -11,6 +11,7 @@ const {
     validateCreateTask,
     validateGetTasks,
     validateTaskId,
+    validateTaskDeletionRequest,
     validateUpdateTask,
     validateAddTaskAssignees,
     validateRemoveTaskAssignee,
@@ -30,6 +31,9 @@ const {
     getTaskById,
     updateTask,
     deleteTask,
+    requestTaskDeletion,
+    approveTaskDeletion,
+    rejectTaskDeletion,
     addTaskAssignees,
     removeTaskAssignee,
     createTaskProgress,
@@ -280,7 +284,7 @@ router.patch(
  * /tasks/{id}:
  *   delete:
  *     summary: Permanently delete a task
- *     description: Permanently deletes a task and its related progress records, issues, activity history and S3 attachments.
+ *     description: Permanently deletes a task and its related progress records, issues, activity history and S3 attachments. Only the project's Founder can delete directly; Site Engineers get 403 and must use POST /tasks/{id}/deletion-request.
  *     tags: [Task Management]
  *     security:
  *       - cookieAuth: []
@@ -312,6 +316,122 @@ router.delete(
     validateTaskId,
     handleTaskValidationErrors,
     deleteTask
+);
+
+
+/**
+ * @swagger
+ * /tasks/{id}/deletion-request:
+ *   post:
+ *     summary: Ask the Founder to delete a task
+ *     description: A Site Engineer assigned to the task sends a delete request with a reason. The Founder is notified and can approve or reject it. Site Engineers can't delete tasks directly.
+ *     tags: [Task Management]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [reason]
+ *             properties:
+ *               reason:
+ *                 type: string
+ *                 maxLength: 500
+ *     responses:
+ *       200:
+ *         description: Delete request sent; returns the task with deletionRequest set
+ *       400:
+ *         description: Reason missing or too long
+ *       403:
+ *         description: Not a Site Engineer assigned to this task
+ *       404:
+ *         description: Task not found
+ *       409:
+ *         description: A delete request is already waiting
+ */
+router.post(
+    "/:id/deletion-request",
+    authen,
+    validateRoles(["Site Engineer"]),
+    validateTaskDeletionRequest,
+    handleTaskValidationErrors,
+    requestTaskDeletion
+);
+
+
+/**
+ * @swagger
+ * /tasks/{id}/deletion-request/approve:
+ *   post:
+ *     summary: Approve a task delete request
+ *     description: The Founder approves a Site Engineer's delete request. The task and all its records are permanently deleted and the Site Engineer is notified.
+ *     tags: [Task Management]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Task deleted
+ *       403:
+ *         description: Only the project's Founder can review requests
+ *       404:
+ *         description: Task not found
+ *       409:
+ *         description: The task has no delete request
+ *       502:
+ *         description: S3 attachment deletion failed
+ * /tasks/{id}/deletion-request/reject:
+ *   post:
+ *     summary: Reject a task delete request
+ *     description: The Founder rejects the request. The request is cleared and the Site Engineer is notified.
+ *     tags: [Task Management]
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Request cleared; returns the task
+ *       403:
+ *         description: Only the project's Founder can review requests
+ *       404:
+ *         description: Task not found
+ *       409:
+ *         description: The task has no delete request
+ */
+router.post(
+    "/:id/deletion-request/approve",
+    authen,
+    validateRoles(["Founder"]),
+    validateTaskId,
+    handleTaskValidationErrors,
+    approveTaskDeletion
+);
+
+router.post(
+    "/:id/deletion-request/reject",
+    authen,
+    validateRoles(["Founder"]),
+    validateTaskId,
+    handleTaskValidationErrors,
+    rejectTaskDeletion
 );
 
 
@@ -709,13 +829,14 @@ router.delete(
  *                 type: string
  *               tags:
  *                 type: array
+ *                 description: Names from GET /task-issue-tags. Custom tags are rejected.
  *                 items:
  *                   type: string
  *     responses:
  *       201:
  *         description: Task issue created successfully
  *       400:
- *         description: Validation failed or invalid assignee
+ *         description: Validation failed, invalid assignee, or a tag that is not on the organization's list
  *       403:
  *         description: Unauthorized task access
  *       404:
@@ -861,13 +982,14 @@ router.get(
  *                 nullable: true
  *               tags:
  *                 type: array
+ *                 description: Names from GET /task-issue-tags. Custom tags are rejected.
  *                 items:
  *                   type: string
  *     responses:
  *       200:
  *         description: Issue updated successfully
  *       400:
- *         description: Validation failed
+ *         description: Validation failed, or a tag that is not on the organization's list
  *       403:
  *         description: Access denied
  *       404:

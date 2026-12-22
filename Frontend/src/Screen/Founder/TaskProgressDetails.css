@@ -1,0 +1,11 @@
+/* Edit Task Details: the form sits in the Dialog body, with the same spacing between fields. */
+.task-edit-dialog__form {
+  display: grid;
+  gap: var(--dialog-gap);
+  min-width: 0;
+}
+
+.task-delete-dialog__text {
+  margin: 0;
+  color: var(--color-dashboard-muted-text);
+}

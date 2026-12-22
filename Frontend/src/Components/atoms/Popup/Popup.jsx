@@ -8,12 +8,15 @@ export default function Popup({
   message = 'logged in successfully',
   variant = 'success',
   onClose,
+  closeIcon,
   className = '',
   style,
   ...props
 }) {
   const tone = VARIANTS.includes(variant) ? variant : 'success';
   const displayTitle = title ?? (tone === 'error' ? 'Error !' : 'Success !');
+  // Success pop-ups show an arrow by default; closeIcon="close" shows an X instead.
+  const showCross = closeIcon === 'close' || tone === 'error';
 
   return (
     <div
@@ -37,7 +40,7 @@ export default function Popup({
       </span>
       <span className="popup__divider" aria-hidden="true" />
       <button className="popup__close" type="button" onClick={onClose} aria-label="Dismiss notification">
-        {tone === 'success' ? (
+        {!showCross ? (
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
         ) : (
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>

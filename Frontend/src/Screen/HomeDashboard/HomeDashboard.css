@@ -55,6 +55,9 @@
   --stat-accent: var(--color-dashboard-stat-total-accent);
   --stat-tint: var(--color-dashboard-stat-total-tint);
   display: grid;
+  /* Last row takes the spare height so values line up across cards
+     even when a label wraps to two lines. */
+  grid-template-rows: auto auto 1fr;
   align-content: start;
   justify-items: start;
   gap: var(--home-dashboard-compact-gap);
@@ -100,6 +103,11 @@
   font-size: var(--font-dashboard-stat-value-font-size);
   font-weight: var(--font-weight-bold);
   line-height: var(--font-h1-line-height);
+}
+
+/* Value (or its skeleton) sits at the bottom of the card. */
+.home-dashboard__stat > :last-child {
+  align-self: end;
 }
 
 /* Search */
