@@ -822,6 +822,32 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *               reason: { type: string }
  *     responses:
  *       "200": { description: Return recorded. }
+ * /inventory/goods-receipts/{receiptId}/advances:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Record an advance paid to the vendor for a GRN
+ *     description: All advances together can't exceed the GRN's totalInvoiceAmount, when it is set.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryReceiptId" }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             required: [amount, mode, paidBy, paidOn]
+ *             properties:
+ *               amount: { type: number, minimum: 0.01 }
+ *               mode: { type: string, enum: [cash, bank_transfer, cheque, online_banking, upi, wallet, neft, rtgs, imps, other] }
+ *               paidBy: { type: string, description: ID of the project member who paid. }
+ *               paidOn: { type: string, format: date }
+ *               transactionId: { type: string, maxLength: 100 }
+ *               remarks: { type: string, maxLength: 1000 }
+ *               attachments: { type: array, maxItems: 10, items: { type: string, format: binary } }
+ *     responses:
+ *       "201": { description: "{ advance }" }
+ *       "400": { description: Invalid details. }
+ *       "404": { description: Goods receipt not found. }
+ *       "409": { description: Amount is more than what is left to pay. }
  */
 for (const path of [
   "/materials",
@@ -909,5 +935,6 @@ router.get("/goods-receipts/next-number", controller.nextGoodsReceiptNumber);
 router.get("/goods-receipts/:receiptId", controller.getGoodsReceipt);
 router.patch("/goods-receipts/:receiptId", attachments, controller.updateGoodsReceipt);
 router.post("/goods-receipts/:receiptId/returns", controller.returnGoodsReceipt);
+router.post("/goods-receipts/:receiptId/advances", attachments, controller.addGoodsReceiptAdvance);
 
 module.exports = router;

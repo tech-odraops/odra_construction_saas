@@ -14,6 +14,9 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import MaterialReturn from "./MaterialReturn";
+import RadioPickerModal from "./RadioPickerModal";
+import RecordAdvancePayment from "./RecordAdvancePayment";
+import { advancesTotal, formatRupees, paymentModeLabel } from "./advancePayment";
 import CreateGoodsReceipt from "./CreateGoodsReceipt";
 import "./SiteGrnPanel.css";
 
@@ -25,6 +28,10 @@ const PO_DELIVERY_CHIPS = {
   partially_delivered: { label: "Partially Delivered", tone: "orange" },
   delivered: { label: "Delivered", tone: "green" }
 };
+const ADVANCE_OPTIONS = [
+  { value: "record", label: "Record Advance Payment" },
+  { value: "request", label: "Request an advance (Under development)", disabled: true }
+];
 const emptyInvoice = () => ({ invoiceNumber: "", invoiceDate: "", deliveryChallanNumber: "", totalInvoiceAmount: "" });
 const formatDate = (value, withTime = false) => {
   if (!value) return "—";
@@ -53,6 +60,8 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
   const [quantityErrors, setQuantityErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [returning, setReturning] = useState(false);
+  const [advancePickerOpen, setAdvancePickerOpen] = useState(false);
+  const [recordingAdvance, setRecordingAdvance] = useState(false);
   const [editing, setEditing] = useState(false);
   const [detailVersion, setDetailVersion] = useState(0);
 
@@ -112,6 +121,8 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
 
   useEffect(() => {
     setReturning(false);
+    setAdvancePickerOpen(false);
+    setRecordingAdvance(false);
     if (!selectedId) {
       setDetail(null);
       return undefined;
@@ -203,6 +214,15 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
         onReturned={() => { setReturning(false); setDetailVersion((value) => value + 1); loadData(); }}
       />;
     }
+    if (recordingAdvance && detailReady) {
+      return <RecordAdvancePayment
+        receipt={detail}
+        vendorName={detail.vendorSnapshot?.name || order.vendorSnapshot?.name || order.vendorId?.name}
+        locationId={idOf(detail.locationId) || locationId}
+        onBack={() => setRecordingAdvance(false)}
+        onSaved={() => { setRecordingAdvance(false); setDetailVersion((value) => value + 1); }}
+      />;
+    }
     return <Box className="site-grn-detail">
       <Box className="site-grn-detail-heading">
         <RoundIconButton icon="arrow-back" aria-label="Back to site GRNs" onClick={closeDetail} />
@@ -215,7 +235,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
       {detailLoading && <Box className="site-grn-detail-loading" aria-label="Loading GRN details">
         {Array.from({ length: 6 }, (_, index) => <Box className="site-grn-detail-loading-field" key={index}><Skeleton animation="wave" width="62%" height={14} /><Skeleton animation="wave" width="82%" height={20} /></Box>)}
       </Box>}
-      <DetailSection title="Info">
+      <DetailSection flush title="Info">
         <div className="site-grn-info-grid">
           <GrnValue label="Project Name" value={receipt?.locationId?.projectId?.title || receipt?.locationId?.name || "-"} />
           <GrnValue label="Received by" value={`${receipt?.receivedBy?.name || "-"} | ${formatDate(receipt?.receivedDate)}`} />
@@ -227,7 +247,19 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
           <GrnValue label="Delivery Challan Number" value={receipt?.deliveryChallanNumber || "-"} />
           <GrnValue label="Invoice Date" value={formatDate(receipt?.invoiceDate)} />
         </div>
+        <button type="button" className="site-grn-return" aria-haspopup="dialog" disabled={!detailReady} onClick={() => setAdvancePickerOpen(true)}><span aria-hidden="true">+</span> Add advance</button>
       </DetailSection>
+      {detailReady && detail.advances?.length > 0 && <DetailSection collapsible flush title="Advance Payments" meta={`Total paid: ${formatRupees(advancesTotal(detail.advances))}`}>
+        {detail.advances.map((advance) => <div className="site-grn-item-row" key={advance._id}>
+          <div>
+            <Typography className="site-grn-item-name">{paymentModeLabel(advance.mode)}</Typography>
+            <Typography className="site-grn-item-meta">{[`Paid by ${advance.paidBy?.name || "-"}`, formatDate(advance.paidOn), advance.transactionId && `Transaction ID: ${advance.transactionId}`].filter(Boolean).join(" · ")}</Typography>
+            {advance.remarks && <Typography className="site-grn-item-meta">{advance.remarks}</Typography>}
+            {advance.attachments?.map((file) => <Typography className="site-grn-item-meta" key={file._id}>{file.url ? <a href={file.url} target="_blank" rel="noopener noreferrer">{file.name || "Attachment"}</a> : file.name || "Attachment"}</Typography>)}
+          </div>
+          <strong>{formatRupees(advance.amount)}</strong>
+        </div>)}
+      </DetailSection>}
       <DetailSection collapsible flush title="Ordered Materials">
         {receiptItems.map((line, index) => {
           const material = materialById.get(String(idOf(line.materialId)));
@@ -242,6 +274,13 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
       <DetailSection collapsible flush title="Linked Purchase Orders">
         <div className="site-grn-linked-row"><CheckCircleOutlineIcon /><div><strong>{orderLabel}</strong><small>Expected delivery : {formatDate(order.deliveryDate || order.expectedDeliveryDate)}</small></div><StatusChips variant="compact" {...(PO_STATUS_CHIPS[order.status] || PO_STATUS_CHIPS.open)} /><StatusChips variant="compact" {...(PO_DELIVERY_CHIPS[order.deliveryStatus] || PO_DELIVERY_CHIPS.not_delivered)} /><Icon variant="collapse" gradient={null} className="site-grn-order-expand" /></div>
       </DetailSection>
+      <RadioPickerModal
+        open={advancePickerOpen}
+        title="Select"
+        options={ADVANCE_OPTIONS}
+        onClose={() => setAdvancePickerOpen(false)}
+        onConfirm={() => { setAdvancePickerOpen(false); setRecordingAdvance(true); }}
+      />
     </Box>;
   }
 

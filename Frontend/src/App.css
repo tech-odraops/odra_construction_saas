@@ -1308,6 +1308,22 @@ main,
   overflow-y: auto;
 }
 
+/* Tag names are longer than categories ("Design / drawing issue", custom
+   tags), so they get one per row and wrap instead of running into each other. */
+.task-tag-filter.task-schedule-popover__options {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.task-tag-filter .task-schedule-option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--font-control-line-height);
+}
+
+.task-tag-filter .task-schedule-option > span:last-child {
+  min-width: 0;
+}
+
 .task-tag-filter__empty {
   color: var(--color-dashboard-muted-text);
   font-size: var(--font-caption-font-size);
@@ -1802,18 +1818,6 @@ main,
   box-shadow: 0 20px 60px rgba(15, 23, 42, .24);
 }
 
-.task-name-dialog .MuiDialog-paper { width: min(100%, 340px); border-radius: 10px; color: #172554; }
-.task-name-dialog__header { display: flex; align-items: center; gap: 10px; padding: 13px 16px 10px; }
-.task-name-dialog__header > svg { color: #ff5b2b; font-size: 21px; }
-.task-name-dialog__header h2 { flex: 1; margin: 0; color: #172554; font-size: 15px; font-weight: 750; }
-.task-name-dialog__header .MuiIconButton-root { margin: -5px -8px -5px 0; padding: 4px; color: #64748b; }
-.task-name-dialog__header .MuiIconButton-root svg { font-size: 19px; }
-.task-name-dialog__body { display: flex; flex-direction: column; gap: 8px; padding: 0 16px 16px; }
-.task-name-dialog__body label { color: #334155; font-size: 11px; font-weight: 600; }
-.task-name-dialog__body label span { color: #f04438; }
-.task-name-dialog__body input { box-sizing: border-box; width: 100%; height: 34px; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 5px; outline: none; color: #334155; font: inherit; font-size: 12px; }
-.task-name-dialog__body input:focus { border-color: #ff5b2b; box-shadow: 0 0 0 2px rgba(255, 91, 43, .12); }
-.task-name-dialog__body .MuiButton-root { min-height: 34px; margin-top: 8px; border-radius: 5px; background: #ff5b2b; color: #fff; font-size: 12px; font-weight: 650; text-transform: none; }
 .task-delete-dialog .MuiDialog-paper { width: min(100%, 390px); border: 1px solid #d7dce4; border-radius: 9px; color: #172554; }
 .task-delete-dialog__content { padding: 12px 16px 16px; }
 .task-delete-dialog__header { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #e5e9ef; }

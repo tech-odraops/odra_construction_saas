@@ -169,6 +169,7 @@
   grid-auto-flow: column;
   column-gap: var(--dashboard-gap);
   row-gap: var(--site-grn-row-gap);
+  padding: var(--detail-section-padding);
 }
 
 .site-grn-value {

@@ -17,6 +17,7 @@ import { sharePurchaseOrderPdf } from "../../utils/purchaseOrderPdf";
 import { selectOrganizationName } from "../../redux/slices/authSlice";
 import IndentActionsModal from "./IndentActionsModal";
 import CreateGoodsReceipt from "./CreateGoodsReceipt";
+import { EMPTY_DELIVERY_FILTERS, matchesDeliveryFilters } from "./deliveryFilters";
 import "./InventoryDeliveries.css";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
@@ -66,7 +67,7 @@ const pendingLinesOf = (order) => (order?.items || [])
   .map((line) => ({ ...line, pending: roundQuantity(line.orderedQuantity - line.receivedQuantity) }))
   .filter((line) => line.pending > 0);
 
-export default function InventoryDeliveries({ locationId, locationsLoading = false, onDetailOpenChange }) {
+export default function InventoryDeliveries({ locationId, locationsLoading = false, filters = EMPTY_DELIVERY_FILTERS, onDetailOpenChange }) {
   const { showPopup } = usePopup();
   const organizationName = useSelector(selectOrganizationName);
   const requestRef = useRef(0);
@@ -349,6 +350,8 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
     );
   }
 
+  const visibleOrders = purchaseOrders.filter((purchaseOrder) => matchesDeliveryFilters(purchaseOrder, filters));
+
   return (
     <div className="deliveries-list">
       {error && <Alert severity="error" action={<Button variant="outlined" size="compact" onClick={loadPurchaseOrders}>Retry</Button>}>{error}</Alert>}
@@ -356,9 +359,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
         ? Array.from({ length: 3 }, (_, index) => <RowSkeleton key={index} />)
         : error ? null
           : !purchaseOrders.length ? <div className="deliveries-empty">No purchase orders for this project site yet.</div>
+            : !visibleOrders.length ? <div className="deliveries-empty" role="status">No purchase orders match these filters.</div>
             : <ListItemCardList sections={[{
               name: "",
-              items: purchaseOrders.map((purchaseOrder) => ({
+              items: visibleOrders.map((purchaseOrder) => ({
                 id: purchaseOrder._id,
                 title: purchaseOrder.poNumber,
                 iconVariant: "file",

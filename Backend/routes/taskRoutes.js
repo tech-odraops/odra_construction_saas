@@ -816,12 +816,14 @@ router.delete(
  *             type: object
  *             required:
  *               - title
+ *               - description
  *               - assignedTo
  *             properties:
  *               title:
  *                 type: string
  *               description:
  *                 type: string
+ *                 maxLength: 3000
  *               dueDate:
  *                 type: string
  *                 format: date

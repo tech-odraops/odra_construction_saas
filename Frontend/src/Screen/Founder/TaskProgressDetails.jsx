@@ -17,6 +17,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import TaskIssuesPanel from "./TaskIssuesPanel";
 import AssignTaskDialog from "./AssignTaskDialog";
+import EditTaskDialog from "./EditTaskDialog";
 import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import RequestDeleteDialog from "../../Components/molecules/DeletionRequest/RequestDeleteDialog";
@@ -110,36 +111,14 @@ export default function TaskProgressDetails({
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [editNameOpen, setEditNameOpen] = useState(false);
-  const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [requestDeleteOpen, setRequestDeleteOpen] = useState(false);
   const [deletionBusy, setDeletionBusy] = useState("");
-  const [taskForm, setTaskForm] = useState({
-    title: task?.title || "",
-    description: task?.description || "",
-    categoryId: task?.categoryId?._id || "",
-    progressUnitId: task?.progressUnitId?._id || "",
-    totalQuantity: task?.totalQuantity ?? "",
-    startDate: task?.startDate ? String(task.startDate).slice(0, 10) : "",
-    endDate: task?.endDate ? String(task.endDate).slice(0, 10) : "",
-  });
-  const [savingName, setSavingName] = useState(false);
   const onTaskUpdatedRef = useRef(onTaskUpdated);
   const onBackRef = useRef(onBack);
 
   useEffect(() => { onTaskUpdatedRef.current = onTaskUpdated; }, [onTaskUpdated]);
   useEffect(() => { onBackRef.current = onBack; }, [onBack]);
-  useEffect(() => {
-    setTaskForm({
-      title: task?.title || "",
-      description: task?.description || "",
-      categoryId: task?.categoryId?._id || "",
-      progressUnitId: task?.progressUnitId?._id || "",
-      totalQuantity: task?.totalQuantity ?? "",
-      startDate: task?.startDate ? String(task.startDate).slice(0, 10) : "",
-      endDate: task?.endDate ? String(task.endDate).slice(0, 10) : "",
-    });
-  }, [task]);
 
   useEffect(() => {
     let active = true;
@@ -292,34 +271,9 @@ export default function TaskProgressDetails({
     }
   }
 
-  async function handleSaveTaskName(event) {
-    event.preventDefault();
-    if (!taskCanEdit) return;
-    if (taskForm.startDate && taskForm.endDate && taskForm.startDate > taskForm.endDate) {
-      setTaskDateRangeError(true);
-      toast.error("Start date cannot be greater than the end date.");
-      return;
-    }
-    setTaskDateRangeError(false);
-    const title = taskForm.title.trim();
-    if (!title) return;
-    setSavingName(true);
-    try {
-      await onTaskUpdated?.({
-        ...taskForm,
-        title,
-        totalQuantity: Number(taskForm.totalQuantity),
-        startDate: taskForm.startDate || null,
-        endDate: taskForm.endDate || null,
-      });
-      getTaskActivity(taskId).then(setActivities).catch(() => {});
-      setEditNameOpen(false);
-      toast.success("Task details updated.");
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Could not update task details.");
-    } finally {
-      setSavingName(false);
-    }
+  async function handleSaveTaskDetails(updates) {
+    await onTaskUpdated?.(updates);
+    getTaskActivity(taskId).then(setActivities).catch(() => {});
   }
 
   const deletionRequest = task?.deletionRequest?.requestedAt ? task.deletionRequest : null;
@@ -619,28 +573,14 @@ export default function TaskProgressDetails({
         </Box>
       </Box>
 
-      <Dialog open={editNameOpen} onClose={() => setEditNameOpen(false)} maxWidth="sm" fullWidth className="task-name-dialog">
-        <Box component="form" onSubmit={handleSaveTaskName}>
-          <Box className="task-name-dialog__header">
-            <EditOutlinedIcon /><Typography component="h2">Edit Task Details</Typography>
-            <IconButton aria-label="Close" onClick={() => setEditNameOpen(false)}><CloseRoundedIcon /></IconButton>
-          </Box>
-          <Box className="task-name-dialog__body">
-            <TextField label="Task name" value={taskForm.title} onChange={(event) => setTaskForm((current) => ({ ...current, title: event.target.value }))} required autoFocus fullWidth disabled={!taskCanEdit} />
-            <TextField label="Description" value={taskForm.description} onChange={(event) => setTaskForm((current) => ({ ...current, description: event.target.value }))} multiline minRows={2} fullWidth disabled={!taskCanEdit} />
-            <TextField select label="Category" value={taskForm.categoryId} onChange={(event) => setTaskForm((current) => ({ ...current, categoryId: event.target.value }))} fullWidth disabled={!taskCanEdit}>
-              {categories.map((category) => <MenuItem key={category._id} value={category._id}>{category.name}</MenuItem>)}
-            </TextField>
-            <TextField select label="Progress unit" value={taskForm.progressUnitId} onChange={(event) => setTaskForm((current) => ({ ...current, progressUnitId: event.target.value }))} fullWidth disabled={!taskCanEdit}>
-              {units.map((unit) => <MenuItem key={unit._id} value={unit._id}>{unit.name} ({unit.abbreviation})</MenuItem>)}
-            </TextField>
-            <TextField label="Total quantity" type="number" value={taskForm.totalQuantity} onChange={(event) => setTaskForm((current) => ({ ...current, totalQuantity: event.target.value }))} inputProps={{ min: 0.01, step: "any" }} required fullWidth disabled={!taskCanEdit} />
-            <TextField label="Start date" type="date" value={taskForm.startDate} onChange={(event) => { setTaskForm((current) => ({ ...current, startDate: event.target.value })); setTaskDateRangeError(false); }} InputLabelProps={{ shrink: true }} error={taskDateRangeError} helperText={taskDateRangeError ? "Start date cannot be greater than the end date." : null} fullWidth disabled={!taskCanEdit} />
-            <TextField label="End date" type="date" value={taskForm.endDate} onChange={(event) => { setTaskForm((current) => ({ ...current, endDate: event.target.value })); setTaskDateRangeError(false); }} InputLabelProps={{ shrink: true }} error={taskDateRangeError} helperText={taskDateRangeError ? "End date must be greater than or equal to the start date." : null} fullWidth disabled={!taskCanEdit} />
-            <Button type="submit" variant="contained" disabled={!taskCanEdit || !taskForm.title.trim() || !taskForm.categoryId || !taskForm.progressUnitId || Number(taskForm.totalQuantity) <= 0 || savingName}>{savingName ? "Saving…" : "Save Changes"}</Button>
-          </Box>
-        </Box>
-      </Dialog>
+      <EditTaskDialog
+        open={editNameOpen}
+        task={task}
+        categories={categories}
+        units={units}
+        onClose={() => setEditNameOpen(false)}
+        onSave={handleSaveTaskDetails}
+      />
 
       <RequestDeleteDialog
         open={requestDeleteOpen}

@@ -1,6 +1,10 @@
 const mongoose = require("mongoose");
 const attachmentSchema = require("./inventoryAttachmentSchema");
 
+const PAYMENT_MODES = [
+  "cash", "bank_transfer", "cheque", "online_banking", "upi", "wallet", "neft", "rtgs", "imps", "other"
+];
+
 const inventoryGoodsReceiptSchema = new mongoose.Schema(
   {
     organizationId: {
@@ -62,6 +66,19 @@ const inventoryGoodsReceiptSchema = new mongoose.Schema(
       returnedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
       returnedAt: { type: Date, default: Date.now }
     }],
+    // Advance payments made to the vendor for this GRN.
+    advances: [{
+      amount: { type: Number, required: true, min: 0.01 },
+      mode: { type: String, enum: PAYMENT_MODES, required: true },
+      // The team member who paid.
+      paidBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+      paidOn: { type: Date, required: true },
+      transactionId: { type: String, trim: true, maxlength: 100, default: "" },
+      remarks: { type: String, trim: true, maxlength: 1000, default: "" },
+      attachments: [attachmentSchema],
+      recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+      recordedAt: { type: Date, default: Date.now }
+    }],
     payableStatus: { type: String, enum: ["not_recorded"], default: "not_recorded" },
     notes: { type: String, trim: true, default: "" }
   },
@@ -72,4 +89,6 @@ inventoryGoodsReceiptSchema.index({ organizationId: 1, purchaseOrderId: 1, creat
 inventoryGoodsReceiptSchema.index({ organizationId: 1, locationId: 1, createdAt: -1 });
 inventoryGoodsReceiptSchema.index({ organizationId: 1, grnNumber: 1 }, { unique: true });
 
-module.exports = mongoose.model("InventoryGoodsReceipt", inventoryGoodsReceiptSchema);
+const InventoryGoodsReceipt = mongoose.model("InventoryGoodsReceipt", inventoryGoodsReceiptSchema);
+InventoryGoodsReceipt.PAYMENT_MODES = PAYMENT_MODES;
+module.exports = InventoryGoodsReceipt;

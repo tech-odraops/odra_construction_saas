@@ -9,3 +9,31 @@
   gap: var(--detail-section-gap);
   margin-top: var(--detail-section-gap);
 }
+
+/* Long titles, descriptions and tags wrap instead of running into the status. */
+.task-issues__row-head {
+  min-width: 0;
+}
+
+.task-issues__row-title,
+.task-issues__row-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-issues__row-status {
+  flex-shrink: 0;
+}
+
+/* A long custom tag wraps inside its chip instead of overflowing the row. */
+.task-issues__tags .status-chip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.task-issues__add-tag-option.MuiAutocomplete-option {
+  font-weight: var(--font-weight-semibold);
+  border-top: var(--list-item-card-divider-width) solid var(--palette-divider);
+}

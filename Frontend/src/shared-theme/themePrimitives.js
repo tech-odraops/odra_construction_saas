@@ -376,6 +376,8 @@ export const sizing = {
   statusChipCompactPaddingBlock: "0.125rem",
   statusChipCompactPaddingInline: "0.5625rem",
   statusChipCompactRadius: "0.625rem",
+  deliveryFilterNavWidth: "8rem",
+  deliveryFilterBodyMinHeight: "13rem",
   deliveriesHeadingMinHeight: "3.6875rem",
   deliveriesFinancialNoteHeight: "2.375rem",
   deliveriesSectionPadding: "0.625rem",
