@@ -96,7 +96,6 @@
   --font-input-message-font-weight: 600;
   --font-input-message-letter-spacing: 0;
   --font-input-message-line-height: 100%;
-  --font-landing-eyebrow-font-size: 0.8125rem;
   --font-landing-feature-text-line-height: 1.5;
   --font-landing-feature-title-font-size: 1rem;
   --font-landing-headline-font-size: 3.75rem;
@@ -217,8 +216,6 @@
   --input-select-arrow-width: 0.75rem;
   --input-width: 13.5625rem;
   --landing-copy-max-width: 36rem;
-  --landing-eyebrow-padding-block: 0.375rem;
-  --landing-eyebrow-padding-inline: 0.75rem;
   --landing-feature-gap: 1.5rem;
   --landing-feature-icon-radius: 0.5rem;
   --landing-feature-icon-size: 2.75rem;
@@ -235,7 +232,6 @@
   --landing-lead-max-width: 30rem;
   --landing-mobile-sketch-fade-stop: 12%;
   --landing-mobile-sketch-height: 18rem;
-  --landing-pill-radius: 999px;
   --list-item-card-border-width: 0.0625rem;
   --list-item-card-detail-height: 3.25rem;
   --list-item-card-detail-padding: 1rem;
@@ -400,7 +396,6 @@
   --color-landing-accent-tint: #feede5;
   --color-landing-body-text: #4b5563;
   --color-landing-border: #ececec;
-  --color-landing-eyebrow-text: #b23e09;
   --color-landing-feature-surface: #f7f7f8;
   --color-landing-muted-text: #6b7280;
   --color-landing-surface: #ffffff;

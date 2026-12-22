@@ -26,7 +26,6 @@ export default function Home() {
       <main className="landing-main">
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-hero-copy">
-            <span className="landing-eyebrow">Site workspace</span>
             <h1 id="landing-title" className="landing-headline">
               Every site.
               <span className="landing-headline-accent">One clear view.</span>

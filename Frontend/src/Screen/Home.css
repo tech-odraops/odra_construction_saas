@@ -61,15 +61,6 @@
   gap: var(--landing-hero-gap);
 }
 
-.landing-eyebrow {
-  padding: var(--landing-eyebrow-padding-block) var(--landing-eyebrow-padding-inline);
-  border-radius: var(--landing-pill-radius);
-  background: var(--color-landing-accent-tint);
-  color: var(--color-landing-eyebrow-text);
-  font-size: var(--font-landing-eyebrow-font-size);
-  font-weight: var(--font-weight-semibold);
-}
-
 .landing-headline {
   margin: 0;
   font-family: var(--font-heading-font-family);
