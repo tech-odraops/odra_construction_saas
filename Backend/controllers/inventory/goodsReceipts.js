@@ -7,6 +7,7 @@ const {
   generateDocumentNumber,
   getAccessibleLocation,
   getLocationScope,
+  nextCounterValue,
   previewDocumentNumber,
   requireProjectMember,
   runInTransaction,
@@ -16,6 +17,7 @@ const {
 const {
   EPSILON,
   formatGrnNumber,
+  formatPaymentNumber,
   isDateOnly,
   isPositiveNumber,
   purchaseOrderDeliveryStatus,
@@ -324,9 +326,9 @@ exports.updateGoodsReceipt = async (req, res) => {
       const { receipt: current, project } = await loadReceipt(req.params.receiptId, req.user, session);
       const body = Object.fromEntries(HEADER_FIELDS.filter((field) => req.body[field] !== undefined).map((field) => [field, req.body[field]]));
       await applyHeader({ receipt: current, body, project, user: req.user, session });
-      if (body.totalInvoiceAmount !== undefined && current.totalInvoiceAmount != null &&
+      if (body.totalInvoiceAmount !== undefined && current.totalInvoiceAmount > 0 &&
         toPaise(current.totalInvoiceAmount) < advancesInPaise(current)) {
-        fail(400, `Total invoice amount can't be less than the ${advancesInPaise(current) / 100} already paid in advance`);
+        fail(400, `Total invoice amount can't be less than the ${advancesInPaise(current) / 100} already paid`);
       }
       const keep = current.attachments.filter((item) => !removeIds.includes(String(item._id)));
       removedKeys = current.attachments.filter((item) => removeIds.includes(String(item._id))).map((item) => item.key);
@@ -343,11 +345,13 @@ exports.updateGoodsReceipt = async (req, res) => {
   }
 };
 
-// Records an advance paid to the vendor. Advances can't add up to more than the GRN's invoice amount, when it has one.
+// Records an advance or a paid amount. Together they can't exceed the GRN's invoice amount; an empty or zero one is no limit.
 exports.addGoodsReceiptAdvance = async (req, res) => {
   let attachments = [];
   try {
-    const { mode, paidOn } = req.body;
+    const { mode, paidOn, kind = "advance", paidByType = "member" } = req.body;
+    if (!InventoryGoodsReceipt.PAYMENT_KINDS.includes(kind)) fail(400, "Select a valid payment type");
+    if (!InventoryGoodsReceipt.PAID_BY_TYPES.includes(paidByType)) fail(400, "Select who paid");
     const amount = optionalNumber(req.body.amount, "Paid amount", { allowNull: false });
     if (amount === undefined || toPaise(amount) <= 0) fail(400, "Paid amount must be greater than zero");
     if (Math.abs(amount * 100 - toPaise(amount)) > 1e-4) fail(400, "Paid amount can have at most 2 decimal places");
@@ -368,17 +372,23 @@ exports.addGoodsReceiptAdvance = async (req, res) => {
     // Two parallel saves conflict on the GRN and the second re-checks the total.
     const advance = await runInTransaction(async (session) => {
       const { receipt, project } = await loadReceipt(req.params.receiptId, req.user, session);
-      const member = await requireProjectMember(req.body.paidBy, project, req.user.organizationId, "Paid by", { session });
-      if (receipt.totalInvoiceAmount != null) {
+      const member = paidByType === "member"
+        ? await requireProjectMember(req.body.paidBy, project, req.user.organizationId, "Paid by", { session })
+        : null;
+      if (receipt.totalInvoiceAmount > 0) {
         const remaining = toPaise(receipt.totalInvoiceAmount) - advancesInPaise(receipt);
         if (toPaise(amount) > remaining) {
           fail(409, `Only ${Math.max(0, remaining) / 100} of this GRN's amount is left to pay`);
         }
       }
+      const sequence = await nextCounterValue(req.user.organizationId, kind === "advance" ? "ADV" : "PAY", session);
       receipt.advances.push({
+        kind,
+        paymentNumber: formatPaymentNumber(kind, sequence),
+        paidByType,
         amount: toPaise(amount) / 100,
         mode,
-        paidBy: member._id,
+        paidBy: member?._id,
         paidOn,
         transactionId,
         remarks,

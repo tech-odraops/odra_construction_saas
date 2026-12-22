@@ -4,6 +4,8 @@ const attachmentSchema = require("./inventoryAttachmentSchema");
 const PAYMENT_MODES = [
   "cash", "bank_transfer", "cheque", "online_banking", "upi", "wallet", "neft", "rtgs", "imps", "other"
 ];
+const PAYMENT_KINDS = ["advance", "payment"];
+const PAID_BY_TYPES = ["company", "member"];
 
 const inventoryGoodsReceiptSchema = new mongoose.Schema(
   {
@@ -66,12 +68,20 @@ const inventoryGoodsReceiptSchema = new mongoose.Schema(
       returnedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
       returnedAt: { type: Date, default: Date.now }
     }],
-    // Advance payments made to the vendor for this GRN.
+    // Payments made to the vendor for this GRN: advances and paid amounts.
     advances: [{
+      kind: { type: String, enum: PAYMENT_KINDS, default: "advance" },
+      // ADV000001 or PAY000001; empty on payments recorded before numbering.
+      paymentNumber: { type: String, trim: true, default: "" },
       amount: { type: Number, required: true, min: 0.01 },
       mode: { type: String, enum: PAYMENT_MODES, required: true },
-      // The team member who paid.
-      paidBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+      paidByType: { type: String, enum: PAID_BY_TYPES, default: "member" },
+      // The team member who paid; empty when the company paid.
+      paidBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        required() { return this.paidByType !== "company"; }
+      },
       paidOn: { type: Date, required: true },
       transactionId: { type: String, trim: true, maxlength: 100, default: "" },
       remarks: { type: String, trim: true, maxlength: 1000, default: "" },
@@ -91,4 +101,6 @@ inventoryGoodsReceiptSchema.index({ organizationId: 1, grnNumber: 1 }, { unique:
 
 const InventoryGoodsReceipt = mongoose.model("InventoryGoodsReceipt", inventoryGoodsReceiptSchema);
 InventoryGoodsReceipt.PAYMENT_MODES = PAYMENT_MODES;
+InventoryGoodsReceipt.PAYMENT_KINDS = PAYMENT_KINDS;
+InventoryGoodsReceipt.PAID_BY_TYPES = PAID_BY_TYPES;
 module.exports = InventoryGoodsReceipt;

@@ -102,7 +102,7 @@ router.patch(
  *     tags:
  *       - Profile
  *     summary: Get organization profile
- *     description: Returns the organization name, original logo URL, and a 128px thumbnail URL for its authenticated Founder.
+ *     description: Returns the organization name, brand color (hex, or null when not set), original logo URL, and a 128px thumbnail URL for its authenticated Founder.
  *     security:
  *       - cookieAuth: []
  *     responses:
@@ -131,7 +131,7 @@ router.get(
  *     tags:
  *       - Profile
  *     summary: Update organization profile
- *     description: Allows the authenticated Founder to update the organization name and logo; returns original and thumbnail URLs.
+ *     description: Allows the authenticated Founder to update the organization name, brand color and logo; returns original and thumbnail URLs.
  *     security:
  *       - cookieAuth: []
  *     requestBody:
@@ -143,6 +143,10 @@ router.get(
  *             properties:
  *               name:
  *                 type: string
+ *               brandColor:
+ *                 type: string
+ *                 pattern: "^#[0-9a-fA-F]{6}$"
+ *                 example: "#2b2171"
  *               logo:
  *                 type: string
  *                 format: binary

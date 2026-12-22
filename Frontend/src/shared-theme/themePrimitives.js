@@ -237,6 +237,9 @@ export const sizing = {
   // Width of the "Filter by tag" select above a task's issue list.
   taskIssuesFilterMaxWidth: "16rem",
   materialCatalogListLayer: "10",
+  // Brand colour picker on the organisation profile.
+  organizationBrandSwatchWidth: "6.5rem",
+  organizationBrandSwatchHeight: "1.75rem",
   tooltipMaxWidth: "16rem",
   tooltipPaddingBlock: "0.375rem",
   tooltipPaddingInline: "0.625rem",

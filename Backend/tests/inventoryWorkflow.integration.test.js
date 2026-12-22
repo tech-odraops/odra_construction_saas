@@ -164,11 +164,11 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal(stock.availableQuantity, 8);
   });
 
-  await t.test("GRN advances are validated and can't exceed the invoice amount", async () => {
+  await t.test("GRN payments are validated, numbered and can't exceed the invoice amount", async () => {
     const receiptId = String((await call("listGoodsReceipts", { query: { purchaseOrderId } })).body.receipts[0]._id);
     const valid = { amount: "60.10", mode: "upi", paidBy: String(founder._id), paidOn: "2026-01-05", transactionId: " T1 " };
     const pay = (body) => call("addGoodsReceiptAdvance", { params: { receiptId }, body: { ...valid, ...body } });
-    for (const bad of [{ amount: "0" }, { amount: "-5" }, { amount: "" }, { amount: "1.234" }, { mode: "gold" }, { paidOn: "2999-01-01" }, { paidOn: "" }, { paidBy: String(new mongoose.Types.ObjectId()) }]) {
+    for (const bad of [{ amount: "0" }, { amount: "-5" }, { amount: "" }, { amount: "1.234" }, { mode: "gold" }, { paidOn: "2999-01-01" }, { paidOn: "" }, { kind: "gift" }, { paidByType: "vendor" }, { paidBy: "" }, { paidBy: String(new mongoose.Types.ObjectId()) }]) {
       const res = await pay(bad);
       assert.equal(res.statusCode, 400, JSON.stringify([bad, res.body]));
     }
@@ -178,13 +178,20 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     const results = await Promise.all([pay({}), pay({})]);
     assert.deepEqual(results.map((res) => res.statusCode).sort(), [201, 409], JSON.stringify(results.map((res) => res.body)));
     assert.equal((await pay({ amount: "40.01" })).statusCode, 409);
-    assert.equal((await pay({ amount: "40" })).statusCode, 201);
+    assert.equal((await pay({ amount: "40", kind: "payment", paidByType: "company", paidBy: "" })).statusCode, 201);
     assert.equal((await setTotal("100")).statusCode, 400);
 
     const { receipt } = (await call("getGoodsReceipt", { params: { receiptId } })).body;
     assert.deepEqual(receipt.advances.map((advance) => advance.amount), [60.1, 40]);
     assert.equal(receipt.advances[0].paidBy.name, "Founder");
     assert.equal(receipt.advances[0].transactionId, "T1");
+    assert.deepEqual(receipt.advances.map((advance) => [advance.kind, advance.paymentNumber]), [["advance", "ADV000001"], ["payment", "PAY000001"]]);
+    assert.equal(receipt.advances[1].paidByType, "company");
+    assert.equal(receipt.advances[1].paidBy, undefined);
+
+    // A zero invoice amount means it isn't known yet, so it is no limit.
+    assert.equal((await setTotal("0")).statusCode, 200);
+    assert.equal((await pay({ amount: "500" })).statusCode, 201);
   });
 
   await t.test("two parallel stock uses can't take more than is available", async () => {

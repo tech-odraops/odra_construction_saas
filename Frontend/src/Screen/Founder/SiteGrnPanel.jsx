@@ -4,6 +4,7 @@ import {
   Paper, Skeleton, Typography
 } from "@mui/material";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
@@ -16,7 +17,7 @@ import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import MaterialReturn from "./MaterialReturn";
 import RadioPickerModal from "./RadioPickerModal";
 import RecordAdvancePayment from "./RecordAdvancePayment";
-import { advancesTotal, formatRupees, paymentModeLabel } from "./advancePayment";
+import { formatRupees, paymentModeLabel } from "./advancePayment";
 import CreateGoodsReceipt from "./CreateGoodsReceipt";
 import "./SiteGrnPanel.css";
 
@@ -28,9 +29,9 @@ const PO_DELIVERY_CHIPS = {
   partially_delivered: { label: "Partially Delivered", tone: "orange" },
   delivered: { label: "Delivered", tone: "green" }
 };
-const ADVANCE_OPTIONS = [
-  { value: "record", label: "Record Advance Payment" },
-  { value: "request", label: "Request an advance (Under development)", disabled: true }
+const PAYMENT_OPTIONS = [
+  { value: "advance", label: "Record Advance Payment" },
+  { value: "payment", label: "Record Paid Amount" }
 ];
 const emptyInvoice = () => ({ invoiceNumber: "", invoiceDate: "", deliveryChallanNumber: "", totalInvoiceAmount: "" });
 const formatDate = (value, withTime = false) => {
@@ -60,8 +61,9 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
   const [quantityErrors, setQuantityErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [returning, setReturning] = useState(false);
-  const [advancePickerOpen, setAdvancePickerOpen] = useState(false);
-  const [recordingAdvance, setRecordingAdvance] = useState(false);
+  const [paymentPickerOpen, setPaymentPickerOpen] = useState(false);
+  // "advance" or "payment" while its form is open.
+  const [recordingKind, setRecordingKind] = useState("");
   const [editing, setEditing] = useState(false);
   const [detailVersion, setDetailVersion] = useState(0);
 
@@ -121,8 +123,8 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
 
   useEffect(() => {
     setReturning(false);
-    setAdvancePickerOpen(false);
-    setRecordingAdvance(false);
+    setPaymentPickerOpen(false);
+    setRecordingKind("");
     if (!selectedId) {
       setDetail(null);
       return undefined;
@@ -214,15 +216,21 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
         onReturned={() => { setReturning(false); setDetailVersion((value) => value + 1); loadData(); }}
       />;
     }
-    if (recordingAdvance && detailReady) {
+    if (recordingKind && detailReady) {
       return <RecordAdvancePayment
+        kind={recordingKind}
         receipt={detail}
         vendorName={detail.vendorSnapshot?.name || order.vendorSnapshot?.name || order.vendorId?.name}
         locationId={idOf(detail.locationId) || locationId}
-        onBack={() => setRecordingAdvance(false)}
-        onSaved={() => { setRecordingAdvance(false); setDetailVersion((value) => value + 1); }}
+        onBack={() => setRecordingKind("")}
+        onSaved={() => { setRecordingKind(""); setDetailVersion((value) => value + 1); }}
       />;
     }
+    const payments = detailReady ? detail.advances || [] : [];
+    const advances = payments.filter((payment) => payment.kind !== "payment");
+    const paidAmounts = payments.filter((payment) => payment.kind === "payment");
+    const paymentButton = (label) => <button type="button" className="site-grn-return" aria-haspopup="dialog" disabled={!detailReady} onClick={() => setPaymentPickerOpen(true)}><span aria-hidden="true">+</span> {label}</button>;
+    const paymentVendor = receipt?.vendorSnapshot?.name || vendor;
     return <Box className="site-grn-detail">
       <Box className="site-grn-detail-heading">
         <RoundIconButton icon="arrow-back" aria-label="Back to site GRNs" onClick={closeDetail} />
@@ -239,7 +247,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
         <div className="site-grn-info-grid">
           <GrnValue label="Project Name" value={receipt?.locationId?.projectId?.title || receipt?.locationId?.name || "-"} />
           <GrnValue label="Received by" value={`${receipt?.receivedBy?.name || "-"} | ${formatDate(receipt?.receivedDate)}`} />
-          <GrnValue label="Total invoice amount (incl.GST)" value={receipt?.totalInvoiceAmount == null ? "-" : `INR ${Number(receipt.totalInvoiceAmount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`} />
+          <GrnValue label="Total invoice amount (incl.GST)" value={receipt?.totalInvoiceAmount == null ? "-" : `₹${Number(receipt.totalInvoiceAmount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
           <GrnValue label="Vendor" value={receipt?.vendorSnapshot?.name || vendor} />
           <GrnValue label="Created By" value={`${receipt?.createdBy?.name || "-"} | ${formatDate(receipt?.createdAt, true)}`} />
           <GrnValue label="Invoice Number" value={receipt?.invoiceNumber || "-"} />
@@ -247,18 +255,15 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
           <GrnValue label="Delivery Challan Number" value={receipt?.deliveryChallanNumber || "-"} />
           <GrnValue label="Invoice Date" value={formatDate(receipt?.invoiceDate)} />
         </div>
-        <button type="button" className="site-grn-return" aria-haspopup="dialog" disabled={!detailReady} onClick={() => setAdvancePickerOpen(true)}><span aria-hidden="true">+</span> Add advance</button>
+        {/* Once there is an advance, the button moves to the Advances section. */}
+        {!advances.length && paymentButton("Payment")}
       </DetailSection>
-      {detailReady && detail.advances?.length > 0 && <DetailSection collapsible flush title="Advance Payments" meta={`Total paid: ${formatRupees(advancesTotal(detail.advances))}`}>
-        {detail.advances.map((advance) => <div className="site-grn-item-row" key={advance._id}>
-          <div>
-            <Typography className="site-grn-item-name">{paymentModeLabel(advance.mode)}</Typography>
-            <Typography className="site-grn-item-meta">{[`Paid by ${advance.paidBy?.name || "-"}`, formatDate(advance.paidOn), advance.transactionId && `Transaction ID: ${advance.transactionId}`].filter(Boolean).join(" · ")}</Typography>
-            {advance.remarks && <Typography className="site-grn-item-meta">{advance.remarks}</Typography>}
-            {advance.attachments?.map((file) => <Typography className="site-grn-item-meta" key={file._id}>{file.url ? <a href={file.url} target="_blank" rel="noopener noreferrer">{file.name || "Attachment"}</a> : file.name || "Attachment"}</Typography>)}
-          </div>
-          <strong>{formatRupees(advance.amount)}</strong>
-        </div>)}
+      {advances.length > 0 && <DetailSection collapsible flush title="Advances">
+        {advances.map((advance) => <PaymentRow key={advance._id} payment={advance} vendorName={paymentVendor} />)}
+        {paymentButton("Add advance")}
+      </DetailSection>}
+      {paidAmounts.length > 0 && <DetailSection collapsible flush title="Paid Amounts">
+        {paidAmounts.map((payment) => <PaymentRow key={payment._id} payment={payment} vendorName={paymentVendor} />)}
       </DetailSection>}
       <DetailSection collapsible flush title="Ordered Materials">
         {receiptItems.map((line, index) => {
@@ -275,11 +280,11 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
         <div className="site-grn-linked-row"><CheckCircleOutlineIcon /><div><strong>{orderLabel}</strong><small>Expected delivery : {formatDate(order.deliveryDate || order.expectedDeliveryDate)}</small></div><StatusChips variant="compact" {...(PO_STATUS_CHIPS[order.status] || PO_STATUS_CHIPS.open)} /><StatusChips variant="compact" {...(PO_DELIVERY_CHIPS[order.deliveryStatus] || PO_DELIVERY_CHIPS.not_delivered)} /><Icon variant="collapse" gradient={null} className="site-grn-order-expand" /></div>
       </DetailSection>
       <RadioPickerModal
-        open={advancePickerOpen}
+        open={paymentPickerOpen}
         title="Select"
-        options={ADVANCE_OPTIONS}
-        onClose={() => setAdvancePickerOpen(false)}
-        onConfirm={() => { setAdvancePickerOpen(false); setRecordingAdvance(true); }}
+        options={PAYMENT_OPTIONS}
+        onClose={() => setPaymentPickerOpen(false)}
+        onConfirm={(kind) => { setPaymentPickerOpen(false); setRecordingKind(kind); }}
       />
     </Box>;
   }
@@ -346,6 +351,24 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
       <DialogActions><Button variant="outlined" onClick={() => setCreateOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" onClick={submitReceipt} disabled={saving || !selectedOrder} state={saving ? "running" : undefined}>Record GRN</Button></DialogActions>
     </Dialog>
   </Box>;
+}
+
+function PaymentRow({ payment, vendorName }) {
+  const details = [paymentModeLabel(payment.mode), payment.transactionId && `Transaction ID: ${payment.transactionId}`, payment.remarks].filter(Boolean).join(" · ");
+  const paidBy = payment.paidByType === "company" ? "company" : payment.paidBy?.name || "-";
+  return <div className="site-grn-item-row">
+    <div className="site-grn-payment">
+      <span className="site-grn-payment-icon" aria-hidden="true"><PaymentsOutlinedIcon fontSize="inherit" /></span>
+      <div>
+        <Typography className="site-grn-item-name">To {vendorName}</Typography>
+        <Typography className="site-grn-item-meta">{[payment.paymentNumber, payment.kind === "payment" ? "Payment" : "Advance"].filter(Boolean).join(" ")}</Typography>
+        <Typography className="site-grn-item-meta">Paid by {paidBy}, {formatDate(payment.paidOn)}</Typography>
+        <Typography className="site-grn-item-meta">{details}</Typography>
+        {payment.attachments?.map((file) => <Typography className="site-grn-item-meta" key={file._id}>{file.url ? <a href={file.url} target="_blank" rel="noopener noreferrer">{file.name || "Attachment"}</a> : file.name || "Attachment"}</Typography>)}
+      </div>
+    </div>
+    <strong>{formatRupees(payment.amount)}</strong>
+  </div>;
 }
 
 function GrnValue({ label, value }) {

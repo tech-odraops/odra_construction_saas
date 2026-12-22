@@ -676,7 +676,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *     summary: Purchase order detail with its GRNs
  *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
  *     responses:
- *       "200": { description: Purchase order and goodsReceipts. }
+ *       "200": { description: "Purchase order, goodsReceipts and the organization's brandColor (hex or null)." }
  *   patch:
  *     tags: [Inventory]
  *     summary: Edit a draft, or only header text fields of an open PO
@@ -825,8 +825,8 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  * /inventory/goods-receipts/{receiptId}/advances:
  *   post:
  *     tags: [Inventory]
- *     summary: Record an advance paid to the vendor for a GRN
- *     description: All advances together can't exceed the GRN's totalInvoiceAmount, when it is set.
+ *     summary: Record an advance or a paid amount to the vendor for a GRN
+ *     description: All payments together can't exceed the GRN's totalInvoiceAmount, when it is above zero.
  *     parameters: [{ $ref: "#/components/parameters/inventoryReceiptId" }]
  *     requestBody:
  *       required: true
@@ -834,11 +834,13 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *         multipart/form-data:
  *           schema:
  *             type: object
- *             required: [amount, mode, paidBy, paidOn]
+ *             required: [amount, mode, paidOn]
  *             properties:
  *               amount: { type: number, minimum: 0.01 }
  *               mode: { type: string, enum: [cash, bank_transfer, cheque, online_banking, upi, wallet, neft, rtgs, imps, other] }
- *               paidBy: { type: string, description: ID of the project member who paid. }
+ *               kind: { type: string, enum: [advance, payment], default: advance }
+ *               paidByType: { type: string, enum: [company, member], default: member }
+ *               paidBy: { type: string, description: ID of the project member who paid. Required when paidByType is member. }
  *               paidOn: { type: string, format: date }
  *               transactionId: { type: string, maxLength: 100 }
  *               remarks: { type: string, maxLength: 1000 }

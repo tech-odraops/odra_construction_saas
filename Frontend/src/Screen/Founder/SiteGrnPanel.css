@@ -216,6 +216,27 @@
 
 .site-grn-return span { font-size: 1.2em; }
 
+.site-grn-payment {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--input-padding-block);
+  overflow-wrap: anywhere;
+}
+
+.site-grn-payment-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  color: var(--color-site-grn-received-text);
+  font-size: var(--icon-sm);
+  background: var(--color-site-grn-received-background);
+  border: var(--dashboard-border-width) solid var(--color-site-grn-received-border);
+  border-radius: var(--dashboard-button-radius);
+}
+
 .site-grn-item-name {
   font-weight: var(--font-weight-semibold) !important;
 }

@@ -203,7 +203,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
     try {
       // The list row has no vendor or attachment details, so load the full PO.
       const { data } = await axios.get(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}`);
-      const result = await sharePurchaseOrderPdf(data.purchaseOrder, organizationName);
+      const result = await sharePurchaseOrderPdf(data.purchaseOrder, organizationName, data.brandColor);
       setActionsOrder(null);
       if (result === "downloaded") {
         showPopup({ variant: "success", title: "Purchase order downloaded", message: `${purchaseOrder.poNumber} has been saved as a PDF.` });

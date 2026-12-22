@@ -16,23 +16,36 @@ import "./RecordAdvancePayment.css";
 
 const MAX_ATTACHMENTS = 10;
 const ATTACHMENT_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/webm,video/quicktime,application/pdf";
-// "self" saves the signed-in user as the payer; "member" saves the person picked from the list.
 const PAID_BY_OPTIONS = [
-  { value: "self", label: "Paid by me or someone from my team", hint: "This will be deducted from member's balance" },
+  { value: "company", label: "Paid by company", hint: "This will be deducted from company's account" },
   { value: "member", label: "Paid by me or someone from my team", hint: "This will be deducted from member's balance" }
 ];
+
+// `kind` values are the same as InventoryGoodsReceipt.PAYMENT_KINDS in the backend.
+const KIND_TEXT = {
+  advance: { title: "Record New Advance", submit: "Record advance", success: "Advance recorded", failure: "Advance could not be recorded" },
+  payment: { title: "Record Paid Amount", submit: "Record advance", success: "Payment recorded", failure: "Payment could not be recorded" }
+};
+
+// Keeps the digits and up to two decimals of what was typed or pasted.
+const parseAmount = (value) => {
+  const [rupees, ...paise] = value.replace(/[^\d.]/g, "").split(".");
+  return paise.length ? `${rupees}.${paise.join("").slice(0, 2)}` : rupees;
+};
 
 const localToday = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-export default function RecordAdvancePayment({ receipt, vendorName, locationId, onBack, onSaved }) {
+export default function RecordAdvancePayment({ kind = "advance", receipt, vendorName, locationId, onBack, onSaved }) {
   const { showPopup } = usePopup();
+  const text = KIND_TEXT[kind];
   const currentUserId = useSelector(selectUserId);
   const fieldId = useId();
   const fileInputRef = useRef(null);
   const [amount, setAmount] = useState("");
+  const [amountFocused, setAmountFocused] = useState(false);
   const [paidBy, setPaidBy] = useState("member");
   const [memberId, setMemberId] = useState("");
   const [members, setMembers] = useState([]);
@@ -48,7 +61,8 @@ export default function RecordAdvancePayment({ receipt, vendorName, locationId, 
   const [saving, setSaving] = useState(false);
 
   const invoiceAmount = receipt.totalInvoiceAmount;
-  const hasInvoiceAmount = invoiceAmount != null;
+  // Zero means the invoice amount isn't known yet.
+  const hasInvoiceAmount = Number(invoiceAmount) > 0;
   const alreadyPaid = advancesTotal(receipt.advances);
   const remaining = hasInvoiceAmount ? Math.max(0, addRupees(invoiceAmount, -alreadyPaid)) : null;
   // Paid so far, including the amount being typed.
@@ -57,6 +71,8 @@ export default function RecordAdvancePayment({ receipt, vendorName, locationId, 
   // Without an invoice amount there is no limit, so the line follows the amount being typed.
   const payableUpTo = hasInvoiceAmount ? remaining : enteredAmount;
   const showAmountHint = hasInvoiceAmount || enteredAmount > 0;
+  // Commas are added only after typing, so the cursor doesn't jump.
+  const amountText = !amount ? "" : !amountFocused && Number(amount) > 0 ? formatRupees(amount) : `₹${amount}`;
   const modeLabel = paymentModeLabel(mode);
   let amountError = "";
   if (amount !== "" && !(Number(amount) > 0)) amountError = "Enter an amount greater than zero.";
@@ -85,10 +101,9 @@ export default function RecordAdvancePayment({ receipt, vendorName, locationId, 
 
   const save = async () => {
     if (saving) return;
-    const payerId = paidBy === "self" ? currentUserId : memberId;
     const next = {};
     if (!amount) next.amount = "Enter the paid amount.";
-    if (!payerId) next.memberId = "Select who paid.";
+    if (paidBy === "member" && !memberId) next.memberId = "Select who paid.";
     if (!mode) next.mode = "Select a mode of payment.";
     if (!paidOn) next.paidOn = "Paid on date is required.";
     else if (paidOn > localToday()) next.paidOn = "Paid on can't be in the future.";
@@ -96,9 +111,11 @@ export default function RecordAdvancePayment({ receipt, vendorName, locationId, 
     if (Object.keys(next).length || amountError) return;
 
     const body = new FormData();
+    body.append("kind", kind);
     body.append("amount", amount);
     body.append("mode", mode);
-    body.append("paidBy", payerId);
+    body.append("paidByType", paidBy);
+    if (paidBy === "member") body.append("paidBy", memberId);
     body.append("paidOn", paidOn);
     if (transactionId.trim()) body.append("transactionId", transactionId.trim());
     if (remarks.trim()) body.append("remarks", remarks.trim());
@@ -107,10 +124,10 @@ export default function RecordAdvancePayment({ receipt, vendorName, locationId, 
     setSaving(true);
     try {
       await axios.post(`/inventory/goods-receipts/${encodeURIComponent(receipt._id)}/advances`, body);
-      showPopup({ variant: "success", title: "Advance recorded", message: `${formatRupees(amount)} has been recorded for ${receipt.grnNumber || "this GRN"}.` });
+      showPopup({ variant: "success", title: text.success, message: `${formatRupees(amount)} has been recorded for ${receipt.grnNumber || "this GRN"}.` });
       onSaved?.();
     } catch (error) {
-      showPopup({ variant: "error", title: "Advance could not be recorded", message: error.response?.data?.message || "Please try again." });
+      showPopup({ variant: "error", title: text.failure, message: error.response?.data?.message || "Please try again." });
     } finally {
       setSaving(false);
     }
@@ -128,7 +145,7 @@ export default function RecordAdvancePayment({ receipt, vendorName, locationId, 
 
   return (
     <div className="record-advance">
-      <FormStepHeader className="record-advance__header" title="Record New Advance" backLabel="Back to GRN" backDisabled={saving} onBack={onBack} />
+      <FormStepHeader className="record-advance__header" title={text.title} backLabel="Back to GRN" backDisabled={saving} onBack={onBack} />
 
       <div className="record-advance__card">
         <dl className="record-advance__summary">
@@ -147,16 +164,16 @@ export default function RecordAdvancePayment({ receipt, vendorName, locationId, 
             <div className="record-advance__field">
               <Input
                 size="free"
-                type="number"
+                inputMode="decimal"
+                autoComplete="off"
                 required
-                label="Paid Amount (₹)"
-                placeholder="Enter amount"
-                min={0}
-                max={hasInvoiceAmount ? remaining : undefined}
-                step="0.01"
-                value={amount}
+                label="Paid Amount"
+                placeholder="₹0"
+                value={amountText}
                 disabled={saving}
-                onChange={(event) => { setAmount(event.target.value); clearError("amount"); }}
+                onChange={(event) => { setAmount(parseAmount(event.target.value)); clearError("amount"); }}
+                onFocus={() => setAmountFocused(true)}
+                onBlur={() => setAmountFocused(false)}
                 aria-describedby={showAmountHint && !amountError ? `${fieldId}-amount-hint` : undefined}
                 validationState={amountError ? "error" : undefined}
                 validationMessage={amountError || undefined}
@@ -231,8 +248,8 @@ export default function RecordAdvancePayment({ receipt, vendorName, locationId, 
         </div>
       </div>
 
-      <BottomActionBar aria-label="Advance payment actions">
-        <Button variant="contained" size="compact" disabled={saving} state={saving ? "running" : undefined} onClick={save}>Save</Button>
+      <BottomActionBar aria-label="Payment actions">
+        <Button variant="contained" size="compact" disabled={saving} state={saving ? "running" : undefined} onClick={save}>{text.submit}</Button>
       </BottomActionBar>
 
       <RadioPickerModal
