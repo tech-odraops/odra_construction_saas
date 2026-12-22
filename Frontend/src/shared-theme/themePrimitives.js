@@ -164,7 +164,6 @@ export const fontSizing = {
   formStepHeaderTitleMobileFontSize: "1.3rem",
   navbarAvatarMobileFontSize: "1rem",
   landingWordmarkFontSize: "1.25rem",
-  landingEyebrowFontSize: "0.8125rem",
   landingHeadlineFontSize: "3.75rem",
   landingHeadlineMobileFontSize: "2.5rem",
   landingHeadlineLineHeight: "1.05",
@@ -448,9 +447,6 @@ export const sizing = {
   landingHeroSketchFadeStop: "22%",
   landingMobileSketchHeight: "18rem",
   landingMobileSketchFadeStop: "12%",
-  landingEyebrowPaddingBlock: "0.375rem",
-  landingEyebrowPaddingInline: "0.75rem",
-  landingPillRadius: "999px",
   landingFeaturePaddingBlock: "2.5rem",
   landingFeatureGap: "1.5rem",
   landingFeatureItemGap: "1rem",
@@ -601,7 +597,6 @@ export const colors = {
   landingSurface: "#ffffff",
   landingFeatureSurface: "#f7f7f8",
   landingAccentTint: "#feede5",
-  landingEyebrowText: "#b23e09",
 };
 
 export const motion = {
