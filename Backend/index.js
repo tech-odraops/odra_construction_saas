@@ -1,7 +1,7 @@
 require('dotenv').config();
 const express = require('express')
 const app = express();
-const port = 8080;
+const port = Number(process.env.PORT) || 8080;
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./swagger');
 const connectDb = require("./databaseConnect");
@@ -27,6 +27,7 @@ const adminDashboardRoutes = require("./routes/adminDashboardRoutes");
 const notificationRoutes = require("./routes/notification");
 const testNotificationRoute = require("./routes/testNotification");
 const { sendToUser, projectUrlForRole } = require("./services/notification.service");
+const { saveInboxNotifications } = require("./services/notificationInbox.service");
 const { password } = require("./routes/auth/password");
 const User = require("./models/user");
 const profileRoutes = require("./routes/profileRoutes");
@@ -354,6 +355,20 @@ io.on('connection', (socket) => {
                 organizationId,
                 status: "active"
             }).select("_id role fcmToken");
+
+            // Notification center entry for each recipient; opens the project chat.
+            await saveInboxNotifications({
+                io,
+                organizationId,
+                entries: recipients.map(recipient => ({
+                    userId: recipient._id,
+                    url: projectUrlForRole(recipient.role, projectId.toString(), { chat: "1" })
+                })),
+                type: "chat",
+                title: `New message from ${sender?.name || "a teammate"}`,
+                body: message.trim(),
+                projectId
+            });
 
             await Promise.allSettled(
                 recipients

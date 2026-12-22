@@ -26,13 +26,12 @@ import MenuIcon from "@mui/icons-material/Menu";
 import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
-import NotificationsNoneOutlinedIcon from "@mui/icons-material/NotificationsNoneOutlined";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import axiosInstance from "../utils/axiosInstance";
 import { getCachedOrFetchSiteEngineerProfile } from "../utils/siteEngineerProfileApi";
 import { useSelector } from "react-redux";
 import { selectOrganizationName, selectUserName } from "../redux/slices/authSlice";
-import Tooltip from "./atoms/Tooltip/Tooltip";
+import NotificationCenter from "./molecules/NotificationCenter/NotificationCenter";
 
 function getOwnerInitials(organizationName, userName) {
   const ownerName = (organizationName || userName)?.trim();
@@ -226,19 +225,8 @@ export default function AppNavbar({
             {/* Page actions portalled in by the current screen (e.g. project chat). */}
             {actionsSlotRef && <span ref={actionsSlotRef} className="contractor-navbar-actions" />}
 
-            {/* Notifications: not available yet */}
-            <Tooltip title="Notifications coming soon">
-              <Button
-                iconOnly
-                border={false}
-                hover={false}
-                aria-label="Notifications (coming soon)"
-                aria-disabled="true"
-                className="contractor-notification-button"
-              >
-                <NotificationsNoneOutlinedIcon />
-              </Button>
-            </Tooltip>
+            {/* Notification center: bell with unread count and a scrollable list. */}
+            <NotificationCenter />
 
             {/* Avatar: a profile link on desktop; on phones it opens the account menu (with a chevron). */}
             {useAccountMenu ? (

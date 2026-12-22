@@ -180,6 +180,14 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *               isActive: { type: boolean, description: Can't deactivate while stock remains. }
  *     responses:
  *       "200": { description: Location updated. }
+ * /inventory/locations/{locationId}/members:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: People who can receive goods at a location
+ *     description: Active Founders plus the Site Engineers assigned to the location's project (all active Site Engineers for a warehouse).
+ *     parameters: [{ $ref: "#/components/parameters/inventoryLocationId" }]
+ *     responses:
+ *       "200": { description: "{ members: [{ _id, name, role }] }" }
  * /inventory/locations/{locationId}/inventory:
  *   get:
  *     tags: [Inventory]
@@ -714,6 +722,12 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *     responses:
  *       "201": { description: GRN created; stock, PO and indent updated. }
  *       "409": { description: Quantity exceeds what is still to be received. }
+ * /inventory/goods-receipts/next-number:
+ *   get:
+ *     tags: [Inventory]
+ *     summary: Preview the next GRN number (does not consume it)
+ *     responses:
+ *       "200": { description: "{ grnNumber }" }
  * /inventory/goods-receipts/{receiptId}:
  *   get:
  *     tags: [Inventory]
@@ -790,6 +804,7 @@ router.post("/locations", controller.createLocation);
 router.get("/locations/:locationId", controller.getLocation);
 router.patch("/locations/:locationId", controller.updateLocation);
 router.get("/locations/:locationId/inventory", controller.getLocationInventory);
+router.get("/locations/:locationId/members", controller.listLocationMembers);
 router.get("/locations/:locationId/movements", controller.listMovements);
 router.post("/locations/:locationId/stock/add", controller.addStock);
 router.post("/locations/:locationId/stock/use", controller.useStock);
@@ -838,6 +853,7 @@ router.patch("/purchase-orders/:purchaseOrderId/close", controller.closePurchase
 
 router.get("/goods-receipts", controller.listGoodsReceipts);
 router.post("/goods-receipts", attachments, controller.createGoodsReceipt);
+router.get("/goods-receipts/next-number", controller.nextGoodsReceiptNumber);
 router.get("/goods-receipts/:receiptId", controller.getGoodsReceipt);
 router.patch("/goods-receipts/:receiptId", attachments, controller.updateGoodsReceipt);
 router.post("/goods-receipts/:receiptId/returns", controller.returnGoodsReceipt);

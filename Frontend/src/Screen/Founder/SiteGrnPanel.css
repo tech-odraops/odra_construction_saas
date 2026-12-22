@@ -13,6 +13,10 @@
   gap: var(--dashboard-gap);
 }
 
+.site-grn-heading-actions {
+  margin-left: auto;
+}
+
 .site-grn-list-heading {
   justify-content: flex-end;
 }
