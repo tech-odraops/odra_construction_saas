@@ -19,7 +19,10 @@ const { summarizeProjectProgress } = require("../utils/projectProgress");
 const { ensureProjectLocation } = require("../utils/inventoryWorkflow");
 const { deleteProjectInventory } = require("./inventory/projectCleanup");
 const { deleteImage } = require("../services/s3Service");
-const Attendance = require("../models/Attendance");
+const Labour = require("../models/Labour");
+const LabourAttendance = require("../models/LabourAttendance");
+const LabourPayment = require("../models/LabourPayment");
+const { getProjectLabourWages } = require("./labourController");
 const { Resend } = require('resend');
 const resend = new Resend(process.env.RESEND_API_KEY);
 const mongoose = require("mongoose");
@@ -704,14 +707,16 @@ exports.deleteProject = async (req, res) => {
                 session
             });
 
-            // 10. Delete attendance records.
-            await Attendance.deleteMany(
-                {
-                    projectId: project._id,
-                    organizationId
-                },
-                { session }
-            );
+            // 10. Delete labour, attendance and payment records.
+            for (const Model of [LabourAttendance, LabourPayment, Labour]) {
+                await Model.deleteMany(
+                    {
+                        projectId: project._id,
+                        organizationId
+                    },
+                    { session }
+                );
+            }
 
             // 11. Delete the project last.
             const deletedProject = await Project.findOneAndDelete(
@@ -830,73 +835,16 @@ exports.getProjectWages = async (req, res) => {
             });
         }
 
-        // 6. Get workers assigned to this project and organization
-        const workers = await Worker.find({
-            currentProjectId: projectId,
-            organizationId
-        });
+        // 6. Get what each labourer has earned so far
+        const result = await getProjectLabourWages(project);
 
-        // 7. Get attendance records for this project and organization
-        const attendanceRecords = await Attendance.find({
-            projectId,
-            organizationId
-        });
-
-        // 8. Count present days per worker
-        const presentCount = {};
-
-        attendanceRecords.forEach((day) => {
-            day.records.forEach((record) => {
-                if (record.status === "present") {
-                    const workerId = record.workerId.toString();
-
-                    presentCount[workerId] =
-                        (presentCount[workerId] || 0) + 1;
-                }
-            });
-        });
-
-        // 9. Calculate project duration in months
-        const startDate = new Date(project.startDate);
-
-        const endDate =
-            project.status === "Completed" && project.endDate
-                ? new Date(project.endDate)
-                : new Date();
-
-        const months =
-            (endDate.getFullYear() - startDate.getFullYear()) * 12 +
-            (endDate.getMonth() - startDate.getMonth()) +
-            1;
-
-        // 10. Calculate wages
-        const result = workers.map((worker) => {
-            let totalWage = 0;
-
-            if (worker.payoutType === "daily") {
-                const days = presentCount[worker._id.toString()] || 0;
-
-                totalWage = days * worker.dailyWage;
-            } else {
-                // Preserve the existing monthly wage calculation.
-                totalWage = months * worker.dailyWage;
-            }
-
-            return {
-                workerId: worker._id,
-                name: worker.name,
-                payoutType: worker.payoutType,
-                totalWage
-            };
-        });
-
-        // 11. Calculate total project wages
+        // 7. Calculate total project wages
         const totalProjectWage = result.reduce(
             (sum, worker) => sum + worker.totalWage,
             0
         );
 
-        // 12. Return the existing response structure
+        // 8. Return the existing response structure
         return res.status(200).json({
             success: true,
             data: {
