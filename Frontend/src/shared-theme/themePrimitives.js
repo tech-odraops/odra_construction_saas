@@ -163,6 +163,17 @@ export const fontSizing = {
   detailLabelMobileFontSize: "0.6875rem",
   formStepHeaderTitleMobileFontSize: "1.3rem",
   navbarAvatarMobileFontSize: "1rem",
+  landingWordmarkFontSize: "1.25rem",
+  landingEyebrowFontSize: "0.8125rem",
+  landingHeadlineFontSize: "3.75rem",
+  landingHeadlineMobileFontSize: "2.5rem",
+  landingHeadlineLineHeight: "1.05",
+  landingHeadlineLetterSpacing: "-0.02em",
+  landingLeadFontSize: "1.125rem",
+  landingLeadMobileFontSize: "1rem",
+  landingLeadLineHeight: "1.6",
+  landingFeatureTitleFontSize: "1rem",
+  landingFeatureTextLineHeight: "1.5",
 };
 
 export const typography = {
@@ -426,6 +437,26 @@ export const sizing = {
   notificationCenterBadgePaddingInline: "0.3125rem",
   notificationCenterBadgeOffset: "0.25rem",
   notificationCenterStatePadding: "1.5rem",
+  landingHeaderPaddingBlock: "1.125rem",
+  landingHeroPaddingBlock: "6rem",
+  landingHeroMobilePaddingBlock: "2rem",
+  landingHeroGap: "1.5rem",
+  landingHeroActionsGap: "1.5rem",
+  landingCopyMaxWidth: "36rem",
+  landingLeadMaxWidth: "30rem",
+  landingHeroSketchWidth: "62%",
+  landingHeroSketchFadeStop: "22%",
+  landingMobileSketchHeight: "18rem",
+  landingMobileSketchFadeStop: "12%",
+  landingEyebrowPaddingBlock: "0.375rem",
+  landingEyebrowPaddingInline: "0.75rem",
+  landingPillRadius: "999px",
+  landingFeaturePaddingBlock: "2.5rem",
+  landingFeatureGap: "1.5rem",
+  landingFeatureItemGap: "1rem",
+  landingFeatureIconSize: "2.75rem",
+  landingFeatureIconRadius: "0.5rem",
+  landingFooterPaddingBlock: "1.25rem",
 };
 
 export const colors = {
@@ -563,6 +594,14 @@ export const colors = {
   notificationCenterShadow: "0 1rem 2.5rem rgba(15, 23, 42, 0.16)",
   notificationCenterUnreadSurface: "#fff7f2",
   notificationCenterMutedText: "#6b7280",
+  landingText: "#1a1a1a",
+  landingBodyText: "#4b5563",
+  landingMutedText: "#6b7280",
+  landingBorder: "#ececec",
+  landingSurface: "#ffffff",
+  landingFeatureSurface: "#f7f7f8",
+  landingAccentTint: "#feede5",
+  landingEyebrowText: "#b23e09",
 };
 
 export const motion = {

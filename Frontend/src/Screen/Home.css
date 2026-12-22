@@ -1,0 +1,222 @@
+.landing-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-font-family);
+  color: var(--color-landing-text);
+  background: var(--color-landing-surface);
+}
+
+/* Header */
+.landing-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dashboard-gap);
+  padding: var(--landing-header-padding-block) var(--project-page-padding-inline);
+  border-bottom: var(--dashboard-border-width) solid var(--color-landing-border);
+}
+
+.landing-wordmark {
+  font-family: var(--font-heading-font-family);
+  font-size: var(--font-landing-wordmark-font-size);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-landing-text);
+  text-decoration: none;
+}
+
+.landing-wordmark-accent {
+  color: var(--palette-primary-main);
+}
+
+.landing-wordmark:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+/* Hero */
+.landing-main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.landing-hero {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  padding: var(--landing-hero-padding-block) var(--project-page-padding-inline);
+  border-bottom: var(--dashboard-border-width) solid var(--color-landing-border);
+}
+
+.landing-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: var(--landing-copy-max-width);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--landing-hero-gap);
+}
+
+.landing-eyebrow {
+  padding: var(--landing-eyebrow-padding-block) var(--landing-eyebrow-padding-inline);
+  border-radius: var(--landing-pill-radius);
+  background: var(--color-landing-accent-tint);
+  color: var(--color-landing-eyebrow-text);
+  font-size: var(--font-landing-eyebrow-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.landing-headline {
+  margin: 0;
+  font-family: var(--font-heading-font-family);
+  font-size: var(--font-landing-headline-font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--font-landing-headline-line-height);
+  letter-spacing: var(--font-landing-headline-letter-spacing);
+}
+
+.landing-headline-accent {
+  display: block;
+  color: var(--palette-primary-main);
+}
+
+.landing-lead {
+  margin: 0;
+  max-width: var(--landing-lead-max-width);
+  font-size: var(--font-landing-lead-font-size);
+  line-height: var(--font-landing-lead-line-height);
+  color: var(--color-landing-body-text);
+}
+
+.landing-hero-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--landing-hero-actions-gap);
+}
+
+.landing-hero-note {
+  margin: 0;
+  font-size: var(--font-body-font-size);
+  color: var(--color-landing-muted-text);
+}
+
+/* The sketch sits behind the hero and fades out towards the copy. */
+.landing-hero-sketch {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--landing-hero-sketch-width);
+  background: var(--landing-hero-image) right center / cover no-repeat;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--color-landing-text) var(--landing-hero-sketch-fade-stop));
+  mask-image: linear-gradient(90deg, transparent 0%, var(--color-landing-text) var(--landing-hero-sketch-fade-stop));
+}
+
+/* Highlights strip */
+.landing-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--landing-feature-gap);
+  padding: var(--landing-feature-padding-block) var(--project-page-padding-inline);
+  background: var(--color-landing-feature-surface);
+}
+
+.landing-highlight {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--landing-feature-item-gap);
+}
+
+.landing-highlight-icon {
+  flex: none;
+  width: var(--landing-feature-icon-size);
+  height: var(--landing-feature-icon-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--landing-feature-icon-radius);
+  background: var(--color-landing-accent-tint);
+}
+
+.landing-highlight-title {
+  margin: 0 0 var(--detail-section-gap);
+  font-size: var(--font-landing-feature-title-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.landing-highlight-text {
+  margin: 0;
+  font-size: var(--font-body-font-size);
+  line-height: var(--font-landing-feature-text-line-height);
+  color: var(--color-landing-muted-text);
+}
+
+/* Footer */
+.landing-footer {
+  border-top: var(--dashboard-border-width) solid var(--color-landing-border);
+}
+
+.landing-footer p {
+  margin: 0;
+  padding: var(--landing-footer-padding-block) var(--project-page-padding-inline);
+  text-align: center;
+  font-size: var(--font-caption-font-size);
+  color: var(--color-landing-muted-text);
+}
+
+@media (max-width: 900px) {
+  .landing-hero {
+    flex-direction: column;
+    align-items: stretch;
+    padding-block-end: 0;
+  }
+
+  .landing-hero-sketch {
+    position: static;
+    width: auto;
+    height: var(--landing-mobile-sketch-height);
+    margin-inline: calc(var(--project-page-padding-inline) * -1);
+    background-position: 70% 62%;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, var(--color-landing-text) var(--landing-mobile-sketch-fade-stop));
+    mask-image: linear-gradient(180deg, transparent 0%, var(--color-landing-text) var(--landing-mobile-sketch-fade-stop));
+  }
+
+  .landing-highlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .landing-header,
+  .landing-hero,
+  .landing-highlights,
+  .landing-footer p {
+    padding-inline: var(--dashboard-gap);
+  }
+
+  .landing-hero {
+    padding-block-start: var(--landing-hero-mobile-padding-block);
+  }
+
+  .landing-hero-sketch {
+    margin-inline: calc(var(--dashboard-gap) * -1);
+  }
+
+  .landing-headline {
+    font-size: var(--font-landing-headline-mobile-font-size);
+  }
+
+  .landing-lead {
+    font-size: var(--font-landing-lead-mobile-font-size);
+  }
+
+  .landing-hero-actions,
+  .landing-hero-login {
+    width: 100%;
+  }
+}
