@@ -125,6 +125,33 @@
   padding-inline: 1.5rem;
 }
 
+/* Low button with a thin border for choices and tools inside a list or toolbar. */
+.button-atom--small {
+  width: auto;
+  height: var(--button-small-height);
+  padding: 0 var(--button-small-padding-inline);
+  border-width: var(--dashboard-border-width);
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.button-atom--small.button-atom--icon-only {
+  width: var(--button-small-icon-only-width);
+  min-width: var(--button-small-icon-only-width);
+  padding: 0;
+}
+
+/* Keep it easy to tap on touch screens. */
+@media (pointer: coarse) {
+  .button-atom--small {
+    height: var(--button-small-touch-height);
+  }
+
+  .button-atom--small.button-atom--icon-only {
+    width: var(--button-small-touch-height);
+  }
+}
+
 .button-atom--wide {
   width: min(100%, 15.5rem);
   height: 2.75rem;

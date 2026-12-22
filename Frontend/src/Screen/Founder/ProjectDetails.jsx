@@ -1360,7 +1360,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             onLinkedMaterialHandled={clearLinkedMaterial}
           />
         ) : activeTab === "Attendance" ? (
-          <ProjectAttendance projectId={id} project={project} isSiteEngineer={isSiteEngineer} socket={socket} />
+          <ProjectAttendance projectId={id} project={project} socket={socket} />
         ) : activeTab !== "Overview" ? (
           <ComingSoon />
         ) : null}

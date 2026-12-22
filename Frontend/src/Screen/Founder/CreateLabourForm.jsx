@@ -3,7 +3,7 @@ import Button from "../../Components/atoms/Button/Button";
 import Input from "../../Components/atoms/Input/Input";
 import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
-import axiosInstance from "../../utils/axiosInstance";
+import { createLabour } from "../../services/labourService";
 import usePopup from "../../contexts/usePopup";
 import "./CreatePurchaseOrder.css";
 import "./CreateLabourForm.css";
@@ -11,9 +11,9 @@ import "./CreateLabourForm.css";
 const EMPTY_FORM = {
   name: "",
   labourType: "",
-  payoutType: "daily",
+  wageType: "daily",
   workingHours: "8",
-  dailyWage: "",
+  wage: "",
   overtimeWage: "",
 };
 
@@ -23,17 +23,16 @@ function validate(form) {
   const errors = {};
   if (!form.name.trim()) errors.name = "Name is required.";
   const hours = Number(form.workingHours);
-  if (form.workingHours === "" || !(hours > 0 && hours <= 24)) errors.workingHours = "Enter hours between 1 and 24.";
-  const wage = Number(form.dailyWage);
-  if (form.dailyWage === "" || !(wage > 0)) errors.dailyWage = "Enter the wage per day.";
+  if (form.workingHours === "" || !(hours > 0 && hours <= 24)) errors.workingHours = "Enter hours up to 24.";
+  if (form.wage === "" || !(Number(form.wage) > 0)) {
+    errors.wage = form.wageType === "monthly" ? "Enter the wage per month." : "Enter the wage per day.";
+  }
   if (form.overtimeWage !== "" && !(Number(form.overtimeWage) >= 0)) errors.overtimeWage = "Enter a valid amount.";
   return errors;
 }
 
 // Full-page "Create New Labour" form opened from the Attendance tab's Add Worker button.
-// Saved with POST /workers, then assigned to the project with POST /workers/:id/assign.
-// The Workers API stores name, daily wage and payout type only; labour type,
-// working hours and overtime wage are not part of it yet.
+// The labourer belongs to this project and joins today.
 export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
   const { showPopup } = usePopup();
   const [form, setForm] = useState(EMPTY_FORM);
@@ -65,28 +64,19 @@ export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
 
     const name = form.name.trim();
     setSaving(true);
-    let created = null;
     try {
-      const res = await axiosInstance.post("/workers", {
+      await createLabour(projectId, {
         name,
-        dailyWage: Number(form.dailyWage),
-        payoutType: form.payoutType,
+        labourType: form.labourType.trim(),
+        wageType: form.wageType,
+        wage: Number(form.wage),
+        workingHours: Number(form.workingHours),
+        overtimeWage: Number(form.overtimeWage) || 0,
       });
-      created = res.data?.worker;
-      await axiosInstance.post(`/workers/${created._id}/assign`, { projectId });
       showPopup({ title: "Labour created", message: `${name} was added to this project.`, variant: "success" });
       onCreated();
     } catch (error) {
-      if (created) {
-        showPopup({
-          title: "Labour not assigned",
-          message: `${name} was created but could not be added to this project. ${errorMessage(error, "")}`.trim(),
-          variant: "error",
-        });
-        onCreated();
-      } else {
-        showPopup({ title: "Labour not created", message: errorMessage(error, "Please try again."), variant: "error" });
-      }
+      showPopup({ title: "Labour not created", message: errorMessage(error, "Please try again."), variant: "error" });
     } finally {
       setSaving(false);
     }
@@ -115,7 +105,7 @@ export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
           <section className="create-labour__card" aria-labelledby="create-labour-wage">
             <h2 id="create-labour-wage" className="create-labour__card-title">Wage details</h2>
             <div className="create-labour__fields create-labour__fields--pair">
-            <Input select size="free" required label="Wage type" {...field("payoutType")}>
+            <Input select size="free" required label="Wage type" {...field("wageType")}>
               <option value="daily">Daily</option>
               <option value="monthly">Monthly</option>
             </Input>
@@ -137,10 +127,10 @@ export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
               type="number"
               min="0"
               required
-              label="Labour wage/day"
-              aria-label="Labour wage per day in rupees"
+              label={form.wageType === "monthly" ? "Labour wage/month" : "Labour wage/day"}
+              aria-label={`Labour wage per ${form.wageType === "monthly" ? "month" : "day"} in rupees`}
               placeholder="₹ Enter wage"
-              {...field("dailyWage")}
+              {...field("wage")}
             />
             <Input
               size="free"

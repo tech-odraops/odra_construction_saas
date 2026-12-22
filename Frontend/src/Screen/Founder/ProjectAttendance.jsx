@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSelector } from "react-redux";
 import { Menu, MenuItem } from "@mui/material";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -7,12 +8,13 @@ import Button from "../../Components/atoms/Button/Button";
 import Input from "../../Components/atoms/Input/Input";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
 import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import { Icon } from "../../Components/atoms/Icon/Icon";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
-import axiosInstance from "../../utils/axiosInstance";
 import usePopup from "../../contexts/usePopup";
 import CreateLabourForm from "./CreateLabourForm";
-import { SAMPLE_VENDOR_LABOUR } from "./attendanceSampleData";
+import { selectUserId } from "../../redux/slices/authSlice";
+import { addLabourPayment, fetchDailyAttendance, fetchPayables, markAttendance } from "../../services/labourService";
 import "./ProjectAttendance.css";
 
 const LABOUR_TABS = [
@@ -21,7 +23,7 @@ const LABOUR_TABS = [
   { id: "mine", label: "My labour" },
 ];
 
-const STATUS_FILTERS = [
+const ATTENDANCE_FILTERS = [
   { id: "all", label: "All statuses" },
   { id: "present", label: "Present" },
   { id: "halfDay", label: "Half Day" },
@@ -29,10 +31,27 @@ const STATUS_FILTERS = [
   { id: "unmarked", label: "Not marked" },
 ];
 
+const PAYABLE_FILTERS = [
+  { id: "all", label: "All labour" },
+  { id: "active", label: "Active" },
+  { id: "inactive", label: "Inactive" },
+];
+
+const PAYMENT_TYPES = [
+  { id: "daily", label: "Daily wage" },
+  { id: "monthly", label: "Monthly wage" },
+  { id: "overtime", label: "Overtime" },
+  { id: "advance", label: "Advance" },
+];
+
+const EMPTY_PAYMENT = { type: "daily", amount: "", overtimeHours: "", date: "", note: "" };
+const EMPTY_LIST = { labour: [], labourOnSite: 0 };
+
 // Picked status colors (Button atom soft variants).
 const STATUS_VARIANTS = { present: "soft-green", halfDay: "soft-orange", absent: "soft-red" };
 
-// The backend stores attendance under a "YYYY-MM-DD" key; use the user's local day.
+// The backend keeps days as "YYYY-MM-DD" in India time.
+const indiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 const toDateKey = (date) => {
   const pad = (value) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -56,7 +75,6 @@ const formatMoney2 = (value) => new Intl.NumberFormat("en-IN", {
   style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2,
 }).format(Number(value) || 0);
 const formatPaidDate = (key) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(fromDateKey(key));
-const getId = (value) => (value && typeof value === "object" ? value._id : value);
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 function LoadingRows() {
@@ -71,151 +89,127 @@ function LoadingRows() {
               <Skeleton width="5rem" />
             </div>
           </div>
-          <Skeleton variant="rounded" width="16rem" height="2.25rem" />
+          <Skeleton variant="rounded" width="16rem" height="var(--button-small-height)" />
         </li>
       ))}
     </ul>
   );
 }
 
-export default function ProjectAttendance({ projectId, project, isSiteEngineer, socket }) {
+export default function ProjectAttendance({ projectId, project, socket }) {
   const { showPopup } = usePopup();
-  const todayKey = toDateKey(new Date());
+  const currentUserId = useSelector(selectUserId);
+  const todayKey = indiaToday();
   const [view, setView] = useState("daily");
   const [dateKey, setDateKey] = useState(todayKey);
   const [labourTab, setLabourTab] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [attendanceFilter, setAttendanceFilter] = useState("all");
+  const [payableFilter, setPayableFilter] = useState("all");
   const [filterAnchor, setFilterAnchor] = useState(null);
   const [search, setSearch] = useState("");
-  const [workers, setWorkers] = useState([]);
-  const [records, setRecords] = useState({});
-  const [localMarks, setLocalMarks] = useState({}); // "date|workerId" -> status picked on this page
+  const [list, setList] = useState(EMPTY_LIST); // labour of the open view and date
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
-  const [saving, setSaving] = useState(null); // { workerId, status } while a mark request runs
+  const [saving, setSaving] = useState(null); // { labourId, status } while a mark request runs
   const [addOpen, setAddOpen] = useState(false);
-  // Payables: amounts paid are kept on this page (no payments API yet).
-  const [payments, setPayments] = useState({}); // workerId -> [{ amount, date, note }]
   const [payRow, setPayRow] = useState(null);
-  const [payForm, setPayForm] = useState({ amount: "", date: "", note: "" });
-  const [payError, setPayError] = useState("");
+  const [payForm, setPayForm] = useState(EMPTY_PAYMENT);
+  const [payErrors, setPayErrors] = useState({});
+  const [paying, setPaying] = useState(false);
   const dateInputRef = useRef(null);
-  const dateKeyRef = useRef(dateKey);
-  dateKeyRef.current = dateKey;
+  const requestRef = useRef(0);
+  const loadedRef = useRef(false);
 
   const isCompleted = project?.status === "Completed";
-  const minDateKey = project?.startDate ? toDateKey(new Date(project.startDate)) : "";
-  const maxDateKey = isCompleted && project?.endDate ? toDateKey(new Date(project.endDate)) : todayKey;
-  // Only site engineers may mark attendance (POST /attendance/mark).
-  const canMark = isSiteEngineer && !isCompleted;
+  const isLatestDay = dateKey >= todayKey;
 
-  const loadAttendance = useCallback(async (key, { silent = false } = {}) => {
-    if (!silent) {
+  // `silent` refreshes keep the list on screen and don't report a failure.
+  const loadList = useCallback(async ({ silent = false } = {}) => {
+    const request = requestRef.current + 1;
+    requestRef.current = request;
+    const quiet = silent && loadedRef.current;
+    if (!quiet) {
+      loadedRef.current = false;
       setLoading(true);
       setLoadError("");
     }
     try {
-      const [workersRes, attendanceRes] = await Promise.all([
-        axiosInstance.get(`/workers/${projectId}`),
-        axiosInstance.get(`/attendance/${projectId}/${key}`),
-      ]);
-      if (dateKeyRef.current !== key) return;
-      const nextRecords = {};
-      (attendanceRes.data?.attendance?.records || []).forEach((record) => {
-        const workerId = getId(record.workerId);
-        if (workerId) nextRecords[workerId] = record.status;
-      });
-      setWorkers(workersRes.data?.workers || []);
-      setRecords(nextRecords);
-      setLoadError("");
+      const data = view === "daily" ? await fetchDailyAttendance(projectId, dateKey) : await fetchPayables(projectId);
+      if (requestRef.current !== request) return;
+      loadedRef.current = true;
+      setList({ labour: data.labour || [], labourOnSite: data.labourOnSite || 0 });
     } catch (error) {
-      if (dateKeyRef.current !== key) return;
-      setLoadError(errorMessage(error, "Could not load attendance."));
+      if (requestRef.current !== request || quiet) return;
+      setList(EMPTY_LIST);
+      setLoadError(errorMessage(error, view === "daily" ? "Could not load attendance." : "Could not load payables."));
     } finally {
-      if (dateKeyRef.current === key) setLoading(false);
+      if (requestRef.current === request) setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, view, dateKey]);
 
   useEffect(() => {
-    loadAttendance(dateKey);
-  }, [dateKey, reloadKey, loadAttendance]);
+    loadList();
+    return () => { requestRef.current += 1; };
+  }, [loadList, reloadKey]);
 
-  // Another user marked attendance for this date: refresh quietly.
+  // Someone marked attendance, added labour or saved a payment: refresh quietly.
   useEffect(() => {
     if (!socket) return undefined;
-    const handleUpdated = (data) => {
-      if (data?.date === dateKeyRef.current) loadAttendance(dateKeyRef.current, { silent: true });
+    const refresh = (data) => {
+      if (String(data?.projectId) !== String(projectId)) return;
+      if (view === "daily" && data.date && data.date !== dateKey) return;
+      loadList({ silent: true });
     };
-    socket.on("attendance:updated", handleUpdated);
-    return () => socket.off("attendance:updated", handleUpdated);
-  }, [socket, loadAttendance]);
+    socket.on("attendance:updated", refresh);
+    socket.on("labour:updated", refresh);
+    return () => {
+      socket.off("attendance:updated", refresh);
+      socket.off("labour:updated", refresh);
+    };
+  }, [socket, projectId, view, dateKey, loadList]);
 
-  const localKey = (workerId) => `${dateKey}|${workerId}`;
-  const setLocalMark = (workerId, status) => setLocalMarks((marks) => {
-    const next = { ...marks };
-    if (status) next[localKey(workerId)] = status;
-    else delete next[localKey(workerId)];
-    return next;
-  });
-
-  // Picking a status colors the button right away. Present/Absent by a site
-  // engineer is saved with POST /attendance/mark and undone if that fails.
-  // Choices the server can't store (Half Day, founder view, vendor rows) are
-  // kept on this page only.
+  // The picked button is colored right away and goes back if saving fails.
   const markWorker = async (row, status) => {
     if (isCompleted || saving || row.status === status) return;
-    const savable = canMark && !row.sample && (status === "present" || status === "absent");
-    setLocalMark(row.id, status);
-    if (!savable) return;
-
-    const nextRecords = { ...records, [row.id]: status };
-    setSaving({ workerId: row.id, status });
+    setSaving({ labourId: row.id, status });
     try {
-      // The endpoint replaces the whole day's records, so send every marked worker.
-      await axiosInstance.post("/attendance/mark", {
-        projectId,
-        date: dateKey,
-        records: Object.entries(nextRecords).map(([id, value]) => ({ workerId: id, status: value })),
-      });
-      setRecords(nextRecords);
+      const data = await markAttendance(projectId, dateKey, [{ labourId: row.id, status }]);
+      setList((current) => ({
+        labourOnSite: data.labourOnSite,
+        labour: current.labour.map((item) => (item._id === row.id ? { ...item, attendanceStatus: status } : item)),
+      }));
     } catch (error) {
       showPopup({ title: "Attendance not saved", message: errorMessage(error, "Please try again."), variant: "error" });
     } finally {
-      setLocalMark(row.id, null);
       setSaving(null);
     }
   };
 
-  const ownRows = useMemo(() => workers.map((worker) => ({
-    id: worker._id,
-    name: worker.name,
-    meta: "Labour",
-    status: localMarks[`${dateKey}|${worker._id}`] || records[worker._id] || "",
-    sample: false,
-  })), [workers, records, localMarks, dateKey]);
-
-  const vendorRows = useMemo(() => SAMPLE_VENDOR_LABOUR.map((worker) => ({
-    id: worker._id,
-    name: worker.name,
-    meta: "Labour",
-    status: localMarks[`${dateKey}|${worker._id}`] || "",
-    sample: true,
-  })), [localMarks, dateKey]);
+  const filters = view === "daily" ? ATTENDANCE_FILTERS : PAYABLE_FILTERS;
+  const activeFilter = view === "daily" ? attendanceFilter : payableFilter;
+  const setActiveFilter = view === "daily" ? setAttendanceFilter : setPayableFilter;
 
   const visibleRows = useMemo(() => {
-    const tab = view === "payables" ? "mine" : labourTab;
-    const base = tab === "mine" ? ownRows : tab === "vendor" ? vendorRows : [...ownRows, ...vendorRows];
+    // The API has no vendor labour yet, so that tab stays empty.
+    if (view === "daily" && labourTab === "vendor") return [];
     const query = search.trim().toLowerCase();
-    return base.filter((row) => {
-      if (query && !row.name.toLowerCase().includes(query)) return false;
-      if (statusFilter === "unmarked") return !row.status;
-      if (statusFilter !== "all") return row.status === statusFilter;
-      return true;
-    });
-  }, [view, labourTab, ownRows, vendorRows, search, statusFilter]);
-
-  const presentCount = ownRows.filter((row) => row.status === "present").length;
+    return list.labour
+      .map((labour) => ({
+        ...labour,
+        id: labour._id,
+        meta: labour.labourType || "Labour",
+        labourStatus: labour.status, // active or inactive; `status` below is the day's attendance
+        status: saving?.labourId === labour._id ? saving.status : labour.attendanceStatus || "",
+      }))
+      .filter((row) => {
+        if (view === "daily" && labourTab === "mine" && String(row.createdBy) !== String(currentUserId)) return false;
+        if (query && !`${row.name} ${row.meta}`.toLowerCase().includes(query)) return false;
+        if (activeFilter === "all" || saving?.labourId === row.id) return true;
+        if (view === "payables") return row.labourStatus === activeFilter;
+        return (row.status || "unmarked") === activeFilter;
+      });
+  }, [view, labourTab, list, saving, search, activeFilter, currentUserId]);
 
   const openDatePicker = () => {
     const input = dateInputRef.current;
@@ -227,11 +221,11 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
   };
 
   const renderRow = (row) => {
-    const rowSaving = saving?.workerId === row.id;
+    const rowSaving = saving?.labourId === row.id;
     const disabled = isCompleted || Boolean(saving);
     const statusButton = (status, label) => (
       <Button
-        size="compact"
+        size="small"
         variant={row.status === status ? STATUS_VARIANTS[status] : "neutral"}
         aria-pressed={row.status === status}
         disabled={disabled}
@@ -259,25 +253,64 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
     );
   };
 
-  const paidTotal = (workerId) => (payments[workerId] || []).reduce((sum, entry) => sum + entry.amount, 0);
-  const lastPayment = payRow ? (payments[payRow.id] || []).at(-1) : null;
-
   const openPay = (row) => {
     setPayRow(row);
-    setPayForm({ amount: "", date: todayKey, note: "" });
-    setPayError("");
+    setPayForm({ ...EMPTY_PAYMENT, type: row.wageType, date: todayKey });
+    setPayErrors({});
   };
-  const closePay = () => setPayRow(null);
-  const savePay = (event) => {
+  const closePay = () => {
+    if (!paying) setPayRow(null);
+  };
+  const payField = (key) => ({
+    value: payForm[key],
+    disabled: paying,
+    validationState: payErrors[key] ? "error" : undefined,
+    validationMessage: payErrors[key],
+    onChange: (event) => {
+      const { value } = event.target;
+      setPayForm((form) => ({ ...form, [key]: value }));
+      setPayErrors((errors) => ({ ...errors, [key]: undefined }));
+    },
+  });
+
+  const savePay = async (event) => {
     event?.preventDefault();
+    if (paying) return;
+    const isOvertime = payForm.type === "overtime";
     const amount = Number(payForm.amount);
-    if (payForm.amount === "" || !(amount > 0)) {
-      setPayError("Enter an amount greater than 0.");
-      return;
+    const hours = Number(payForm.overtimeHours);
+    const errors = {};
+    if (!payForm.date) errors.date = "Payment date is required.";
+    else if (payForm.date > todayKey) errors.date = "Payment date can't be in the future.";
+    // Overtime can be recorded now and paid later, so its amount may be 0.
+    if (payForm.amount === "" || !(isOvertime ? amount >= 0 : amount > 0)) {
+      errors.amount = isOvertime ? "Enter the amount paid, or 0 to pay later." : "Enter an amount greater than 0.";
     }
-    const entry = { amount, date: payForm.date || todayKey, note: payForm.note.trim() };
-    setPayments((current) => ({ ...current, [payRow.id]: [...(current[payRow.id] || []), entry] }));
-    setPayRow(null);
+    if (isOvertime && !(hours > 0)) errors.overtimeHours = "Enter the overtime hours.";
+    setPayErrors(errors);
+    if (Object.keys(errors).length) return;
+
+    setPaying(true);
+    try {
+      await addLabourPayment(payRow.id, {
+        date: payForm.date,
+        type: payForm.type,
+        amount,
+        ...(isOvertime ? { overtimeHours: hours } : {}),
+        remark: payForm.note.trim(),
+      });
+      showPopup({
+        title: amount > 0 ? "Payment saved" : "Overtime saved",
+        message: amount > 0 ? `${formatMoney2(amount)} was recorded for ${payRow.name}.` : `${hours} hrs were recorded for ${payRow.name}.`,
+        variant: "success",
+      });
+      setPayRow(null);
+      loadList({ silent: true });
+    } catch (error) {
+      showPopup({ title: "Payment not saved", message: errorMessage(error, "Please try again."), variant: "error" });
+    } finally {
+      setPaying(false);
+    }
   };
 
   const renderPayableRow = (row) => (
@@ -287,7 +320,13 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
         <div className="project-attendance__identity-text">
           <span className="project-attendance__name">{row.name}</span>
           <span className="project-attendance__meta">
-            {row.meta}{paidTotal(row.id) ? ` · Paid ${formatMoney(paidTotal(row.id))}` : ""}
+            {[
+              row.meta,
+              row.labourStatus === "inactive" && "Inactive",
+              row.totalDue > 0 && `To pay ${formatMoney(row.totalDue)}`,
+              row.advanceLeft > 0 && `Advance left ${formatMoney(row.advanceLeft)}`,
+              row.totalPaid > 0 && `Paid ${formatMoney(row.totalPaid)}`,
+            ].filter(Boolean).join(" · ")}
           </span>
         </div>
       </div>
@@ -298,22 +337,22 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
   const filterButton = (
     <>
       <Button
-        variant="outlined"
-        size="compact"
+        variant="neutral"
+        size="small"
         iconOnly
-        aria-label={`Filter by status (${STATUS_FILTERS.find((item) => item.id === statusFilter).label})`}
+        aria-label={`Filter by status (${filters.find((item) => item.id === activeFilter).label})`}
         aria-haspopup="menu"
         aria-expanded={Boolean(filterAnchor)}
-        className={statusFilter !== "all" ? "project-attendance__filter--active" : ""}
+        className={activeFilter !== "all" ? "project-attendance__filter--active" : ""}
         startIcon={<FilterAltOutlinedIcon fontSize="small" />}
         onClick={(event) => setFilterAnchor(event.currentTarget)}
       />
       <Menu anchorEl={filterAnchor} open={Boolean(filterAnchor)} onClose={() => setFilterAnchor(null)}>
-        {STATUS_FILTERS.map((item) => (
+        {filters.map((item) => (
           <MenuItem
             key={item.id}
-            selected={statusFilter === item.id}
-            onClick={() => { setStatusFilter(item.id); setFilterAnchor(null); }}
+            selected={activeFilter === item.id}
+            onClick={() => { setActiveFilter(item.id); setFilterAnchor(null); }}
           >
             {item.label}
           </MenuItem>
@@ -333,9 +372,13 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
       );
     }
     if (!visibleRows.length) {
-      const message = search.trim() || statusFilter !== "all"
-        ? "No workers match your search or filter."
-        : "No workers are assigned to this project yet.";
+      let message = "No workers match your search or filter.";
+      if (view === "daily" && labourTab === "vendor") message = "Vendor labour isn't available yet.";
+      else if (!list.labour.length) {
+        message = view === "daily" && dateKey !== todayKey
+          ? "No workers had joined this project on this day."
+          : "No workers have been added to this project yet.";
+      }
       return <div className="project-attendance__state"><p>{message}</p></div>;
     }
     return <ul className="project-attendance__list">{visibleRows.map(renderItem)}</ul>;
@@ -361,6 +404,7 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
             role="tab"
             aria-selected={view === item.id}
             className={`project-attendance__segment-item${view === item.id ? " is-active" : ""}`}
+            disabled={Boolean(saving)}
             onClick={() => setView(item.id)}
           >
             {item.label}
@@ -388,23 +432,26 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
               type="button"
               className="project-attendance__date-step"
               aria-label="Previous day"
-              disabled={Boolean(minDateKey) && dateKey <= minDateKey}
+              disabled={Boolean(saving)}
               onClick={() => setDateKey((key) => shiftDateKey(key, -1))}
             >
               <ChevronLeftIcon fontSize="small" />
             </button>
-            <button type="button" className="project-attendance__date-label" aria-label={`Pick a date, ${formatDateLabel(dateKey)}`} onClick={openDatePicker}>
+            <button type="button" className="project-attendance__date-label" aria-label={`Pick a date, ${formatDateLabel(dateKey)}`} disabled={Boolean(saving)} onClick={openDatePicker}>
               {formatDateLabel(dateKey)}
             </button>
-            <button
-              type="button"
-              className="project-attendance__date-step"
-              aria-label="Next day"
-              disabled={dateKey >= maxDateKey}
-              onClick={() => setDateKey((key) => shiftDateKey(key, 1))}
-            >
-              <ChevronRightIcon fontSize="small" />
-            </button>
+            <Tooltip title={isLatestDay ? "Attendance can't be marked for a future date." : ""}>
+              <button
+                type="button"
+                className="project-attendance__date-step"
+                aria-label="Next day"
+                aria-disabled={isLatestDay || undefined}
+                disabled={Boolean(saving)}
+                onClick={() => { if (!isLatestDay) setDateKey((key) => shiftDateKey(key, 1)); }}
+              >
+                <ChevronRightIcon fontSize="small" />
+              </button>
+            </Tooltip>
             <input
               ref={dateInputRef}
               type="date"
@@ -412,9 +459,11 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
               aria-label="Pick a date"
               tabIndex={-1}
               value={dateKey}
-              min={minDateKey || undefined}
-              max={maxDateKey}
-              onChange={(event) => event.target.value && setDateKey(event.target.value)}
+              max={todayKey}
+              onChange={(event) => {
+                const { value } = event.target;
+                if (value && value <= todayKey) setDateKey(value);
+              }}
             />
           </div>
         ) : (
@@ -422,7 +471,7 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
         )}
 
         <span className="project-attendance__on-site" aria-live="polite">
-          Labour on site: {loading ? "–" : presentCount}
+          Labour on site: {loading || loadError ? "–" : list.labourOnSite}
         </span>
       </div>
 
@@ -446,19 +495,17 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
         </div>
       )}
 
-      {view === "daily" && isSiteEngineer && isCompleted && (
+      {view === "daily" && isCompleted && (
         <p className="project-attendance__hint">Project is completed. Attendance is read-only.</p>
       )}
 
       {renderList(view === "daily" ? renderRow : renderPayableRow)}
 
-      {!isSiteEngineer && (
-        <BottomActionBar floatingOnPhone>
-          <Button variant="contained" size="compact" icon="plus-math" disabled={isCompleted} onClick={() => setAddOpen(true)}>
-            Add Worker
-          </Button>
-        </BottomActionBar>
-      )}
+      <BottomActionBar floatingOnPhone>
+        <Button variant="contained" size="compact" icon="plus-math" disabled={isCompleted} onClick={() => setAddOpen(true)}>
+          Add Worker
+        </Button>
+      </BottomActionBar>
 
       <Dialog
         open={Boolean(payRow)}
@@ -466,10 +513,11 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
         title="Add Paid Amount"
         closeLabel="Close"
         closeIcon="close"
+        closeDisabled={paying}
         size="xsm"
         actions={<>
-          <Button variant="outlined" onClick={closePay}>Cancel</Button>
-          <Button variant="contained" type="submit" form="attendance-pay-form">Done</Button>
+          <Button variant="outlined" disabled={paying} onClick={closePay}>Cancel</Button>
+          <Button variant="contained" type="submit" form="attendance-pay-form" disabled={paying} state={paying ? "running" : undefined}>Done</Button>
         </>}
       >
         <form id="attendance-pay-form" className="project-attendance__pay-form" onSubmit={savePay} noValidate>
@@ -480,14 +528,33 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
             size="free"
             type="date"
             label="Payment date"
+            required
             max={todayKey}
-            value={payForm.date}
-            onChange={(event) => setPayForm((form) => ({ ...form, date: event.target.value }))}
+            {...payField("date")}
           />
+          <Input size="free" select required label="Payment type" {...payField("type")}>
+            {PAYMENT_TYPES.map((type) => (
+              <option key={type.id} value={type.id} disabled={type.id === "overtime" && !payRow?.overtimeWage}>
+                {type.id === "overtime" && !payRow?.overtimeWage ? "Overtime (no overtime wage set)" : type.label}
+              </option>
+            ))}
+          </Input>
+          {payForm.type === "overtime" && (
+            <Input
+              size="free"
+              type="number"
+              min="0"
+              step="any"
+              required
+              label="Overtime hours"
+              suffix="hrs"
+              {...payField("overtimeHours")}
+            />
+          )}
           <dl className="project-attendance__pay-summary">
-            <div><dt>To pay:</dt><dd>-</dd></div>
-            <div><dt>Last paid Amount:</dt><dd>{formatMoney2(lastPayment?.amount || 0)}</dd></div>
-            <div><dt>Last paid Date:</dt><dd>{lastPayment ? formatPaidDate(lastPayment.date) : "-"}</dd></div>
+            <div><dt>To pay:</dt><dd>{formatMoney2(payRow?.totalDue)}</dd></div>
+            <div><dt>Last paid Amount:</dt><dd>{formatMoney2(payRow?.lastPaidAmount)}</dd></div>
+            <div><dt>Last paid Date:</dt><dd>{payRow?.lastPaidDate ? formatPaidDate(payRow.lastPaidDate) : "-"}</dd></div>
           </dl>
           <Input
             size="free"
@@ -497,10 +564,8 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
             label="Paid Amount"
             aria-label="Paid amount in rupees"
             placeholder="₹ Enter amount"
-            value={payForm.amount}
-            validationState={payError ? "error" : undefined}
-            validationMessage={payError}
-            onChange={(event) => { setPayForm((form) => ({ ...form, amount: event.target.value })); setPayError(""); }}
+            step="any"
+            {...payField("amount")}
           />
           <Input
             size="free"
@@ -509,8 +574,7 @@ export default function ProjectAttendance({ projectId, project, isSiteEngineer, 
             label="Remark"
             placeholder="Enter reason for payment.E.g.paid advance..."
             maxLength={200}
-            value={payForm.note}
-            onChange={(event) => setPayForm((form) => ({ ...form, note: event.target.value }))}
+            {...payField("note")}
           />
         </form>
       </Dialog>
