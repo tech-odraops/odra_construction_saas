@@ -25,6 +25,8 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   - `startIcon` and `endIcon`: custom React nodes
   - `iconOnly`, `fullWidth`, `disabled`, `state`, and `type`
 - With `variant="contained"`, the `icon` is drawn white so it shows on the filled background.
+- `variant="neutral"` is a quiet white button with a gray border and dark text; hover only tints it light gray (no primary color). Use it for a row of choices where the picked one switches to `contained` (for example Present / Half Day / Absent on the Attendance tab).
+- `variant="soft-green"`, `"soft-orange"` and `"soft-red"` give a tinted fill, border and text in the compact StatusChips colors (`--color-status-chip-compact-<tone>-*`). Use them for a picked status choice, such as Present (green), Half Day (orange) and Absent (red) on the Attendance tab.
 - Use `state="running"` for a busy action when the existing state behavior is appropriate. The atom supplies the busy icon and `aria-busy`.
 - Prefer an accessible text label. Use `iconOnly` only when an accessible `aria-label` is provided.
 
@@ -248,7 +250,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Use it for every modal form or confirmation instead of the MUI Dialog. It uses the native `<dialog>` with `showModal()`, so focus moves into it, the page behind is inert, and Escape asks to close.
-- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeIcon` (icon name for that button, default `multiply`; `close` is a thin × that takes the text color), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
+- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeIcon` (icon name for that button, default `multiply`; `close` is a thin × that takes the text color), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `xsm`, `sm` or `md`; `xsm` is 28rem, for a small form such as Add Paid Amount), `closeOnBackdrop`, `className` and `bodyClassName`.
 - MUI pickers or menus inside it must not portal to `body` (the dialog sits in the top layer), for example `SelectProps={{ MenuProps: { disablePortal: true } }}`.
 - Children render only while open. The body is a grid with `--dialog-gap` between items.
 - The title and the × are centred on one row. A `subtitle` goes in a row of its own underneath, so the × stays level with the title line, not the middle of title plus subtitle. The × keeps its large tap area, but a negative margin stops it from making the header taller than the title.
@@ -395,7 +397,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Shared header for full-page step forms (Create PO, Create Indent, Create GRN, Return Material, Add New Material): round back button and an `h1` title, followed by the step in small lowercase orange (`--palette-primary-main`) text in brackets, e.g. "Select Material (step 1 of 3)". There is no eyebrow line. Use it instead of hand-built `<header>` markup in a step form.
-- Props: `title`, `step` (optional, e.g. "step 1 of 3"; the brackets are added for you, omit it on single-step forms), `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `className`.
+- Props: `title`, `step` (optional, e.g. "step 1 of 3"; the brackets are added for you, omit it on single-step forms), `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `card` (boxes the header on the light detail-header surface with a border and radius, as on Create New Labour), `className`.
 - The title is `--font-h4-font-size` and drops to `--font-form-step-header-title-mobile-font-size` (1.3rem) below 600px.
 
   ```jsx

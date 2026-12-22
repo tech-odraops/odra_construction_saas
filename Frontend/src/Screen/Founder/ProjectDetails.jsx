@@ -39,6 +39,7 @@ import { formatShortDate } from "../../utils/formatShortDate";
 import CreateTaskForm from "./CreateTaskForm";
 import TaskProgressDetails from "./TaskProgressDetails";
 import MaterialPage from "./Material";
+import ProjectAttendance from "./ProjectAttendance";
 import ComingSoon from "../../Components/molecules/ComingSoon/ComingSoon";
 import PageLoader from "../../Components/PageLoader";
 import TaskCategoriesManager from "./TaskCategoriesManager";
@@ -1358,6 +1359,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             linkedOpenActions={Boolean(linkedMaterial?.openActions)}
             onLinkedMaterialHandled={clearLinkedMaterial}
           />
+        ) : activeTab === "Attendance" ? (
+          <ProjectAttendance projectId={id} project={project} isSiteEngineer={isSiteEngineer} socket={socket} />
         ) : activeTab !== "Overview" ? (
           <ComingSoon />
         ) : null}

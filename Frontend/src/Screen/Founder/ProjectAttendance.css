@@ -1,0 +1,317 @@
+.project-attendance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--attendance-gap);
+}
+
+/* Daily Attendance / Payables switch */
+.project-attendance__segment {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: var(--attendance-segment-padding);
+  background: var(--gray-100);
+  border-radius: var(--input-border-radius);
+}
+
+.project-attendance__segment-item {
+  padding: var(--attendance-segment-item-padding-block) var(--attendance-segment-item-padding-inline);
+  border: 0;
+  border-radius: var(--input-border-radius);
+  background: transparent;
+  color: var(--color-dashboard-muted-text);
+  font: inherit;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: background-color var(--motion-fast-duration) var(--motion-easing), color var(--motion-fast-duration) var(--motion-easing);
+}
+
+.project-attendance__segment-item.is-active {
+  background: var(--palette-background-paper);
+  color: var(--palette-text-primary);
+  box-shadow: var(--palette-base-shadow);
+}
+
+.project-attendance__segment-item:focus-visible,
+.project-attendance__tab:focus-visible,
+.project-attendance__date-label:focus-visible {
+  outline: var(--attendance-tab-underline) solid var(--palette-primary-main);
+  outline-offset: var(--attendance-tab-underline);
+}
+
+/* Search, date stepper, labour count */
+.project-attendance__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--attendance-gap);
+}
+
+.project-attendance__search {
+  flex: 1 1 auto;
+  max-width: var(--attendance-search-max-width);
+}
+
+.project-attendance__date {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--input-border-radius);
+  background: var(--palette-background-paper);
+}
+
+.project-attendance__date-step,
+.project-attendance__date-label {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--palette-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.project-attendance__date-step {
+  padding: var(--attendance-chip-padding-block) var(--attendance-compact-gap);
+}
+
+.project-attendance__date-step:disabled {
+  opacity: var(--effect-disabled-opacity);
+  cursor: not-allowed;
+}
+
+.project-attendance__date-label {
+  padding: var(--attendance-chip-padding-block) 0;
+  font-size: var(--font-body-font-size);
+  white-space: nowrap;
+}
+
+.project-attendance__date-step:focus-visible {
+  outline: var(--attendance-tab-underline) solid var(--palette-primary-main);
+  outline-offset: calc(var(--attendance-tab-underline) * -1);
+}
+
+/* The native picker is opened from the label; keep the input out of sight. */
+.project-attendance__date-input {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.project-attendance__on-site {
+  margin-left: auto;
+  padding: var(--attendance-chip-padding-block) var(--attendance-chip-padding-inline);
+  border: var(--dashboard-border-width) solid var(--palette-primary-main);
+  border-radius: var(--input-border-radius);
+  color: var(--palette-primary-main);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* All / Vendor Labour / My labour */
+.project-attendance__tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--attendance-gap);
+}
+
+.project-attendance__tabs {
+  display: flex;
+  gap: var(--attendance-gap);
+  overflow-x: auto;
+}
+
+.project-attendance__tab {
+  padding: var(--attendance-segment-item-padding-block) 0;
+  border: 0;
+  border-bottom: var(--attendance-tab-underline) solid transparent;
+  background: transparent;
+  color: var(--color-dashboard-muted-text);
+  font: inherit;
+  font-size: var(--font-body-font-size);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--motion-fast-duration) var(--motion-easing), border-color var(--motion-fast-duration) var(--motion-easing);
+}
+
+.project-attendance__tab.is-active {
+  border-bottom-color: var(--palette-primary-main);
+  color: var(--palette-primary-main);
+  font-weight: var(--font-weight-semibold);
+}
+
+.project-attendance__filter--active {
+  border-color: var(--palette-primary-main);
+  color: var(--palette-primary-main);
+}
+
+.project-attendance__hint {
+  margin: 0;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+/* Worker rows */
+.project-attendance__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--attendance-compact-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-attendance__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--attendance-gap);
+  padding: var(--attendance-row-padding);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  background: var(--palette-background-paper);
+}
+
+.project-attendance__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--attendance-gap);
+  min-width: 0;
+}
+
+.project-attendance__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--attendance-avatar-size);
+  height: var(--attendance-avatar-size);
+  border-radius: var(--attendance-avatar-radius);
+  background: var(--color-dashboard-stat-ongoing-tint);
+}
+
+.project-attendance__identity-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.project-attendance__name {
+  color: var(--palette-text-primary);
+  font-size: var(--font-h6-font-size);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.project-attendance__meta {
+  color: var(--palette-text-primary);
+  font-size: var(--font-caption-font-size);
+}
+
+.project-attendance__actions {
+  display: flex;
+  gap: var(--attendance-gap);
+}
+
+.project-attendance__actions > .button-atom {
+  min-width: var(--attendance-action-min-width);
+}
+
+/* Loading, error and empty states */
+.project-attendance__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--attendance-compact-gap);
+  padding: var(--coming-soon-padding);
+  border: var(--dashboard-border-width) dashed var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  color: var(--color-dashboard-muted-text);
+  text-align: center;
+}
+
+.project-attendance__state p {
+  margin: 0;
+}
+
+/* Payables */
+.project-attendance__toolbar-end {
+  margin-left: auto;
+}
+
+.project-attendance__toolbar-end + .project-attendance__on-site {
+  margin-left: 0;
+}
+
+.project-attendance__pay-form {
+  display: grid;
+  gap: var(--dialog-gap);
+}
+
+.project-attendance__pay-name {
+  margin: 0;
+  color: var(--palette-text-primary);
+}
+
+.project-attendance__pay-name span {
+  color: var(--color-dashboard-muted-text);
+}
+
+.project-attendance__pay-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--attendance-compact-gap);
+  margin: 0;
+  padding: var(--attendance-row-padding);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--input-border-radius);
+  background: var(--gray-100);
+  font-size: var(--font-caption-font-size);
+}
+
+.project-attendance__pay-summary dt {
+  color: var(--palette-text-primary);
+}
+
+.project-attendance__pay-summary dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+@media (max-width: 899.98px) {
+  .project-attendance__segment {
+    align-self: stretch;
+  }
+
+  .project-attendance__segment-item {
+    flex: 1;
+    padding-inline: var(--attendance-chip-padding-inline);
+  }
+
+  .project-attendance__search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .project-attendance__actions {
+    width: 100%;
+  }
+
+  .project-attendance__actions > * {
+    flex: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-attendance__segment-item,
+  .project-attendance__tab {
+    transition-duration: var(--motion-reduced-motion-duration);
+  }
+}

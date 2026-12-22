@@ -143,7 +143,6 @@ export default function HomeDashboard() {
     .slice(0, RECENT_LIMIT), [projects]);
 
   const retry = () => setReloadKey((key) => key + 1);
-  const hasNoProjectsAtAll = !debouncedSearch && !projects.length;
 
   return (
     <div className={`home-dashboard${config.addProjectPath ? " home-dashboard--has-fab" : ""}`}>
@@ -219,11 +218,6 @@ export default function HomeDashboard() {
                 ? tr("no_search_results", "No projects match your search.")
                 : tr("no_projects")}
             </p>
-            {hasNoProjectsAtAll && config.addProjectPath && (
-              <Button icon="plus-math" component={Link} to={config.addProjectPath} variant="contained" size="wide">
-                {tr("create_first_project", "Create Your First Project")}
-              </Button>
-            )}
           </div>
         ) : (
           <ul className="home-dashboard__project-list">
