@@ -179,6 +179,9 @@
   border-radius: var(--dashboard-container-radius);
   background: var(--palette-background-paper);
 }
+.project-attendance__row--clickable { cursor: pointer; }
+.project-attendance__row--clickable:hover { border-color: var(--palette-primary-main); }
+.project-attendance__row--clickable .project-attendance__actions { cursor: default; }
 
 .project-attendance__identity {
   display: flex;
@@ -285,6 +288,62 @@
   margin: 0;
   font-weight: var(--font-weight-semibold);
 }
+
+.project-attendance__identity--clickable { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.project-attendance__identity--clickable:focus-visible { outline: 2px solid var(--palette-primary-main); outline-offset: 3px; border-radius: 4px; }
+.labour-detail { display: grid; gap: 1rem; color: var(--palette-text-primary); }
+.labour-detail__header { display:flex; justify-content:space-between; align-items:center; border:1px solid var(--color-dashboard-border); border-radius:8px; padding:.25rem .55rem; background:transparent; }
+.labour-detail__crumb { display:flex; align-items:center; gap:.35rem; }
+.labour-detail__header button { display:inline-flex; align-items:center; gap:.25rem; border:0; background:none; color:#111; font:inherit; cursor:pointer; }
+.labour-detail__crumb > span { font-size:.95rem; }
+.labour-detail__header > button .icon,
+.labour-detail__menu .icon { filter: grayscale(1) brightness(0); }
+.labour-detail__header b { color:var(--palette-primary-main); }
+.labour-detail__cards { display:grid; grid-template-columns:2fr 1fr 1fr; gap:.75rem; }
+.labour-detail__cards article { padding:1rem; border:1px solid var(--color-dashboard-border); border-radius:8px; background:var(--palette-background-paper); font-size:.9rem; color:var(--color-dashboard-muted-text); }
+.labour-detail__identity { display:flex; align-items:center; gap:.75rem; }
+.labour-detail__identity > span { display:grid; place-items:center; width:3.25rem; height:3.25rem; border-radius:12px; color:var(--palette-primary-main); background:#fff1eb; font-size:1.3rem; }
+.labour-detail__identity > span .icon { width:1.65rem; height:1.65rem; }
+.labour-detail__identity div { display:grid; flex:1; color:var(--palette-text-primary); }
+.labour-detail__identity small { color:var(--color-dashboard-muted-text); font-size:.8rem; }
+.labour-detail__facts { display:flex; justify-content:space-between; gap:.5rem; margin-top:1rem; }
+.labour-detail__facts span { display:grid; gap:.2rem; font-size:.78rem; color:var(--color-dashboard-muted-text); }
+.labour-detail__facts strong,.labour-detail__cards article > strong { display:block; margin-top:.35rem; color:var(--palette-text-primary); }
+.labour-detail__records { min-height:11rem; border:1px solid var(--color-dashboard-border); border-radius:8px; text-align:center; }
+.labour-detail__records nav { display:flex; gap:1.5rem; border-bottom:1px solid var(--color-dashboard-border); padding:.6rem 1rem; text-align:left; }
+.labour-detail__records nav button { border:0; background:none; color:inherit; font:inherit; cursor:pointer; }
+.labour-detail__records nav button { padding:.15rem 0 .5rem; }
+.labour-detail__records nav .is-active { color:var(--palette-primary-main); border-bottom:2px solid var(--palette-primary-main); }
+.labour-detail__duration { display:flex; padding:.65rem .8rem 0; }
+.labour-detail__duration select { padding:.25rem .45rem; border:1px solid var(--color-dashboard-border); border-radius:1rem; color:var(--color-dashboard-muted-text); background:white; font:inherit; font-size:.65rem; }
+.labour-detail__records p { margin:3rem 0 .25rem; font-weight:600; }
+.labour-detail__records small { color:var(--color-dashboard-muted-text); }
+.labour-detail__menu { display:grid; gap:.35rem; }
+.labour-detail__menu button { display:flex; align-items:center; gap:.75rem; min-height:3rem; padding:.6rem .75rem; border:1px solid var(--color-dashboard-border); border-radius:8px; background:white; color:#111; text-align:left; font:inherit; cursor:pointer; }
+.labour-detail__dialog { max-width:21.25rem; }
+.labour-detail__dialog .dialog-atom__panel { gap:.8rem; padding:1rem; }
+.labour-detail__dialog .dialog-atom__title { font-size:1.2rem; }
+.labour-detail__dialog .dialog-atom__actions { display:grid; grid-template-columns:1fr 1fr; gap:.55rem; margin-top:.35rem; }
+.labour-detail__dialog .dialog-atom__actions > * { width:100%; }
+.labour-detail__back { padding:.7rem; border:1px solid var(--color-dashboard-border); border-radius:8px; background:white; text-align:left; font-weight:600; }
+.labour-wage-page { display:flex; min-height:calc(100vh - 12rem); flex-direction:column; gap:1rem; padding:.15rem .25rem; }
+.labour-wage-page__header { min-height:2.75rem; padding:.2rem .35rem; border:1px solid var(--color-dashboard-border); border-radius:8px; background:transparent; }
+.labour-wage-page__header .form-step-header__title { font-size:1rem; }
+.labour-wage-page__grid { display:grid; grid-template-columns:.9fr 1fr; gap:1rem; margin-top:.25rem; }
+.labour-wage-page__grid section { display:grid; grid-template-columns:1fr 1fr; align-content:start; gap:.65rem .8rem; padding:.8rem; border:1px solid var(--color-dashboard-border); border-radius:10px; background:var(--palette-background-paper); }
+.labour-wage-page__grid h2 { grid-column:1/-1; margin:0; color:var(--palette-text-primary); font-size:.95rem; }
+.labour-wage-page__grid label { display:grid; gap:.35rem; color:var(--palette-text-primary); font-size:.75rem; font-weight:600; }
+.labour-wage-page__grid section:first-child label { grid-column:1/-1; }
+.labour-wage-page__grid input { box-sizing:border-box; width:100%; min-width:0; min-height:2.25rem; padding:.55rem .65rem; border:1px solid var(--color-dashboard-border); border-radius:7px; background:white; color:var(--palette-text-primary); font:inherit; font-size:.8rem; font-weight:400; }
+.labour-wage-page__grid label > input:hover,
+.labour-wage-page__grid label > input:focus,
+.labour-wage-page__input-wrap:hover input,
+.labour-wage-page__input-wrap:focus-within input { border-color:var(--palette-primary-main); outline:0; }
+.labour-wage-page__input-wrap { position:relative; display:flex; align-items:center; }
+.labour-wage-page__input-wrap input { padding-right:2rem; }
+.labour-wage-page__input-wrap .icon { position:absolute; right:.65rem; pointer-events:none; }
+.labour-wage-page__actions { display:flex; justify-content:flex-end; gap:.5rem; margin-top:auto; padding:.65rem 0; border-top:1px solid var(--color-dashboard-border); }
+@media(max-width:700px) { .labour-detail__cards,.labour-wage-page__grid { grid-template-columns:1fr; } .labour-detail__facts { flex-wrap:wrap; } }
 
 @media (max-width: 899.98px) {
   .project-attendance__segment {

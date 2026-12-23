@@ -25,6 +25,12 @@ export const createLabour = async (projectId, labour) => {
   return data.labour;
 };
 
+// Partial labour and wage update; wage changes take effect from today.
+export const updateLabour = async (labourId, updates) => {
+  const { data } = await axiosInstance.patch(`/labour/${encodeURIComponent(labourId)}`, updates);
+  return data;
+};
+
 export const addLabourPayment = async (labourId, payment) => {
   const { data } = await axiosInstance.post(`/labour/${encodeURIComponent(labourId)}/payments`, payment);
   return data;
