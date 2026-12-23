@@ -8,6 +8,9 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import Button from "../../Components/atoms/Button/Button";
 import Input from "../../Components/atoms/Input/Input";
+import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
+import { Icon } from "../../Components/atoms/Icon/Icon";
+import { colorSchemes } from "../../shared-theme/themePrimitives";
 import usePopup from "../../contexts/usePopup";
 import axiosInstance from "../../utils/axiosInstance";
 import { Dialog, DialogContent } from "@mui/material";
@@ -20,6 +23,8 @@ import { getAssets } from "../../services/assetService";
 import "./OrganizationProfile.css";
 
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
+// Documents use this colour until the organization picks its own.
+const DEFAULT_BRAND_COLOR = colorSchemes.light.palette.primary.main;
 const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 export default function OrganizationProfile() {
@@ -30,6 +35,7 @@ export default function OrganizationProfile() {
   const galleryRequestRef = useRef(0);
   const [organization, setOrganization] = useState({ name: "", logoUrl: null });
   const [name, setName] = useState("");
+  const [brandColor, setBrandColor] = useState(null);
   const [selectedLogo, setSelectedLogo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -46,6 +52,7 @@ export default function OrganizationProfile() {
         const profile = data.organization || {};
         setOrganization(profile);
         setName(profile.name || "");
+        setBrandColor(profile.brandColor || null);
         dispatch(updateUser({ organizationName: profile.name || "" }));
       })
       .catch((error) => {
@@ -115,6 +122,7 @@ export default function OrganizationProfile() {
     }
     const formData = new FormData();
     formData.append("name", name.trim());
+    if (brandColor) formData.append("brandColor", brandColor);
     if (selectedLogo instanceof Blob) {
       formData.append("logo", selectedLogo);
     } else if (selectedLogo?.type === "gallery") {
@@ -126,6 +134,7 @@ export default function OrganizationProfile() {
       const profile = data.organization || {};
       setOrganization(profile);
       setName(profile.name || name.trim());
+      setBrandColor(profile.brandColor || null);
       setSelectedLogo(null);
       dispatch(updateUser({ organizationName: profile.name || name.trim() }));
       window.dispatchEvent(new CustomEvent("profile:updated", { detail: { name: profile.name || name.trim(), avatarUrl: profile.logoThumbnailUrl || null } }));
@@ -166,6 +175,27 @@ export default function OrganizationProfile() {
             <Box className="organization-profile__fields">
               <Input id="organization-name" value={name} onChange={(event) => setName(event.target.value)} label="Organisation Name" placeholder="Enter organisation name" maxLength={120} />
               <Typography component="p">This name will be displayed across your workspace.</Typography>
+              <Box className="organization-profile__brand">
+                <Box className="organization-profile__brand-heading">
+                  <label htmlFor="organization-brand-color">Choose your brand colors</label>
+                  <Tooltip title="The brand colour will be used throughout the documents.">
+                    <button type="button" className="organization-profile__brand-info" aria-label="About brand colors">
+                      <Icon variant="info" size="sm" gradient={null} />
+                    </button>
+                  </Tooltip>
+                </Box>
+                <Box className="organization-profile__brand-picker">
+                  <input
+                    id="organization-brand-color"
+                    className="organization-profile__brand-swatch"
+                    type="color"
+                    value={brandColor || DEFAULT_BRAND_COLOR}
+                    onChange={(event) => setBrandColor(event.target.value)}
+                    disabled={saving}
+                  />
+                  <span className="organization-profile__brand-value">{brandColor || DEFAULT_BRAND_COLOR}</span>
+                </Box>
+              </Box>
             </Box>
           </Box>
 

@@ -90,6 +90,8 @@
 </pattern>
 <image id="icon-file__image0_2067_27" width="90" height="90" preserveAspectRatio="none" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFoAAABaCAYAAAA4qEECAAAACXBIWXMAAAsTAAALEwEAmpwYAAAB6klEQVR4nO3dsU4bQRSF4VMR6p3rhkSiyTOkSpEKUdCiGUTBC0Ao84QQURkeBXkuSaqNVnQGgVBi7t7jc6S/tz+P1pJX8gKapmmapmlpNp7t73q1y17tptfSvdkYVW/2p7dy5SfDFzDNT4dPXstdJK4/B17Lr16HA/Cc5PkhOxv2dLmIxvRtwJ6uydGQvg3YvZXVrEBbcUrsaFhf6+Fk8fWlD7+38rtXO0K2RcP6WtNrosSeIzQl9lyh6bDnDE2FPXdoGuwM0BTYWaDTY2eCTo2dDTotdkbolNhZodNhZ4ZOhZ0dOg02A/S0VS3fXvuJNfQeZDSsP6nsbQy7lStELR7W1k/ej395Py9hT3fXEbVoWH8GY8Le1MlG1KJh/Z0TdBM0VRC0CZopCNoEzRQEbYJmCoI2QTMFQZugmYKgTdBMQdAmaKYgaBM0UxC0CZopCNoEzRQEbYJmCoI2QTMFQZugmYKgTdBMQdAmaKYgaBM0UxC0CZopCNoEzRQEbYJmCoI2QTMFQZugmYKgTdBMQdDGDT23v573TVbtPg46ycMU/D/Um/0Mg/Zm37fnRA/nYdDj4ecP3sotP3JZjsfYQfgjnJixa1n68fARc9jjyV5cTNcxhi/I3sqqV7ueLhfhJ1nTNE3TNA1v2V9GuNU7+eGXRQAAAABJRU5ErkJggg=="/>
 </defs></g></symbol>
+<symbol id="icon-filter" viewBox="0 0 24 24"><path d="M4 4.5h16v2.25L14 13.5v4.25L10 20v-6.5L4 6.75z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" fill="none"/></symbol>
+<symbol id="icon-info" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.5v.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
 <symbol id="icon-lock" viewBox="0 0 20 20"><g filter="url(#icon-lock__icon-orange)"><rect width="20" height="20" fill="url(#icon-lock__pattern0_2067_33)"/>
 <defs>
 <filter id="icon-lock__icon-orange" color-interpolation-filters="sRGB">

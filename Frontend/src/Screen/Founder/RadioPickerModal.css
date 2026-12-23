@@ -1,0 +1,18 @@
+/* Smaller than the default dialog title so "Select Mode of Payment" stays on one line. */
+.radio-picker-modal .dialog-modal__title {
+  font-size: var(--font-h6-font-size);
+}
+
+.radio-picker {
+  display: grid;
+  gap: var(--dialog-modal-header-gap);
+}
+
+.radio-picker__option.radio-button-atom {
+  position: relative;
+  padding: var(--dashboard-surface-margin);
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}

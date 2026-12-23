@@ -2,7 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { colorSchemes, colors } from "../shared-theme/themePrimitives";
 
-const BRAND = colorSchemes.light.palette.primary.main;
+const DEFAULT_BRAND = colorSchemes.light.palette.primary.main;
 const TEXT = colors.organizationProfileText;
 const MUTED = colors.dashboardMutedText;
 const BORDER = colors.dashboardBorder;
@@ -25,9 +25,25 @@ const vendorOf = (order) => {
   return { ...populated, ...Object.fromEntries(Object.entries(order.vendorSnapshot || {}).filter(([, value]) => value)) };
 };
 
+// WCAG contrast of a hex colour against white, from 1 (white) to 21 (black).
+const contrastWithWhite = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+};
+
+// A pale brand colour can't be read as a heading or behind white text, so those use dark text.
+const brandPalette = (brandColor) => {
+  if (!brandColor) return { fill: DEFAULT_BRAND, heading: DEFAULT_BRAND, onFill: ON_BRAND };
+  const readable = contrastWithWhite(brandColor) >= 3;
+  return { fill: brandColor, heading: readable ? brandColor : TEXT, onFill: readable ? ON_BRAND : TEXT };
+};
+
 // Writes label/value lines in a column and returns the y below the block.
-const writeBlock = (doc, x, y, width, title, lines) => {
-  doc.setFont("helvetica", "bold").setFontSize(10).setTextColor(BRAND).text(title, x, y);
+const writeBlock = (doc, headingColor, x, y, width, title, lines) => {
+  doc.setFont("helvetica", "bold").setFontSize(10).setTextColor(headingColor).text(title, x, y);
   let cursor = y + LINE + 0.6;
   doc.setFont("helvetica", "normal").setFontSize(9).setTextColor(TEXT);
   lines.filter(Boolean).forEach((line) => {
@@ -38,7 +54,8 @@ const writeBlock = (doc, x, y, width, title, lines) => {
   return cursor;
 };
 
-export function buildPurchaseOrderPdf(order, organizationName) {
+export function buildPurchaseOrderPdf(order, organizationName, brandColor) {
+  const palette = brandPalette(brandColor);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const half = (pageWidth - MARGIN * 2) / 2;
@@ -47,22 +64,22 @@ export function buildPurchaseOrderPdf(order, organizationName) {
   const billing = order.billingAddress || {};
   const indent = order.indentId && typeof order.indentId === "object" ? order.indentId : null;
 
-  doc.setFillColor(BRAND).rect(0, 0, pageWidth, 4, "F");
-  doc.setFont("helvetica", "bold").setFontSize(24).setTextColor(BRAND).text("PURCHASE ORDER", MARGIN, 18);
+  doc.setFillColor(palette.fill).rect(0, 0, pageWidth, 4, "F");
+  doc.setFont("helvetica", "bold").setFontSize(24).setTextColor(palette.heading).text("PURCHASE ORDER", MARGIN, 18);
 
-  const companyBottom = writeBlock(doc, MARGIN, 28, half, organizationName || "Company", [
+  const companyBottom = writeBlock(doc, palette.heading, MARGIN, 28, half, organizationName || "Company", [
     billing.address,
     billing.gstin && `GSTIN: ${billing.gstin}`,
     order.createdBy?.name && `Created By: ${order.createdBy.name} | ${formatDateTime(order.createdAt)}`
   ]);
-  const metaBottom = writeBlock(doc, rightX, 28, half - 4, `PO No: ${order.poNumber}`, [
+  const metaBottom = writeBlock(doc, palette.heading, rightX, 28, half - 4, `PO No: ${order.poNumber}`, [
     indent?.indentNumber && `Request No: ${indent.indentNumber}`,
     `Expected Delivery: ${formatDate(order.deliveryDate)}`,
     order.issuedAt && `Issued On: ${formatDate(order.issuedAt)}`
   ]);
 
   const blocksY = Math.max(companyBottom, metaBottom) + 6;
-  const vendorBottom = writeBlock(doc, MARGIN, blocksY, half, "Vendor", [
+  const vendorBottom = writeBlock(doc, palette.heading, MARGIN, blocksY, half, "Vendor", [
     vendor.name,
     vendor.contactName && `Contact: ${vendor.contactName}`,
     vendor.phone && `Phone: ${vendor.phone}`,
@@ -70,7 +87,7 @@ export function buildPurchaseOrderPdf(order, organizationName) {
     vendor.address && `Address: ${vendor.address}`,
     vendor.taxId && `GSTIN: ${vendor.taxId}`
   ]);
-  const shipBottom = writeBlock(doc, rightX, blocksY, half - 4, "Ship To", [
+  const shipBottom = writeBlock(doc, palette.heading, rightX, blocksY, half - 4, "Ship To", [
     order.locationId?.name,
     order.deliveryAddress && `Delivery Address: ${order.deliveryAddress}`,
     (billing.label || billing.address) && `Billing Address: ${[billing.label, billing.address].filter(Boolean).join(", ")}`
@@ -90,7 +107,7 @@ export function buildPurchaseOrderPdf(order, organizationName) {
     ]),
     theme: "plain",
     styles: { font: "helvetica", fontSize: 9, textColor: TEXT, cellPadding: 2.4, lineColor: BORDER },
-    headStyles: { fillColor: BRAND, textColor: ON_BRAND, fontStyle: "bold" },
+    headStyles: { fillColor: palette.fill, textColor: palette.onFill, fontStyle: "bold" },
     bodyStyles: { lineWidth: { bottom: 0.2 } },
     columnStyles: { 0: { fontStyle: "bold" }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "right" } },
     didParseCell: ({ section, column, cell }) => {
@@ -117,8 +134,8 @@ export function buildPurchaseOrderPdf(order, organizationName) {
     doc.text(value, valueX, y, { align: "right" });
     y += LINE + 0.8;
   });
-  doc.setFillColor(BRAND).rect(labelX - 3, y - 3.4, valueX - labelX + 5, 8, "F");
-  doc.setFont("helvetica", "bold").setFontSize(10).setTextColor(ON_BRAND);
+  doc.setFillColor(palette.fill).rect(labelX - 3, y - 3.4, valueX - labelX + 5, 8, "F");
+  doc.setFont("helvetica", "bold").setFontSize(10).setTextColor(palette.onFill);
   doc.text("Total", labelX, y + 1.8);
   doc.text(money(order.totalAmount), valueX, y + 1.8, { align: "right" });
 
@@ -147,9 +164,9 @@ export function buildPurchaseOrderPdf(order, organizationName) {
 
 // Opens the share sheet where files can be shared, otherwise downloads the PDF.
 // Resolves "shared", "downloaded" or "cancelled".
-export async function sharePurchaseOrderPdf(order, organizationName) {
+export async function sharePurchaseOrderPdf(order, organizationName, brandColor) {
   const fileName = `${[organizationName, order.poNumber].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]/g, "-")}.pdf`;
-  const blob = buildPurchaseOrderPdf(order, organizationName);
+  const blob = buildPurchaseOrderPdf(order, organizationName, brandColor);
   const file = new File([blob], fileName, { type: "application/pdf" });
   if (navigator.canShare?.({ files: [file] })) {
     try {

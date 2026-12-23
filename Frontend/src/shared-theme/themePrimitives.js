@@ -247,6 +247,9 @@ export const sizing = {
   taskFilterPanelHeight: "22rem",
   taskFilterPanelNavWidth: "10rem",
   materialCatalogListLayer: "10",
+  // Brand colour picker on the organisation profile.
+  organizationBrandSwatchWidth: "6.5rem",
+  organizationBrandSwatchHeight: "1.75rem",
   tooltipMaxWidth: "16rem",
   tooltipPaddingBlock: "0.375rem",
   tooltipPaddingInline: "0.625rem",
@@ -390,6 +393,8 @@ export const sizing = {
   statusChipCompactPaddingBlock: "0.125rem",
   statusChipCompactPaddingInline: "0.5625rem",
   statusChipCompactRadius: "0.625rem",
+  deliveryFilterNavWidth: "8rem",
+  deliveryFilterBodyMinHeight: "13rem",
   deliveriesHeadingMinHeight: "3.6875rem",
   deliveriesFinancialNoteHeight: "2.375rem",
   deliveriesSectionPadding: "0.625rem",

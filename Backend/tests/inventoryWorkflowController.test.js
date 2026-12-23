@@ -257,7 +257,8 @@ const crossOrgCalls = [
   ["listGoodsReceipts", { query: { locationId: foreign.location._id } }],
   ["getGoodsReceipt", { params: { receiptId: foreign.receipt._id } }],
   ["updateGoodsReceipt", { params: { receiptId: foreign.receipt._id }, body: { invoiceNumber: "1" } }],
-  ["returnGoodsReceipt", { params: { receiptId: foreign.receipt._id }, body: { items: [quantityLine] } }]
+  ["returnGoodsReceipt", { params: { receiptId: foreign.receipt._id }, body: { items: [quantityLine] } }],
+  ["addGoodsReceiptAdvance", { params: { receiptId: foreign.receipt._id }, body: { amount: "1", mode: "cash", paidBy: founder.User_id, paidOn: "2026-01-01" } }]
 ];
 
 for (const [name, input, allowed = [400, 403, 404]] of crossOrgCalls) {

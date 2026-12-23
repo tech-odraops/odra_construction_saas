@@ -6,6 +6,18 @@
   color: var(--color-organization-profile-text);
 }
 
+.round-icon-button-atom.deliveries-filter-button {
+  color: var(--color-organization-profile-text);
+  background: var(--palette-background-paper);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--input-border-radius);
+}
+
+.round-icon-button-atom.deliveries-filter-button--active {
+  color: var(--palette-primary-main);
+  border-color: var(--palette-primary-main);
+}
+
 .deliveries-card {
   width: 100%;
   min-width: 0;

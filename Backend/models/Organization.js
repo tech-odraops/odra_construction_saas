@@ -21,6 +21,15 @@ const organizationSchema = new mongoose.Schema(
             default: null
         },
 
+        // Hex colour used on generated documents; null means the default colour.
+        brandColor: {
+            type: String,
+            trim: true,
+            lowercase: true,
+            match: /^#[0-9a-f]{6}$/,
+            default: null
+        },
+
         // Unique customer subdomain, e.g. "abc" for abc.yourdomain.com.
         // Optional for now so existing organizations remain compatible.
         slug: {
