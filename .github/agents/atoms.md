@@ -20,7 +20,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 
 - Common props:
   - `variant`: usually `primary`, `outlined`, or `contained`
-  - `size`: `default`, `compact`, or `wide`
+  - `size`: `default`, `compact`, `wide`, or `small` (a low button with a thin border for choices and tools inside a list or toolbar, such as Present / Half Day / Absent and the filter on the Attendance tab; it gets taller on touch screens). Sizes come from `--button-small-*`.
   - `icon`: icon name rendered through the Icon atom
   - `startIcon` and `endIcon`: custom React nodes
   - `iconOnly`, `fullWidth`, `disabled`, `state`, and `type`

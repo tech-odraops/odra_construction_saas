@@ -76,7 +76,8 @@
   padding: var(--attendance-chip-padding-block) var(--attendance-compact-gap);
 }
 
-.project-attendance__date-step:disabled {
+.project-attendance__date-step:disabled,
+.project-attendance__date-step[aria-disabled="true"] {
   opacity: var(--effect-disabled-opacity);
   cursor: not-allowed;
 }
@@ -194,7 +195,7 @@
   width: var(--attendance-avatar-size);
   height: var(--attendance-avatar-size);
   border-radius: var(--attendance-avatar-radius);
-  background: var(--color-dashboard-stat-ongoing-tint);
+  background: var(--color-organization-profile-avatar-surface);
 }
 
 .project-attendance__identity-text {

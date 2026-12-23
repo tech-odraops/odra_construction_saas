@@ -163,6 +163,10 @@
   --button-icon-only-width: 3.125rem;
   --button-padding-block: 0.75rem;
   --button-padding-inline: 1rem;
+  --button-small-height: 1.75rem;
+  --button-small-icon-only-width: 2.25rem;
+  --button-small-padding-inline: 0.75rem;
+  --button-small-touch-height: 2.5rem;
   --button-width: 10.3125rem;
   --checkbox-label-gap: 0.5rem;
   --coming-soon-min-height: 13.75rem;
