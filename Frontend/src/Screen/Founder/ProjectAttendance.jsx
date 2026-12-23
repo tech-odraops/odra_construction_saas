@@ -10,16 +10,17 @@ import Dialog from "../../Components/atoms/Dialog/Dialog";
 import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import { Icon } from "../../Components/atoms/Icon/Icon";
+import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import usePopup from "../../contexts/usePopup";
 import CreateLabourForm from "./CreateLabourForm";
 import { selectUserId } from "../../redux/slices/authSlice";
-import { addLabourPayment, fetchDailyAttendance, fetchPayables, markAttendance } from "../../services/labourService";
+import { addLabourPayment, fetchDailyAttendance, fetchPayables, markAttendance, updateLabour } from "../../services/labourService";
 import "./ProjectAttendance.css";
 
 const LABOUR_TABS = [
   { id: "all", label: "All" },
-  { id: "vendor", label: "Vendor Labour" },
   { id: "mine", label: "My labour" },
 ];
 
@@ -38,10 +39,10 @@ const PAYABLE_FILTERS = [
 ];
 
 const PAYMENT_TYPES = [
-  { id: "daily", label: "Daily wage" },
-  { id: "monthly", label: "Monthly wage" },
+  { id: "monthly", label: "Monthly" },
   { id: "overtime", label: "Overtime" },
   { id: "advance", label: "Advance" },
+  { id: "daily", label: "Daily" },
 ];
 
 const EMPTY_PAYMENT = { type: "daily", amount: "", overtimeHours: "", date: "", note: "" };
@@ -117,12 +118,69 @@ export default function ProjectAttendance({ projectId, project, socket }) {
   const [payForm, setPayForm] = useState(EMPTY_PAYMENT);
   const [payErrors, setPayErrors] = useState({});
   const [paying, setPaying] = useState(false);
+  const [detailRow, setDetailRow] = useState(null);
+  const [detailMenuOpen, setDetailMenuOpen] = useState(false);
+  const [inactivePending, setInactivePending] = useState(false);
+  const [editingWage, setEditingWage] = useState(false);
+  const [detailTab, setDetailTab] = useState("attendance");
+  const [detailDuration, setDetailDuration] = useState("all");
+  const [wageForm, setWageForm] = useState(null);
+  const [updatingLabour, setUpdatingLabour] = useState(false);
   const dateInputRef = useRef(null);
   const requestRef = useRef(0);
   const loadedRef = useRef(false);
 
   const isCompleted = project?.status === "Completed";
   const isLatestDay = dateKey >= todayKey;
+  const openWageEditor = () => {
+    if (!detailRow) return;
+    setWageForm({
+      name: detailRow.name || "",
+      labourType: detailRow.labourType || "",
+      wageType: detailRow.wageType || "daily",
+      workingHours: String(detailRow.workingHours || 8),
+      wage: String(detailRow.wage || ""),
+      overtimeWage: String(detailRow.overtimeWage || ""),
+    });
+    setEditingWage(true);
+  };
+  const saveLabourChanges = async () => {
+    if (!detailRow || updatingLabour) return;
+    const name = (wageForm?.name ?? detailRow.name ?? "").trim();
+    const wage = Number(wageForm?.wage ?? detailRow.wage ?? 0);
+    const workingHours = Number(wageForm?.workingHours ?? detailRow.workingHours ?? 8);
+    const overtimeWage = Number(wageForm?.overtimeWage ?? detailRow.overtimeWage ?? 0);
+    if (!name || !(wage > 0) || !(workingHours > 0 && workingHours <= 24) || overtimeWage < 0) {
+      showPopup({ title: "Check labour details", message: "Enter a name, a wage greater than 0, working hours up to 24, and a valid overtime wage.", variant: "error" });
+      return;
+    }
+    const updates = {
+      name,
+      labourType: (wageForm?.labourType ?? detailRow.labourType ?? "").trim(),
+      wageType: wageForm?.wageType ?? detailRow.wageType ?? "daily",
+      wage,
+      workingHours,
+      overtimeWage,
+    };
+    setUpdatingLabour(true);
+    try {
+      const response = await updateLabour(detailRow.id || detailRow._id, updates);
+      const saved = { ...detailRow, ...response.labour, ...response.summary };
+      setDetailRow(saved);
+      setList((current) => ({
+        ...current,
+        labour: current.labour.map((item) => (item._id || item.id) === (detailRow.id || detailRow._id)
+          ? { ...item, ...response.labour, ...response.summary }
+          : item),
+      }));
+      setEditingWage(false);
+      showPopup({ title: "Labour updated", message: `${name}'s details were saved.`, variant: "success" });
+    } catch (error) {
+      showPopup({ title: "Labour not updated", message: errorMessage(error, "Please try again."), variant: "error" });
+    } finally {
+      setUpdatingLabour(false);
+    }
+  };
 
   // `silent` refreshes keep the list on screen and don't report a failure.
   const loadList = useCallback(async ({ silent = false } = {}) => {
@@ -191,8 +249,6 @@ export default function ProjectAttendance({ projectId, project, socket }) {
   const setActiveFilter = view === "daily" ? setAttendanceFilter : setPayableFilter;
 
   const visibleRows = useMemo(() => {
-    // The API has no vendor labour yet, so that tab stays empty.
-    if (view === "daily" && labourTab === "vendor") return [];
     const query = search.trim().toLowerCase();
     return list.labour
       .map((labour) => ({
@@ -230,20 +286,20 @@ export default function ProjectAttendance({ projectId, project, socket }) {
         aria-pressed={row.status === status}
         disabled={disabled}
         state={rowSaving && saving.status === status ? "running" : undefined}
-        onClick={() => markWorker(row, status)}
+        onClick={(event) => { event.stopPropagation(); markWorker(row, status); }}
       >
         {label}
       </Button>
     );
     return (
-      <li key={row.id} className="project-attendance__row" aria-busy={rowSaving || undefined}>
-        <div className="project-attendance__identity">
+      <li key={row.id} className="project-attendance__row project-attendance__row--clickable" aria-busy={rowSaving || undefined} onClick={() => setDetailRow(row)}>
+        <button type="button" className="project-attendance__identity project-attendance__identity--clickable" aria-label={`View ${row.name} labour details`} onClick={() => setDetailRow(row)}>
           <span className="project-attendance__avatar"><Icon variant="worker" size="md" gradient="primary" /></span>
           <div className="project-attendance__identity-text">
             <span className="project-attendance__name">{row.name}</span>
             <span className="project-attendance__meta">{row.meta}</span>
           </div>
-        </div>
+        </button>
         <div className="project-attendance__actions" role="group" aria-label={`Attendance for ${row.name}`}>
           {statusButton("present", "Present")}
           {statusButton("halfDay", "Half Day")}
@@ -373,8 +429,7 @@ export default function ProjectAttendance({ projectId, project, socket }) {
     }
     if (!visibleRows.length) {
       let message = "No workers match your search or filter.";
-      if (view === "daily" && labourTab === "vendor") message = "Vendor labour isn't available yet.";
-      else if (!list.labour.length) {
+      if (!list.labour.length) {
         message = view === "daily" && dateKey !== todayKey
           ? "No workers had joined this project on this day."
           : "No workers have been added to this project yet.";
@@ -393,6 +448,24 @@ export default function ProjectAttendance({ projectId, project, socket }) {
       />
     );
   }
+
+  if (detailRow && editingWage) {
+    return <div className="labour-wage-page">
+      <FormStepHeader className="labour-wage-page__header" title="Update Labour and wages" backLabel="Back to labour details" backDisabled={updatingLabour} onBack={() => setEditingWage(false)} />
+      <div className="labour-wage-page__grid">
+        <section><h2>Personal Details</h2><label>Name<input value={wageForm?.name ?? detailRow.name ?? ""} onChange={(event) => setWageForm((form) => ({ ...form, name: event.target.value }))} /></label><label>Labour type<input value={wageForm?.labourType ?? detailRow.labourType ?? ""} onChange={(event) => setWageForm((form) => ({ ...form, labourType: event.target.value }))} /></label></section>
+        <section><h2>Wage details</h2><label>Wage type<select value={wageForm?.wageType || "daily"} onChange={(event) => setWageForm((form) => ({ ...form, wageType: event.target.value }))}><option value="daily">Daily</option><option value="monthly">Monthly</option></select></label><label>Working hours<span className="labour-wage-page__input-wrap"><input type="number" min="1" max="24" value={wageForm?.workingHours ?? detailRow.workingHours ?? 8} onChange={(event) => setWageForm((form) => ({ ...form, workingHours: event.target.value }))} /><Icon variant="pencil" size="xs" gradient="primary" /></span></label><label>Labour wage/day<input type="number" min="0" value={wageForm?.wage ?? detailRow.wage ?? ""} onChange={(event) => setWageForm((form) => ({ ...form, wage: event.target.value }))} /></label><label>Overtime wage / hr<input type="number" min="0" value={wageForm?.overtimeWage ?? detailRow.overtimeWage ?? ""} onChange={(event) => setWageForm((form) => ({ ...form, overtimeWage: event.target.value }))} /></label></section>
+      </div>
+      <BottomActionBar aria-label="Update labour and wages actions"><Button variant="outlined" disabled={updatingLabour} onClick={() => setEditingWage(false)}>Cancel</Button><Button variant="contained" disabled={updatingLabour} state={updatingLabour ? "running" : undefined} onClick={saveLabourChanges}>{updatingLabour ? "Saving…" : "Save"}</Button></BottomActionBar>
+    </div>;
+  }
+
+  if (detailRow) return <section className="labour-detail">
+    <header className="labour-detail__header"><div className="labour-detail__crumb"><RoundIconButton icon="arrow-back" aria-label="Back to attendance" onClick={() => setDetailRow(null)} /><span>Attendance / <b>Labour Details</b></span></div><button type="button" aria-label="Labour actions" onClick={() => setDetailMenuOpen(true)}><Icon variant="more-vert" size="md" gradient={null} /></button></header>
+    <div className="labour-detail__cards"><article><div className="labour-detail__identity"><span><Icon variant="worker" size="lg" gradient="primary" /></span><div><b>{detailRow.name}</b><small>{detailRow.labourType || "Labour"}{detailRow.labourStatus === "inactive" ? " · Inactive" : ""}</small></div><Button size="compact" variant="contained" onClick={openWageEditor}>Add wages</Button></div><div className="labour-detail__facts"><span>Daily wage<strong>₹{detailRow.wage || 0}</strong></span><span>Overtime Wage<strong>₹{detailRow.overtimeWage || 0}</strong></span><span>Payable recorded so far<strong>₹{detailRow.totalPaid || 0}</strong></span></div></article><article>Total Due amount<strong>₹{detailRow.totalDue || 0}</strong></article><article>Advance left<strong>₹{detailRow.advanceLeft || 0}</strong></article></div>
+    <div className="labour-detail__records"><nav role="tablist" aria-label="Labour history"><button type="button" role="tab" aria-selected={detailTab === "attendance"} className={detailTab === "attendance" ? "is-active" : ""} onClick={() => setDetailTab("attendance")}>Attendance</button><button type="button" role="tab" aria-selected={detailTab === "advance"} className={detailTab === "advance" ? "is-active" : ""} onClick={() => setDetailTab("advance")}>Advance history</button></nav>{detailTab === "attendance" && <div className="labour-detail__duration"><select aria-label="Select duration" value={detailDuration} onChange={(event) => setDetailDuration(event.target.value)}><option value="all">Select duration</option><option value="month">This month</option><option value="week">This week</option></select></div>}<p>No records found</p><small>{detailTab === "attendance" ? "There are no attendance records found for the selected duration." : "There are no advance records found."}</small></div>
+    <Dialog open={detailMenuOpen} onClose={() => { setDetailMenuOpen(false); setInactivePending(false); }} title={inactivePending ? `Mark ${detailRow.name} inactive?` : detailRow.name} closeLabel="Close" closeIcon="close" size="xsm" className="labour-detail__dialog" actions={<><Button variant="outlined" onClick={() => { setDetailMenuOpen(false); setInactivePending(false); }}>Cancel</Button><Button variant="contained" onClick={() => { if (inactivePending) { const id = detailRow.id || detailRow._id; const inactive = { ...detailRow, labourStatus: "inactive", status: "inactive" }; setDetailRow(inactive); setList((current) => ({ ...current, labour: current.labour.map((item) => (item._id || item.id) === id ? { ...item, status: "inactive" } : item) })); } setDetailMenuOpen(false); setInactivePending(false); }}>Confirm</Button></>}><div className="labour-detail__menu">{!inactivePending && <><button onClick={() => { setDetailMenuOpen(false); openWageEditor(); }}><Icon variant="pencil" size="sm" gradient={null} /> <span>Update labour and wages</span></button><button disabled={detailRow.labourStatus === "inactive"} onClick={() => setInactivePending(true)}><Icon variant="user" size="sm" gradient={null} /> <span>{detailRow.labourStatus === "inactive" ? "Labour is inactive" : "Mark ‘Labour’ as inactive"}</span></button></>}</div></Dialog>
+  </section>;
 
   return (
     <section className="project-attendance" aria-label="Attendance">
