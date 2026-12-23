@@ -1,0 +1,89 @@
+/* The filter columns run edge to edge between the header and the footer. */
+.delivery-filter .dialog-modal__body {
+  padding: 0;
+  border-block: 1px solid var(--color-dashboard-border);
+}
+
+.delivery-filter__layout {
+  display: grid;
+  grid-template-columns: var(--delivery-filter-nav-width) minmax(0, 1fr);
+  min-height: var(--delivery-filter-body-min-height);
+}
+
+.delivery-filter__nav {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-dashboard-canvas);
+  border-right: 1px solid var(--color-dashboard-border);
+}
+
+.delivery-filter__nav-item {
+  padding: var(--dialog-modal-gap);
+  font: inherit;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+  color: var(--color-dashboard-muted-text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-dashboard-border);
+  border-left: var(--control-focus-outline-width) solid transparent;
+  cursor: pointer;
+}
+
+.delivery-filter__nav-item:hover {
+  background: var(--palette-action-hover);
+}
+
+.delivery-filter__nav-item[aria-current="true"] {
+  color: var(--palette-primary-main);
+  background: var(--palette-action-selected);
+  border-left-color: var(--palette-primary-main);
+}
+
+.delivery-filter__nav-item:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: calc(-1 * var(--control-focus-outline-width));
+}
+
+.delivery-filter__panel {
+  min-width: 0;
+  margin: 0;
+  padding: var(--dialog-modal-gap);
+  border: 0;
+}
+
+.delivery-filter__legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 var(--dashboard-surface-margin);
+  padding: 0;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-dashboard-muted-text);
+}
+
+.delivery-filter__option {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: var(--checkbox-label-gap);
+  width: fit-content;
+  margin-bottom: var(--dashboard-surface-margin);
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.delivery-filter__dates {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dashboard-surface-margin);
+}
+
+@media (max-width: 600px) {
+  .delivery-filter__dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

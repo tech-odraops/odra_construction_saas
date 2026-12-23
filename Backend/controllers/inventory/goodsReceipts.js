@@ -7,6 +7,7 @@ const {
   generateDocumentNumber,
   getAccessibleLocation,
   getLocationScope,
+  nextCounterValue,
   previewDocumentNumber,
   requireProjectMember,
   runInTransaction,
@@ -16,6 +17,7 @@ const {
 const {
   EPSILON,
   formatGrnNumber,
+  formatPaymentNumber,
   isDateOnly,
   isPositiveNumber,
   purchaseOrderDeliveryStatus,
@@ -43,6 +45,10 @@ const HEADER_FIELDS = [
   "invoiceNumber", "invoiceDate", "deliveryChallanNumber", "totalInvoiceAmount",
   "receivedBy", "receivedDate", "notes"
 ];
+
+// Rupee amounts are compared in paise so float sums don't drift.
+const toPaise = (value) => Math.round(Number(value || 0) * 100);
+const advancesInPaise = (receipt) => (receipt.advances || []).reduce((total, advance) => total + toPaise(advance.amount), 0);
 
 const parseQuantityLines = (items, field) => {
   const lines = parseJsonField(items, "items");
@@ -266,7 +272,7 @@ exports.listGoodsReceipts = async (req, res) => {
       if (scope) filter.locationId = { $in: scope };
     }
     const receipts = await InventoryGoodsReceipt.find(filter)
-      .select("-attachments -returns")
+      .select("-attachments -returns -advances")
       .populate("purchaseOrderId", "poNumber status deliveryStatus vendorStatus deliveryDate totalAmount")
       .populate("locationId", "name type projectId")
       .populate("receivedBy createdBy", "name")
@@ -286,11 +292,16 @@ exports.getGoodsReceipt = async (req, res) => {
         select: "poNumber status deliveryStatus vendorStatus paymentStatus deliveryDate totalAmount vendorSnapshot indentId"
       },
       { path: "locationId", select: "name type projectId address", populate: { path: "projectId", select: "title" } },
-      { path: "receivedBy createdBy returns.returnedBy", select: "name" }
+      { path: "receivedBy createdBy returns.returnedBy advances.paidBy advances.recordedBy", select: "name" }
     ]);
+    const plain = receipt.toObject();
+    const advances = await Promise.all((plain.advances || []).map(async (advance) => ({
+      ...advance,
+      attachments: await withAttachmentUrls(advance.attachments)
+    })));
     return res.status(200).json({
       success: true,
-      receipt: { ...receipt.toObject(), attachments: await withAttachmentUrls(receipt.attachments) }
+      receipt: { ...plain, attachments: await withAttachmentUrls(receipt.attachments), advances }
     });
   } catch (error) {
     return handleError(res, error);
@@ -315,6 +326,10 @@ exports.updateGoodsReceipt = async (req, res) => {
       const { receipt: current, project } = await loadReceipt(req.params.receiptId, req.user, session);
       const body = Object.fromEntries(HEADER_FIELDS.filter((field) => req.body[field] !== undefined).map((field) => [field, req.body[field]]));
       await applyHeader({ receipt: current, body, project, user: req.user, session });
+      if (body.totalInvoiceAmount !== undefined && current.totalInvoiceAmount > 0 &&
+        toPaise(current.totalInvoiceAmount) < advancesInPaise(current)) {
+        fail(400, `Total invoice amount can't be less than the ${advancesInPaise(current) / 100} already paid`);
+      }
       const keep = current.attachments.filter((item) => !removeIds.includes(String(item._id)));
       removedKeys = current.attachments.filter((item) => removeIds.includes(String(item._id))).map((item) => item.key);
       if (keep.length + added.length > 10) fail(400, "Up to 10 attachments are allowed");
@@ -326,6 +341,66 @@ exports.updateGoodsReceipt = async (req, res) => {
     return res.status(200).json({ success: true, receipt });
   } catch (error) {
     await removeAttachmentFiles(added.map((item) => item.key));
+    return handleError(res, error);
+  }
+};
+
+// Records an advance or a paid amount. Together they can't exceed the GRN's invoice amount; an empty or zero one is no limit.
+exports.addGoodsReceiptAdvance = async (req, res) => {
+  let attachments = [];
+  try {
+    const { mode, paidOn, kind = "advance", paidByType = "member" } = req.body;
+    if (!InventoryGoodsReceipt.PAYMENT_KINDS.includes(kind)) fail(400, "Select a valid payment type");
+    if (!InventoryGoodsReceipt.PAID_BY_TYPES.includes(paidByType)) fail(400, "Select who paid");
+    const amount = optionalNumber(req.body.amount, "Paid amount", { allowNull: false });
+    if (amount === undefined || toPaise(amount) <= 0) fail(400, "Paid amount must be greater than zero");
+    if (Math.abs(amount * 100 - toPaise(amount)) > 1e-4) fail(400, "Paid amount can have at most 2 decimal places");
+    if (!InventoryGoodsReceipt.PAYMENT_MODES.includes(mode)) fail(400, "Select a valid mode of payment");
+    if (!isDateOnly(paidOn)) fail(400, "Paid on must be YYYY-MM-DD");
+    // One day of slack, because the user's date can be ahead of UTC.
+    if (new Date(paidOn).getTime() > Date.now() + 24 * 60 * 60 * 1000) fail(400, "Paid on can't be in the future");
+    const transactionId = optionalString(req.body.transactionId, "Transaction ID", { max: 100 }) || "";
+    const remarks = optionalString(req.body.remarks, "Remarks", { max: 1000 }) || "";
+    // Check access before uploading anything.
+    await loadReceipt(req.params.receiptId, req.user);
+    attachments = await uploadAttachments(req.files, {
+      organizationId: req.user.organizationId,
+      kind: "goods-receipts",
+      userId: req.user.User_id
+    });
+
+    // Two parallel saves conflict on the GRN and the second re-checks the total.
+    const advance = await runInTransaction(async (session) => {
+      const { receipt, project } = await loadReceipt(req.params.receiptId, req.user, session);
+      const member = paidByType === "member"
+        ? await requireProjectMember(req.body.paidBy, project, req.user.organizationId, "Paid by", { session })
+        : null;
+      if (receipt.totalInvoiceAmount > 0) {
+        const remaining = toPaise(receipt.totalInvoiceAmount) - advancesInPaise(receipt);
+        if (toPaise(amount) > remaining) {
+          fail(409, `Only ${Math.max(0, remaining) / 100} of this GRN's amount is left to pay`);
+        }
+      }
+      const sequence = await nextCounterValue(req.user.organizationId, kind === "advance" ? "ADV" : "PAY", session);
+      receipt.advances.push({
+        kind,
+        paymentNumber: formatPaymentNumber(kind, sequence),
+        paidByType,
+        amount: toPaise(amount) / 100,
+        mode,
+        paidBy: member?._id,
+        paidOn,
+        transactionId,
+        remarks,
+        attachments,
+        recordedBy: req.user.User_id
+      });
+      await receipt.save({ session });
+      return receipt.advances[receipt.advances.length - 1];
+    });
+    return res.status(201).json({ success: true, advance });
+  } catch (error) {
+    await removeAttachmentFiles(attachments.map((item) => item.key));
     return handleError(res, error);
   }
 };

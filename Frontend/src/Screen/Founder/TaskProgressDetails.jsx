@@ -17,6 +17,7 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import TaskIssuesPanel from "./TaskIssuesPanel";
 import AssignTaskDialog from "./AssignTaskDialog";
+import EditTaskDialog from "./EditTaskDialog";
 import TaskProgressUpdate from "./TaskProgressUpdate";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import RequestDeleteDialog from "../../Components/molecules/DeletionRequest/RequestDeleteDialog";
@@ -33,9 +34,6 @@ import {
   uploadTaskAttachments,
 } from "../../services/taskService";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
-import AtomButton from "../../Components/atoms/Button/Button";
-import AtomDialog from "../../Components/atoms/Dialog/Dialog";
-import Input from "../../Components/atoms/Input/Input";
 import "./TaskProgressDetails.css";
 
 function InfoCell({ icon, label, children }) {
@@ -114,37 +112,15 @@ export default function TaskProgressDetails({
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [editNameOpen, setEditNameOpen] = useState(false);
-  const [taskDateRangeError, setTaskDateRangeError] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletingTask, setDeletingTask] = useState(false);
   const [requestDeleteOpen, setRequestDeleteOpen] = useState(false);
   const [deletionBusy, setDeletionBusy] = useState("");
-  const [taskForm, setTaskForm] = useState({
-    title: task?.title || "",
-    description: task?.description || "",
-    categoryId: task?.categoryId?._id || "",
-    progressUnitId: task?.progressUnitId?._id || "",
-    totalQuantity: task?.totalQuantity ?? "",
-    startDate: task?.startDate ? String(task.startDate).slice(0, 10) : "",
-    endDate: task?.endDate ? String(task.endDate).slice(0, 10) : "",
-  });
-  const [savingName, setSavingName] = useState(false);
   const onTaskUpdatedRef = useRef(onTaskUpdated);
   const onBackRef = useRef(onBack);
 
   useEffect(() => { onTaskUpdatedRef.current = onTaskUpdated; }, [onTaskUpdated]);
   useEffect(() => { onBackRef.current = onBack; }, [onBack]);
-  useEffect(() => {
-    setTaskForm({
-      title: task?.title || "",
-      description: task?.description || "",
-      categoryId: task?.categoryId?._id || "",
-      progressUnitId: task?.progressUnitId?._id || "",
-      totalQuantity: task?.totalQuantity ?? "",
-      startDate: task?.startDate ? String(task.startDate).slice(0, 10) : "",
-      endDate: task?.endDate ? String(task.endDate).slice(0, 10) : "",
-    });
-  }, [task]);
 
   useEffect(() => {
     let active = true;
@@ -297,34 +273,9 @@ export default function TaskProgressDetails({
     }
   }
 
-  async function handleSaveTaskName(event) {
-    event.preventDefault();
-    if (!taskCanEdit) return;
-    if (taskForm.startDate && taskForm.endDate && taskForm.startDate > taskForm.endDate) {
-      setTaskDateRangeError(true);
-      toast.error("Start date cannot be greater than the end date.");
-      return;
-    }
-    setTaskDateRangeError(false);
-    const title = taskForm.title.trim();
-    if (!title) return;
-    setSavingName(true);
-    try {
-      await onTaskUpdated?.({
-        ...taskForm,
-        title,
-        totalQuantity: Number(taskForm.totalQuantity),
-        startDate: taskForm.startDate || null,
-        endDate: taskForm.endDate || null,
-      });
-      getTaskActivity(taskId).then(setActivities).catch(() => {});
-      setEditNameOpen(false);
-      toast.success("Task details updated.");
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Could not update task details.");
-    } finally {
-      setSavingName(false);
-    }
+  async function handleSaveTaskDetails(updates) {
+    await onTaskUpdated?.(updates);
+    getTaskActivity(taskId).then(setActivities).catch(() => {});
   }
 
   const deletionRequest = task?.deletionRequest?.requestedAt ? task.deletionRequest : null;
@@ -628,52 +579,14 @@ export default function TaskProgressDetails({
         </Box>
       </Box>
 
-      <AtomDialog
+      <EditTaskDialog
         open={editNameOpen}
-        onClose={() => !savingName && setEditNameOpen(false)}
-        size="xs"
-        title="Edit Task Details"
-        closeLabel="Close edit task details"
-        closeDisabled={savingName}
-        actions={<>
-          <AtomButton variant="outlined" onClick={() => setEditNameOpen(false)} disabled={savingName}>Cancel</AtomButton>
-          <AtomButton type="submit" form="task-edit-form" variant="contained" disabled={!taskCanEdit || !taskForm.title.trim() || !taskForm.categoryId || !taskForm.progressUnitId || Number(taskForm.totalQuantity) <= 0 || savingName} state={savingName ? "running" : undefined}>Save Changes</AtomButton>
-        </>}
-      >
-        <form id="task-edit-form" className="task-edit-dialog__form" onSubmit={handleSaveTaskName} noValidate>
-          <Input size="free" label="Task name" required autoFocus value={taskForm.title} onChange={(event) => setTaskForm((current) => ({ ...current, title: event.target.value }))} disabled={!taskCanEdit} />
-          <Input size="free" type="textarea" rows={2} label="Description" value={taskForm.description} onChange={(event) => setTaskForm((current) => ({ ...current, description: event.target.value }))} disabled={!taskCanEdit} />
-          <Input select size="free" label="Category" required value={taskForm.categoryId} onChange={(event) => setTaskForm((current) => ({ ...current, categoryId: event.target.value }))} disabled={!taskCanEdit}>
-            <option value="" disabled>Select category</option>
-            {categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}
-          </Input>
-          <Input select size="free" label="Progress unit" required value={taskForm.progressUnitId} onChange={(event) => setTaskForm((current) => ({ ...current, progressUnitId: event.target.value }))} disabled={!taskCanEdit}>
-            <option value="" disabled>Select unit</option>
-            {units.map((unit) => <option key={unit._id} value={unit._id}>{unit.name} ({unit.abbreviation})</option>)}
-          </Input>
-          <Input size="free" type="number" label="Total quantity" required min={0.01} step="any" value={taskForm.totalQuantity} onChange={(event) => setTaskForm((current) => ({ ...current, totalQuantity: event.target.value }))} disabled={!taskCanEdit} />
-          <Input
-            size="free"
-            type="date"
-            label="Start date"
-            value={taskForm.startDate}
-            onChange={(event) => { setTaskForm((current) => ({ ...current, startDate: event.target.value })); setTaskDateRangeError(false); }}
-            validationState={taskDateRangeError ? "error" : undefined}
-            validationMessage={taskDateRangeError ? "Start date cannot be greater than the end date." : undefined}
-            disabled={!taskCanEdit}
-          />
-          <Input
-            size="free"
-            type="date"
-            label="End date"
-            value={taskForm.endDate}
-            onChange={(event) => { setTaskForm((current) => ({ ...current, endDate: event.target.value })); setTaskDateRangeError(false); }}
-            validationState={taskDateRangeError ? "error" : undefined}
-            validationMessage={taskDateRangeError ? "End date must be greater than or equal to the start date." : undefined}
-            disabled={!taskCanEdit}
-          />
-        </form>
-      </AtomDialog>
+        task={task}
+        categories={categories}
+        units={units}
+        onClose={() => setEditNameOpen(false)}
+        onSave={handleSaveTaskDetails}
+      />
 
       <RequestDeleteDialog
         open={requestDeleteOpen}

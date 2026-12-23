@@ -1,0 +1,183 @@
+.record-advance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dashboard-surface-margin);
+  color: var(--color-organization-profile-text);
+}
+
+.record-advance__header {
+  padding: var(--detail-section-padding) var(--dashboard-gap);
+  background: var(--color-detail-header-surface);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.record-advance__card {
+  background: var(--palette-background-paper);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.record-advance__summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--dashboard-gap);
+  margin: 0;
+  padding: var(--dashboard-gap);
+  border-bottom: 1px solid var(--color-dashboard-border);
+}
+
+.record-advance__summary dt,
+.record-advance__hint {
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-dashboard-muted-text);
+}
+
+.record-advance__summary dd {
+  margin: 0;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.record-advance__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--dashboard-gap);
+  padding: var(--dashboard-gap);
+}
+
+.record-advance__column {
+  min-width: 0;
+  display: grid;
+  gap: var(--dashboard-gap);
+}
+
+.record-advance__field {
+  min-width: 0;
+  display: grid;
+  gap: var(--detail-section-gap);
+}
+
+.record-advance__label {
+  padding: 0;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.record-advance__paid-by {
+  min-width: 0;
+  display: grid;
+  gap: var(--detail-section-gap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.record-advance__paid-by > .record-advance__label {
+  margin-bottom: var(--detail-section-gap);
+}
+
+.record-advance__payer {
+  position: relative;
+  display: grid;
+  gap: var(--detail-section-gap);
+  padding: var(--dashboard-surface-margin);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.record-advance__payer--selected {
+  background: var(--color-dashboard-nav-active);
+  border-color: var(--palette-primary-main);
+}
+
+.record-advance__payer-text {
+  display: grid;
+  font-size: var(--font-body-font-size);
+}
+
+.record-advance__payer-text strong {
+  font-weight: var(--font-weight-semibold);
+}
+
+.record-advance__attach {
+  display: flex;
+  align-items: center;
+  gap: var(--dashboard-surface-margin);
+}
+
+.record-advance__attach-button.button-atom {
+  border-color: var(--color-dashboard-border);
+}
+
+.record-advance__files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-caption-font-size);
+}
+
+.record-advance__files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dashboard-surface-margin);
+  overflow-wrap: anywhere;
+}
+
+/* Looks like the Input atom's select, but opens the payment mode dialog. */
+.record-advance__mode {
+  width: 100%;
+  height: var(--input-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dashboard-surface-margin);
+  padding-inline: var(--dashboard-gap);
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  color: inherit;
+  text-align: left;
+  background: var(--palette-background-paper);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--input-border-radius);
+  cursor: pointer;
+}
+
+.record-advance__mode:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: var(--control-focus-outline-offset);
+}
+
+.record-advance__placeholder {
+  color: var(--color-dashboard-muted-text);
+}
+
+.record-advance__mode-arrow.icon {
+  width: var(--detail-section-chevron-width);
+  height: var(--detail-section-chevron-height);
+  transform: rotate(180deg);
+}
+
+.record-advance__error {
+  font-size: var(--font-caption-font-size);
+  color: var(--color-input-error);
+}
+
+.record-advance__mode:disabled {
+  cursor: not-allowed;
+  opacity: var(--effect-disabled-opacity);
+}
+
+@media (max-width: 600px) {
+  .record-advance__summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .record-advance__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

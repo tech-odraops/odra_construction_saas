@@ -285,7 +285,7 @@ exports.getOrganizationProfile = async (req, res) => {
             _id: req.user.organizationId,
             ownerId: req.user.User_id,
             status: "active"
-        }).select("name logoKey logoThumbnailKey ownerId");
+        }).select("name brandColor logoKey logoThumbnailKey ownerId");
 
         if (!organization) {
             return res.status(404).json({
@@ -309,6 +309,7 @@ exports.getOrganizationProfile = async (req, res) => {
             organization: {
                 organizationId: organization._id,
                 name: organization.name,
+                brandColor: organization.brandColor || null,
                 logoUrl: image.originalUrl,
                 logoThumbnailUrl: image.thumbnailUrl
             }
@@ -344,7 +345,7 @@ exports.updateOrganizationProfile = async (req, res) => {
             });
         }
 
-        const { name, galleryAssetId } = req.body || {};
+        const { name, brandColor, galleryAssetId } = req.body || {};
         if (galleryAssetId) {
             if (!mongoose.isValidObjectId(galleryAssetId)) {
                 return res.status(400).json({ success: false, message: "Invalid gallery image." });
@@ -377,6 +378,11 @@ exports.updateOrganizationProfile = async (req, res) => {
             updates.name = name;
         }
 
+        // Apply validated brand color
+        if (brandColor !== undefined) {
+            updates.brandColor = brandColor;
+        }
+
         // Check whether anything was submitted
         if (
             Object.keys(updates).length === 0 &&
@@ -384,7 +390,7 @@ exports.updateOrganizationProfile = async (req, res) => {
         ) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide an organization name or logo to update"
+                message: "Please provide an organization name, brand color or logo to update"
             });
         }
 
@@ -440,6 +446,7 @@ exports.updateOrganizationProfile = async (req, res) => {
             organization: {
                 organizationId: organization._id,
                 name: organization.name,
+                brandColor: organization.brandColor || null,
                 logoUrl: image.originalUrl,
                 logoThumbnailUrl: image.thumbnailUrl
             }

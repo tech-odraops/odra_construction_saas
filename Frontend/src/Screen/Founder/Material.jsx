@@ -24,6 +24,8 @@ import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import { INDENT_PROGRESS_TONES, INDENT_STATUS_TONES } from "./indentStatus";
 import IndentActionsModal from "./IndentActionsModal";
 import InventoryDeliveries from "./InventoryDeliveries";
+import DeliveryFilterModal from "./DeliveryFilterModal";
+import { EMPTY_DELIVERY_FILTERS, hasDeliveryFilters } from "./deliveryFilters";
 import InventoryList from "./InventoryList";
 import SiteGrnPanel from "./SiteGrnPanel";
 import CreateIndentWorkflow from "./CreateIndentWorkflow";
@@ -107,6 +109,9 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [creatingPO, setCreatingPO] = React.useState(false);
   const [poStep, setPoStep] = React.useState(1);
   const [deliveryDetailsOpen, setDeliveryDetailsOpen] = React.useState(false);
+  const [deliveryFilterOpen, setDeliveryFilterOpen] = React.useState(false);
+  const [deliveryFilters, setDeliveryFilters] = React.useState(EMPTY_DELIVERY_FILTERS);
+  const deliveryFiltersActive = hasDeliveryFilters(deliveryFilters);
   // People an indent being edited can be assigned to: the project's Founder and Site Engineers.
   const [indentMembers, setIndentMembers] = React.useState([]);
   const [indentMembersLoading, setIndentMembersLoading] = React.useState(false);
@@ -415,9 +420,12 @@ export default function Material({ embedded = false, projectId, projectName, soc
         </Box>}
 
         {area === "Procurement" ? <>
-          {!deliveryDetailsOpen && <Tabs variant="scrollable" scrollButtons={false} value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
-            <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
-          </Tabs>}
+          {!deliveryDetailsOpen && <Box sx={{ display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5 }}>
+            <Tabs variant="scrollable" scrollButtons={false} value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ flex: 1, minWidth: 0, minHeight: 44, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
+              <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
+            </Tabs>
+            {tab === 1 && <RoundIconButton icon="filter" className={`deliveries-filter-button${deliveryFiltersActive ? " deliveries-filter-button--active" : ""}`} aria-label={deliveryFiltersActive ? "Filter deliveries (filters applied)" : "Filter deliveries"} aria-haspopup="dialog" onClick={() => setDeliveryFilterOpen(true)} />}
+          </Box>}
           {tab === 0 ? <><Box sx={{ display: "grid", gap: 1 }}>
             {indentsLoading && Array.from({ length: 4 }, (_, index) => <IndentRowSkeleton key={`indent-skeleton-${index}`} />)}
             {!indentsLoading && <ListItemCardList sections={indentSections} />}
@@ -425,7 +433,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
           </Box>
           <BottomActionBar aria-label="Indent actions" floatingOnPhone>
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setCreatingIndent(true)} disabled={loading || !selectedLocationId}>Create Indent</Button>
-          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
+          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} filters={deliveryFilters} onDetailOpenChange={setDeliveryDetailsOpen} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
         </> : <InventoryList
           locations={inventoryLocations}
           selectedLocationId={inventoryLocationId}
@@ -438,6 +446,12 @@ export default function Material({ embedded = false, projectId, projectName, soc
           onLinkedMaterialHandled={onLinkedMaterialHandled}
         />}
       </Paper>
+      <DeliveryFilterModal
+        open={deliveryFilterOpen}
+        filters={deliveryFilters}
+        onClose={() => setDeliveryFilterOpen(false)}
+        onApply={(filters) => { setDeliveryFilters(filters); setDeliveryFilterOpen(false); }}
+      />
       <IndentActionsModal
         open={Boolean(actionsIndent)}
         indent={actionsIndent}

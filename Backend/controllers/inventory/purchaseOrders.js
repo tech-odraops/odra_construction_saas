@@ -461,13 +461,16 @@ exports.getPurchaseOrder = async (req, res) => {
     })
       .select("grnNumber receivedDate createdAt items invoiceNumber totalInvoiceAmount")
       .sort({ createdAt: -1 });
+    // The profile endpoint is Founder only, but every role here can share the PO as a PDF.
+    const organization = await Organization.findOne({ _id: req.user.organizationId }).select("brandColor");
     return res.status(200).json({
       success: true,
       purchaseOrder: {
         ...purchaseOrder.toObject(),
         attachments: await withAttachmentUrls(purchaseOrder.attachments)
       },
-      goodsReceipts
+      goodsReceipts,
+      brandColor: organization?.brandColor || null
     });
   } catch (error) {
     return handleError(res, error);

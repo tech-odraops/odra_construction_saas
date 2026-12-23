@@ -1,4 +1,4 @@
-const assert = require("node:assert/strict");
+﻿const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
   allocateTransferReceiptCosts,
@@ -101,7 +101,7 @@ test("PO numbers roll over to the next financial year at midnight IST on 1 April
   assert.equal(getFinancialYear(new Date("2027-03-31T18:29:59Z")), "2026-27");
   assert.equal(getFinancialYear(new Date("2027-03-31T18:30:00Z")), "2027-28");
   assert.equal(getFinancialYear(new Date("2026-01-15T00:00:00Z")), "2025-26");
-  assert.equal(formatPoNumber("2026-27", 7), "PO-2026-27-007");
+  assert.equal(formatPoNumber("2026-27", 7), "PO-2026-27-000007");
 });
 
 test("indent and GRN numbers", () => {
@@ -111,7 +111,7 @@ test("indent and GRN numbers", () => {
   assert.equal(getIndentPrefix("9"), "XX");
   assert.equal(formatIndentNumber("AB", 12), "AB012");
   assert.equal(formatIndentNumber("AB", 1234), "AB1234");
-  assert.equal(formatGrnNumber(4), "GRN004");
+  assert.equal(formatGrnNumber(4), "GRN000004");
 });
 
 test("indent revision can't drop a line below allocated + delivered or remove a committed line", () => {
