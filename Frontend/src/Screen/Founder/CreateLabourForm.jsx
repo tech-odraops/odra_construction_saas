@@ -3,8 +3,9 @@ import Button from "../../Components/atoms/Button/Button";
 import Input from "../../Components/atoms/Input/Input";
 import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
-import { createLabour } from "../../services/labourService";
+import { createLabour, updateLabour } from "../../services/labourService";
 import usePopup from "../../contexts/usePopup";
+import { errorMessage } from "../../utils/labourFormat";
 import "./CreatePurchaseOrder.css";
 import "./CreateLabourForm.css";
 
@@ -17,7 +18,14 @@ const EMPTY_FORM = {
   overtimeWage: "",
 };
 
-const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
+const toForm = (labour) => ({
+  name: labour.name || "",
+  labourType: labour.labourType || "",
+  wageType: labour.wageType || "daily",
+  workingHours: String(labour.workingHours || 8),
+  wage: String(labour.wage || ""),
+  overtimeWage: labour.overtimeWage ? String(labour.overtimeWage) : "",
+});
 
 function validate(form) {
   const errors = {};
@@ -33,9 +41,12 @@ function validate(form) {
 
 // Full-page "Create New Labour" form opened from the Attendance tab's Add Worker button.
 // The labourer belongs to this project and joins today.
-export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
+// With `labour` it becomes "Update Labour and wages"; a new wage applies from today.
+// `onSaved` gets the API response when updating.
+export default function CreateLabourForm({ projectId, labour = null, onCancel, onSaved }) {
+  const isEdit = Boolean(labour);
   const { showPopup } = usePopup();
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => (labour ? toForm(labour) : EMPTY_FORM));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -63,20 +74,23 @@ export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
     if (Object.keys(nextErrors).length) return;
 
     const name = form.name.trim();
+    const values = {
+      name,
+      labourType: form.labourType.trim(),
+      wageType: form.wageType,
+      wage: Number(form.wage),
+      workingHours: Number(form.workingHours),
+      overtimeWage: Number(form.overtimeWage) || 0,
+    };
     setSaving(true);
     try {
-      await createLabour(projectId, {
-        name,
-        labourType: form.labourType.trim(),
-        wageType: form.wageType,
-        wage: Number(form.wage),
-        workingHours: Number(form.workingHours),
-        overtimeWage: Number(form.overtimeWage) || 0,
-      });
-      showPopup({ title: "Labour created", message: `${name} was added to this project.`, variant: "success" });
-      onCreated();
+      const response = isEdit ? await updateLabour(labour._id, values) : await createLabour(projectId, values);
+      showPopup(isEdit
+        ? { title: "Labour updated", message: `${name}'s details were saved.`, variant: "success" }
+        : { title: "Labour created", message: `${name} was added to this project.`, variant: "success" });
+      onSaved(response);
     } catch (error) {
-      showPopup({ title: "Labour not created", message: errorMessage(error, "Please try again."), variant: "error" });
+      showPopup({ title: isEdit ? "Labour not updated" : "Labour not created", message: errorMessage(error, "Please try again."), variant: "error" });
     } finally {
       setSaving(false);
     }
@@ -87,8 +101,8 @@ export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
       <div className="po-step__inner">
         <FormStepHeader
           card
-          title="Create New Labour"
-          backLabel="Back to attendance"
+          title={isEdit ? "Update Labour and wages" : "Create New Labour"}
+          backLabel={isEdit ? "Back to labour details" : "Back to attendance"}
           backDisabled={saving}
           onBack={cancel}
         />
@@ -145,7 +159,7 @@ export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
           </section>
         </form>
 
-        <BottomActionBar aria-label="Create labour actions">
+        <BottomActionBar aria-label={isEdit ? "Update labour and wages actions" : "Create labour actions"}>
           <Button variant="outlined" size="compact" disabled={saving} onClick={cancel}>Cancel</Button>
           <Button
             type="submit"
@@ -155,7 +169,7 @@ export default function CreateLabourForm({ projectId, onCancel, onCreated }) {
             disabled={saving}
             state={saving ? "running" : undefined}
           >
-            {saving ? "Creating…" : "Create"}
+            {isEdit ? (saving ? "Saving…" : "Save") : (saving ? "Creating…" : "Create")}
           </Button>
         </BottomActionBar>
       </div>
