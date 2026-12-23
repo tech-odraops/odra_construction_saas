@@ -57,6 +57,10 @@ exports.getTaskCategories = async (req, res) => {
             .sort({ name: 1 })
             .lean();
 
+        // "General" comes first; the rest stay in A to Z order.
+        const isGeneral = category => category.name.trim().toLowerCase() === "general";
+        categories.sort((first, second) => Number(isGeneral(second)) - Number(isGeneral(first)));
+
         return res.status(200).json({
             success: true,
             count: categories.length,

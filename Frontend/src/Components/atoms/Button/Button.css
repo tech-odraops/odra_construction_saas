@@ -54,6 +54,37 @@
   background-color: var(--button-primary-color);
 }
 
+/* Quiet choice button: white with a gray border, light gray on hover. */
+.button-atom--neutral {
+  border-color: var(--color-dashboard-border);
+  color: var(--palette-text-primary);
+  background-color: var(--palette-background-paper);
+}
+
+.button-atom--neutral.button-atom--hover:not(:disabled):hover,
+.button-atom--neutral.storybook-force-hover {
+  background-color: var(--gray-50);
+}
+
+/* Soft status buttons: tinted fill, matching the compact StatusChips tones. */
+.button-atom--soft-green {
+  border-color: var(--color-status-chip-compact-green-border);
+  color: var(--color-status-chip-compact-green-text);
+  background-color: var(--color-status-chip-compact-green-background);
+}
+
+.button-atom--soft-orange {
+  border-color: var(--color-status-chip-compact-orange-border);
+  color: var(--color-status-chip-compact-orange-text);
+  background-color: var(--color-status-chip-compact-orange-background);
+}
+
+.button-atom--soft-red {
+  border-color: var(--color-status-chip-compact-red-border);
+  color: var(--color-status-chip-compact-red-text);
+  background-color: var(--color-status-chip-compact-red-background);
+}
+
 .button-atom--outlined.button-atom--hover:not(:disabled):hover,
 .button-atom--outlined.storybook-force-hover {
   border-color: var(--button-primary-hover-color);
@@ -92,6 +123,33 @@
   min-width: 10rem;
   height: 2.75rem;
   padding-inline: 1.5rem;
+}
+
+/* Low button with a thin border for choices and tools inside a list or toolbar. */
+.button-atom--small {
+  width: auto;
+  height: var(--button-small-height);
+  padding: 0 var(--button-small-padding-inline);
+  border-width: var(--dashboard-border-width);
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.button-atom--small.button-atom--icon-only {
+  width: var(--button-small-icon-only-width);
+  min-width: var(--button-small-icon-only-width);
+  padding: 0;
+}
+
+/* Keep it easy to tap on touch screens. */
+@media (pointer: coarse) {
+  .button-atom--small {
+    height: var(--button-small-touch-height);
+  }
+
+  .button-atom--small.button-atom--icon-only {
+    width: var(--button-small-touch-height);
+  }
 }
 
 .button-atom--wide {

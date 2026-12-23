@@ -831,13 +831,14 @@ router.delete(
  *                 type: string
  *               tags:
  *                 type: array
+ *                 description: Names from GET /task-issue-tags. Custom tags are rejected.
  *                 items:
  *                   type: string
  *     responses:
  *       201:
  *         description: Task issue created successfully
  *       400:
- *         description: Validation failed or invalid assignee
+ *         description: Validation failed, invalid assignee, or a tag that is not on the organization's list
  *       403:
  *         description: Unauthorized task access
  *       404:
@@ -983,13 +984,14 @@ router.get(
  *                 nullable: true
  *               tags:
  *                 type: array
+ *                 description: Names from GET /task-issue-tags. Custom tags are rejected.
  *                 items:
  *                   type: string
  *     responses:
  *       200:
  *         description: Issue updated successfully
  *       400:
- *         description: Validation failed
+ *         description: Validation failed, or a tag that is not on the organization's list
  *       403:
  *         description: Access denied
  *       404:

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation, useParams } from "react-router-dom";
 
 
 import { useSelector } from "react-redux";
@@ -21,19 +21,16 @@ const Project = lazy(() => import("./Screen/Founder/Project"));
 const ProjectDetails = lazy(() => import("./Screen/Founder/ProjectDetails"));
 const AddProject = lazy(() => import("./Screen/Founder/AddProject"));
 const ViewReport = lazy(() => import("./Screen/Founder/ViewReport"));
-const FounderAttendance = lazy(() => import("./Screen/Founder/FounderAttendance"));
 const AddWorker = lazy(() => import("./Screen/Founder/AddWorkers"));
 const FounderWorkers = lazy(() => import("./Screen/Founder/FounderWorkers"));
 const AssignWorker = lazy(() => import("./Screen/Founder/AssignWorker"));
 const ProjectInventory = lazy(() => import("./Screen/Founder/ProjectInventory"));
 const InventoryHistory = lazy(() => import("./Screen/Founder/InventoryHistory"));
-const Material = lazy(() => import("./Screen/Founder/Material"));
 const Gallery = lazy(() => import("./Screen/Founder/Gallery"));
 import ActivateAccount from './Screen/ActivateAccount'
 const MyProjects = lazy(() => import("./Screen/SiteEngineer/MyProjects"));
 const HomeDashboard = lazy(() => import("./Screen/HomeDashboard/HomeDashboard"));
 const SubmitReport = lazy(() => import("./Screen/SiteEngineer/SubmitReport"));
-const Attendance = lazy(() => import("./Screen/SiteEngineer/Attendance"));
 const InventoryUsage = lazy(() => import("./Screen/SiteEngineer/InventoryUsage"));
 const SiteEngineerProfile = lazy(() => import("./Screen/SiteEngineer/SiteEngineerProfile"));
 
@@ -62,6 +59,12 @@ const overdueTaskUrl = (role, projectId, taskId) =>
   role === "Founder"
     ? `/founder/project/${projectId}?taskId=${taskId}`
     : `/site-engineer/projects/${projectId}?taskId=${taskId}`;
+
+// Attendance is a tab of the project page; old links and notifications still use its own URL.
+function AttendanceTabRedirect({ projectPath }) {
+  const { id } = useParams();
+  return <Navigate to={`${projectPath}/${id}?tab=Attendance`} replace />;
+}
 
 function NotificationHandler() {
   const navigate = useNavigate();
@@ -264,7 +267,8 @@ function App() {
             <Route path="/reset-password" element={<Login />} />
             <Route element={<ProtectedRoleLayout />}>
               <Route path="/founder/home" element={<HomeDashboard />} />
-              <Route path="/founder/material" element={<Material />} />
+              {/* Material lives in each project's Material tab; old links land on the project list. */}
+              <Route path="/founder/material" element={<Navigate to="/founder/project" replace />} />
               <Route path="/founder/organization-profile" element={<OrganizationProfile />} />
               <Route path="/founder/edit-organization-profile" element={<OrganizationProfile />} />
               <Route path="/organization-profile" element={<OrganizationProfile />} />
@@ -275,7 +279,7 @@ function App() {
               <Route path="/founder/view-report/:id" element={<ViewReport />} />
               <Route path="/founder/projects/:id/inventory" element={<ProjectInventory />} />
               <Route path="/founder/projects/:id/inventory-history" element={<InventoryHistory />} />
-              <Route path="/founder/projects/:id/attendance" element={<FounderAttendance />} />
+              <Route path="/founder/projects/:id/attendance" element={<AttendanceTabRedirect projectPath="/founder/project" />} />
               <Route path="/founder/workers" element={<FounderWorkers />} />
               <Route path="/founder/add-worker" element={<AddWorker />} />
               <Route path="/founder/projects/:id/assign-workers" element={<AssignWorker />} />
@@ -285,7 +289,7 @@ function App() {
               <Route path="/site-engineer/assets" element={<Gallery />} />
               <Route path="/site-engineer/projects/:id" element={<ProjectDetails isSiteEngineer />} />
               <Route path='/site-engineer/projects/:id/report' element={<SubmitReport />}></Route>
-              <Route path="/site-engineer/projects/:id/attendance" element={<Attendance />} />
+              <Route path="/site-engineer/projects/:id/attendance" element={<AttendanceTabRedirect projectPath="/site-engineer/projects" />} />
               <Route path="/site-engineer/projects/:id/inventory" element={<InventoryUsage />} />
             </Route>
             <Route

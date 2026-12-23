@@ -74,7 +74,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
   return (
     <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
       <div className="po-step__inner">
-        <FormStepHeader eyebrow="Create purchase order / Step 2 of 2" title="Add details of Order" backLabel="Back to purchase order details" backDisabled={saving} onBack={onBack} />
+        <FormStepHeader step="step 2 of 2" title="Add details of Order" backLabel="Back to purchase order details" backDisabled={saving} onBack={onBack} />
 
         <div className="po-step__indent-bar">
           <span className="po-step__muted">Linked Indent</span>

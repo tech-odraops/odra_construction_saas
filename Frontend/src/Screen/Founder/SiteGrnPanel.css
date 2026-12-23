@@ -157,7 +157,7 @@
 
 .site-grn-detail-heading h1 {
   margin: 0;
-  font-size: var(--font-h5-font-size);
+  font-size: var(--font-body-font-size);
   font-weight: var(--font-weight-bold);
 }
 
@@ -309,6 +309,22 @@
   display: grid;
   gap: var(--dashboard-gap);
   padding-top: var(--dashboard-gap);
+}
+
+/* Phones and tablets: match the indent detail page's mobile sizes. */
+@media (max-width: 899.98px) {
+  .site-grn-detail .site-grn-value > span,
+  .site-grn-detail .site-grn-item-meta,
+  .site-grn-detail .site-grn-linked-row small {
+    font-size: var(--font-detail-label-mobile-font-size);
+  }
+
+  .site-grn-detail .site-grn-value > strong,
+  .site-grn-detail .site-grn-item-name,
+  .site-grn-detail .site-grn-item-row > strong,
+  .site-grn-detail .site-grn-linked-row strong {
+    font-size: var(--font-detail-value-mobile-font-size);
+  }
 }
 
 @media (max-width: 850px) {

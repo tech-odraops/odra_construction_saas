@@ -38,7 +38,7 @@ const entryTitle = (movement) => {
   }
 };
 
-export default function MaterialDetail({ item, location, reloadKey = 0, onBack, onUpdateStock, onCreateIndent, onDeleted }) {
+export default function MaterialDetail({ item, location, reloadKey = 0, openActions = false, onBack, onUpdateStock, onCreateIndent, onDeleted }) {
   const material = item.materialId && typeof item.materialId === "object" ? item.materialId : {};
   const materialId = material._id || item.materialKey;
   const unit = item.unit || material.unit || "";
@@ -79,7 +79,7 @@ export default function MaterialDetail({ item, location, reloadKey = 0, onBack, 
         <span className="material-detail__heading-actions">
           <Tooltip title="Under development"><RoundIconButton icon="document" aria-label="Material document" aria-disabled="true" /></Tooltip>
           {material._id
-            ? <MaterialDeleteActions materialId={material._id} materialName={item.name} onDeleted={onDeleted} />
+            ? <MaterialDeleteActions materialId={material._id} materialName={item.name} locationId={location._id} openOnMount={openActions} onDeleted={onDeleted} />
             : <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label={`More actions for ${item.name}`} aria-disabled="true" /></Tooltip>}
         </span>
       </header>

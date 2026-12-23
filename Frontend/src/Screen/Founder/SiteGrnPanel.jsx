@@ -235,7 +235,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
       <Box className="site-grn-detail-heading">
         <RoundIconButton icon="arrow-back" aria-label="Back to site GRNs" onClick={closeDetail} />
         <Typography component="h1">{receipt?.grnNumber || "GRN"}</Typography>
-        <StatusChips variant="compact" tone="green" label="On Purchase Order - Approved" />
+        <StatusChips variant="compact" tone="green" label="Approved" />
         <span className="site-grn-heading-actions">
           <RoundIconButton icon="more-vert" aria-label={`Edit ${receipt?.grnNumber || "GRN"}`} disabled={!detailReady} onClick={() => setEditing(true)} />
         </span>

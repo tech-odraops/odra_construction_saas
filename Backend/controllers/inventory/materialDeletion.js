@@ -7,10 +7,11 @@ const InventoryTransfer = require("../../models/InventoryTransfer");
 const InventoryUsage = require("../../models/InventoryUsage");
 const InventoryItem = require("../../models/inventoryItem");
 const InventoryStockMovement = require("../../models/InventoryStockMovement");
+const InventoryLocation = require("../../models/InventoryLocation");
 const Organization = require("../../models/Organization");
 const User = require("../../models/user");
 const { fail, runInTransaction } = require("../../utils/inventoryWorkflow");
-const { notifyUsers } = require("../../services/notification.service");
+const { notifyUsers, projectUrlForRole } = require("../../services/notification.service");
 const { handleError } = require("./shared");
 
 const MAX_NAMED = 5;
@@ -78,7 +79,25 @@ const removeMaterial = async (material, organizationId) => runInTransaction(asyn
   return current;
 });
 
-const materialsUrl = (role) => (role === "Site Engineer" ? "/site-engineer/projects" : "/founder/material");
+// Material notifications open the project's Material tab. With a material and
+// location they open that material too. Without a project (a central store or
+// an older request) they open the project list.
+const projectIdForLocation = async (locationId, organizationId) => {
+  if (!locationId) return null;
+  const location = await InventoryLocation.findOne({ _id: locationId, organizationId }).select("projectId").lean();
+  return location?.projectId ? String(location.projectId) : null;
+};
+
+// "review" also opens the Reject/Approve dialog, for the Founder's request link.
+const materialUrl = ({ projectId, materialId, locationId, review = false }) => (role) => {
+  if (!projectId) return role === "Site Engineer" ? "/site-engineer/projects" : "/founder/project";
+  return projectUrlForRole(role, projectId, {
+    tab: "Material",
+    materialId: materialId ? String(materialId) : undefined,
+    locationId: materialId && locationId ? String(locationId) : undefined,
+    review: materialId && review ? "1" : undefined
+  });
+};
 
 // DELETE /inventory/materials/:materialId (Founder)
 exports.deleteMaterial = async (req, res) => {
@@ -86,6 +105,7 @@ exports.deleteMaterial = async (req, res) => {
     await requireFounder(req);
     const material = await loadMaterial(req);
     const requesterId = material.deletionRequest?.requestedBy;
+    const projectId = await projectIdForLocation(material.deletionRequest?.locationId, req.user.organizationId);
     await removeMaterial(material, req.user.organizationId);
 
     if (requesterId) {
@@ -97,7 +117,7 @@ exports.deleteMaterial = async (req, res) => {
         type: "material_delete_approved",
         title: "Material deleted",
         body: `${material.name} was deleted.`,
-        url: materialsUrl
+        url: materialUrl({ projectId })
       });
     }
 
@@ -117,6 +137,20 @@ exports.requestMaterialDeletion = async (req, res) => {
 
     const material = await loadMaterial(req);
     if (material.deletionRequest?.requestedAt) fail(409, "A delete request is already waiting for the Founder.");
+
+    // Optional: the location the request came from, for the notification link.
+    // It must be a stock row of this material in the same organization.
+    let linkLocationId = null;
+    const requestedLocationId = req.body?.locationId;
+    if (requestedLocationId !== undefined && requestedLocationId !== null && requestedLocationId !== "") {
+      if (!mongoose.isValidObjectId(requestedLocationId)) fail(400, "Invalid location ID");
+      const stockRow = await InventoryItem.exists({
+        organizationId: req.user.organizationId,
+        locationId: requestedLocationId,
+        materialId: material._id
+      });
+      if (stockRow) linkLocationId = requestedLocationId;
+    }
     // Tell the Site Engineer now if the Founder couldn't delete it anyway.
     await assertMaterialUnused(material, req.user.organizationId, null);
 
@@ -126,14 +160,15 @@ exports.requestMaterialDeletion = async (req, res) => {
         organizationId: req.user.organizationId,
         "deletionRequest.requestedAt": { $exists: false }
       },
-      { $set: { deletionRequest: { requestedBy: req.user.User_id, reason, requestedAt: new Date() } } },
+      { $set: { deletionRequest: { requestedBy: req.user.User_id, reason, requestedAt: new Date(), ...(linkLocationId ? { locationId: linkLocationId } : {}) } } },
       { new: true }
     );
     if (!updated) fail(409, "A delete request is already waiting for the Founder.");
 
-    const [organization, requester] = await Promise.all([
+    const [organization, requester, projectId] = await Promise.all([
       Organization.findById(req.user.organizationId).select("ownerId").lean(),
-      User.findOne({ _id: req.user.User_id, organizationId: req.user.organizationId }).select("name").lean()
+      User.findOne({ _id: req.user.User_id, organizationId: req.user.organizationId }).select("name").lean(),
+      projectIdForLocation(linkLocationId, req.user.organizationId)
     ]);
     notifyUsers({
       io: req.app.get("io"),
@@ -143,7 +178,8 @@ exports.requestMaterialDeletion = async (req, res) => {
       type: "material_delete_requested",
       title: "Material delete requested",
       body: `${requester?.name || "A Site Engineer"} asked to delete ${material.name}: ${reason}`,
-      url: materialsUrl
+      url: materialUrl({ projectId, materialId: material._id, locationId: linkLocationId, review: true }),
+      data: { materialId: String(material._id) }
     });
 
     return res.status(200).json({ success: true, message: "Delete request sent to the Founder.", material: updated });
@@ -159,6 +195,7 @@ const reviewMaterialDeletion = (approve) => async (req, res) => {
     const material = await loadMaterial(req);
     const request = material.deletionRequest;
     if (!request?.requestedAt) fail(409, "This material has no delete request to review.");
+    const projectId = await projectIdForLocation(request.locationId, req.user.organizationId);
 
     if (approve) {
       await removeMaterial(material, req.user.organizationId);
@@ -177,7 +214,7 @@ const reviewMaterialDeletion = (approve) => async (req, res) => {
       type: approve ? "material_delete_approved" : "material_delete_rejected",
       title: approve ? "Delete request approved" : "Delete request rejected",
       body: approve ? `${material.name} was deleted.` : `The Founder kept ${material.name}.`,
-      url: materialsUrl
+      url: materialUrl({ projectId, materialId: approve ? null : material._id, locationId: request.locationId })
     });
 
     if (approve) {

@@ -220,7 +220,7 @@ export default function CreateGoodsReceipt({ order: orderProp, receipt, material
       <div className="po-step__inner">
         <FormStepHeader
           className="create-grn__header"
-          eyebrow={`${editing ? "Edit" : "Create"} GRN / Step ${step} of 2`}
+          step={`step ${step} of 2`}
           title="Add details of Order"
           backLabel={step === 2 ? "Back to delivered quantities" : editing ? "Back to GRN" : "Back to purchase order"}
           backDisabled={saving}

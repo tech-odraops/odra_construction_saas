@@ -334,6 +334,21 @@ exports.createTask = async (req, res) => {
             data: { projectId: String(createdTask.projectId), taskId: String(createdTask._id) }
         });
 
+        // Tell the project's Founder when a Site Engineer creates a task.
+        if (creatorRole === "Site Engineer" && founderId) {
+            notifyUsers({
+                io: req.app.get("io"),
+                organizationId,
+                userIds: [founderId],
+                excludeUserId: creatorId,
+                type: "task_created",
+                title: "New task created",
+                body: `${createdTask.taskNumber} · ${createdTask.title}`,
+                url: role => projectUrlForRole(role, String(createdTask.projectId), { taskId: String(createdTask._id) }),
+                data: { projectId: String(createdTask.projectId), taskId: String(createdTask._id) }
+            });
+        }
+
         return res.status(201).json({
             success: true,
             message: "Task created successfully.",

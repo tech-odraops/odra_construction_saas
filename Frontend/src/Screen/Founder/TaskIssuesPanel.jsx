@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./TaskIssuesPanel.css";
-import { Autocomplete, Box, createFilterOptions, Button, Dialog, IconButton, MenuItem, TextField, Typography } from "@mui/material";
+import { Autocomplete, Box, Button, Dialog, IconButton, MenuItem, TextField, Typography } from "@mui/material";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import AttachFileOutlinedIcon from "@mui/icons-material/AttachFileOutlined";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
@@ -8,13 +8,8 @@ import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
-import Input from "../../Components/atoms/Input/Input";
-import ActionButton from "../../Components/atoms/Button/Button";
-import TagDialog from "../../Components/atoms/Dialog/Dialog";
-import usePopup from "../../contexts/usePopup";
 import {
   createTaskIssue,
-  createTaskIssueTag,
   getTaskIssue,
   getTaskIssueTags,
   getTaskIssues,
@@ -33,124 +28,28 @@ const dateLabel = (value) => value ? new Date(value).toLocaleDateString() : "No 
 const DESCRIPTION_REQUIRED = "Add a description";
 const emptyCreateForm = () => ({ title: "", description: "", assignedTo: "", dueDate: "", tags: [] });
 
-// Last entry of the tag list: opens the "Add your own" dialog.
-const ADD_OWN_TAG = "__add_own_tag__";
-const MAX_TAGS = 20;
-const filterTags = createFilterOptions();
-
-// Issue tags: pick from the ready-made list plus the organization's own tags,
-// or choose "Add your own" to save a new tag to that list.
-function IssueTagsField({ options, value, onChange, onTagAdded, disabled }) {
-  const { showPopup } = usePopup();
-  const [inputValue, setInputValue] = useState("");
-  const [addOpen, setAddOpen] = useState(false);
-  const [newTag, setNewTag] = useState("");
-  const [newTagError, setNewTagError] = useState("");
-  const [addingTag, setAddingTag] = useState(false);
-  const full = value.length >= MAX_TAGS;
-
-  function openAddDialog() {
-    setNewTag(inputValue.trim());
-    setNewTagError("");
-    setAddOpen(true);
-  }
-
-  function closeAddDialog() {
-    if (!addingTag) setAddOpen(false);
-  }
-
-  async function saveNewTag() {
-    if (addingTag) return;
-    const name = newTag.trim();
-    if (!name) {
-      setNewTagError("Enter a tag name");
-      return;
-    }
-    setAddingTag(true);
-    try {
-      // The server returns the existing spelling when the tag is already on the list.
-      const tag = await createTaskIssueTag(name);
-      const saved = tag?.name || name;
-      if (!value.some((current) => current.toLowerCase() === saved.toLowerCase())) onChange([...value, saved]);
-      onTagAdded?.(saved);
-      setInputValue("");
-      setAddOpen(false);
-    } catch (error) {
-      showPopup({ title: "Tag not saved", message: errorMessage(error, "Could not save the tag."), variant: "error" });
-    } finally {
-      setAddingTag(false);
-    }
-  }
-
+// Issue tags: select from the organization's configured tag list.
+function IssueTagsField({ options, value, onChange, disabled }) {
   return (
-    <>
-      <Autocomplete
-        multiple
-        options={options}
-        value={value}
-        disabled={disabled}
-        inputValue={inputValue}
-        onInputChange={(_event, next, reason) => { if (reason !== "reset") setInputValue(next); }}
-        filterSelectedOptions
-        filterOptions={(list, state) => [...filterTags(list, state), ...(full ? [] : [ADD_OWN_TAG])]}
-        getOptionLabel={(option) => (option === ADD_OWN_TAG ? "Add your own…" : option)}
-        getOptionDisabled={(option) => full && option !== ADD_OWN_TAG}
-        isOptionEqualToValue={(option, current) => option === current}
-        onChange={(_event, next) => {
-          if (next.includes(ADD_OWN_TAG)) {
-            openAddDialog();
-            return;
-          }
-          onChange(next.slice(0, MAX_TAGS));
-        }}
-        renderOption={(props, option) => {
-          const { key, ...optionProps } = props;
-          return (
-            <li key={key} {...optionProps} className={`${optionProps.className || ""}${option === ADD_OWN_TAG ? " task-issues__add-tag-option" : ""}`}>
-              {option === ADD_OWN_TAG ? (inputValue.trim() ? `Add your own: “${inputValue.trim()}”` : "Add your own…") : option}
-            </li>
-          );
-        }}
-        renderInput={(params) => (
-          <TextField
-            {...params}
-            label="Tags"
-            placeholder={value.length ? "" : "Choose a tag"}
-            helperText={full ? `An issue can have up to ${MAX_TAGS} tags.` : "Pick from the list, or choose “Add your own”."}
-          />
-        )}
-      />
-      <TagDialog
-        open={addOpen}
-        onClose={closeAddDialog}
-        title="Add your own tag"
-        subtitle="It is saved to your organization's tag list."
-        closeLabel="Close"
-        closeDisabled={addingTag}
-        actions={<>
-          <ActionButton variant="outlined" disabled={addingTag} onClick={closeAddDialog}>Cancel</ActionButton>
-          <ActionButton variant="contained" disabled={addingTag || !newTag.trim()} state={addingTag ? "running" : undefined} onClick={saveNewTag}>Add tag</ActionButton>
-        </>}
-      >
-        <Input
-          required
-          label="Tag name"
-          value={newTag}
-          maxLength={50}
-          autoFocus
-          disabled={addingTag}
-          validationState={newTagError ? "error" : undefined}
-          validationMessage={newTagError || undefined}
-          onChange={(event) => { setNewTag(event.target.value); setNewTagError(""); }}
-          onKeyDown={(event) => {
-            // The dialog sits inside the issue form: Enter adds the tag instead of submitting the issue.
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            saveNewTag();
-          }}
-        />
-      </TagDialog>
-    </>
+    <Autocomplete
+      multiple
+      options={options}
+      value={value}
+      disabled={disabled}
+      filterSelectedOptions
+      onChange={(_event, next) => {
+        const seen = new Set();
+        onChange(next.map((tag) => String(tag).trim()).filter((tag) => {
+          const key = tag.toLowerCase();
+          if (!tag || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 20));
+      }}
+      renderInput={(params) => (
+        <TextField {...params} label="Tags" placeholder={value.length ? "" : "Choose tags"} />
+      )}
+    />
   );
 }
 
@@ -171,13 +70,13 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
   const [editForm, setEditForm] = useState({ title: "", description: "", dueDate: "", tags: [] });
   const [editDescriptionError, setEditDescriptionError] = useState("");
   const [tagOptions, setTagOptions] = useState([]);
-  const [tagFilter, setTagFilter] = useState("");
+  const [tagFilter, setTagFilter] = useState([]);
 
   const refreshTagOptions = useCallback(() => {
     getTaskIssueTags()
       .then((tags) => setTagOptions(tags.map((tag) => tag.name)))
       .catch(() => {
-        // Typing a tag still works without the list.
+        // Issues still load; the tag picker just has no options.
       });
   }, []);
 
@@ -260,7 +159,6 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
       });
       setCreateOpen(false);
       setCreateForm(emptyCreateForm());
-      refreshTagOptions();
       await refreshIssues();
       toast.success("Task issue created.");
     } catch (error) {
@@ -285,7 +183,6 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
         dueDate: editForm.dueDate ? new Date(`${editForm.dueDate}T00:00:00`).toISOString() : null,
         tags: editForm.tags,
       });
-      refreshTagOptions();
       await refreshSelected();
       toast.success("Issue details updated.");
     } catch (error) {
@@ -364,7 +261,11 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
   }
 
   const usedTags = Array.from(new Set(issues.flatMap((issue) => issue.tags || []))).sort((first, second) => first.localeCompare(second));
-  const visibleIssues = tagFilter ? issues.filter((issue) => (issue.tags || []).includes(tagFilter)) : issues;
+  // Only tags still on an issue count, so a removed tag can't hide every issue.
+  const activeTagFilter = tagFilter.filter((tag) => usedTags.includes(tag));
+  // An issue shows when it has at least one of the chosen tags.
+  const visibleIssues = activeTagFilter.length ? issues.filter((issue) => (issue.tags || []).some((tag) => activeTagFilter.includes(tag))) : issues;
+  const toggleTagFilter = (tag) => setTagFilter((current) => (current.includes(tag) ? current.filter((value) => value !== tag) : [...current, tag]));
 
   return (
     <Box className="task-progress-description" sx={{ mt: 2 }}>
@@ -373,18 +274,34 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
         {canEdit && <Button size="small" variant="outlined" startIcon={<AddRoundedIcon />} onClick={() => setCreateOpen(true)}>Report issue</Button>}
       </Box>
       {!loading && usedTags.length > 0 && (
-        <Box className="task-issues__filter">
-          <Input
-            select
-            size="free"
-            label="Filter by tag"
-            value={tagFilter}
-            onChange={(event) => setTagFilter(event.target.value)}
-          >
-            <option value="">All tags</option>
-            {usedTags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
-          </Input>
-        </Box>
+        <div className="task-issues__filter" role="group" aria-label="Filter issues by tag">
+          <span className="task-issues__filter-label">Filter by tag</span>
+          <div className="task-issues__filter-chips">
+            <button
+              type="button"
+              className={`task-issues__filter-chip${activeTagFilter.length ? "" : " task-issues__filter-chip--active"}`}
+              aria-pressed={!activeTagFilter.length}
+              onClick={() => setTagFilter([])}
+            >
+              All
+            </button>
+            {usedTags.map((tag) => {
+              const count = issues.filter((issue) => (issue.tags || []).includes(tag)).length;
+              const isActive = activeTagFilter.includes(tag);
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  className={`task-issues__filter-chip${isActive ? " task-issues__filter-chip--active" : ""}`}
+                  aria-pressed={isActive}
+                  onClick={() => toggleTagFilter(tag)}
+                >
+                  {tag} <span className="task-issues__filter-count">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
       {loading ? <Typography color="text.secondary">Loading issues…</Typography> : visibleIssues.length ? (
         <Box sx={{ display: "grid", gap: 1 }}>

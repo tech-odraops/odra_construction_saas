@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Box, Button, Dialog, IconButton, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
+import { Avatar, Box, Button, IconButton, MenuItem, TextField, Typography, useMediaQuery } from "@mui/material";
 import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
@@ -34,6 +34,7 @@ import {
   uploadTaskAttachments,
 } from "../../services/taskService";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
+import "./TaskProgressDetails.css";
 
 function InfoCell({ icon, label, children }) {
   return (
@@ -112,6 +113,7 @@ export default function TaskProgressDetails({
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletingTask, setDeletingTask] = useState(false);
   const [requestDeleteOpen, setRequestDeleteOpen] = useState(false);
   const [deletionBusy, setDeletionBusy] = useState("");
   const onTaskUpdatedRef = useRef(onTaskUpdated);
@@ -322,11 +324,15 @@ export default function TaskProgressDetails({
   }
 
   async function handleDeleteTask() {
+    if (deletingTask) return;
+    setDeletingTask(true);
     try {
       await onDeleteTask?.();
       setDeleteOpen(false);
     } catch (error) {
       toast.error(error.response?.data?.message || "Could not delete task.");
+    } finally {
+      setDeletingTask(false);
     }
   }
 
@@ -589,19 +595,20 @@ export default function TaskProgressDetails({
         onSubmit={handleRequestDelete}
       />
 
-      <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} maxWidth="xs" fullWidth className="task-delete-dialog">
-        <Box className="task-delete-dialog__content">
-          <Box className="task-delete-dialog__header">
-            <DeleteOutlineOutlinedIcon /><Typography component="h2">Delete Task</Typography>
-            <IconButton aria-label="Close" onClick={() => setDeleteOpen(false)}><CloseRoundedIcon /></IconButton>
-          </Box>
-          <Typography component="p">Are you sure you want to delete <strong>{task.title}</strong>?</Typography>
-          <Box className="task-delete-dialog__actions">
-            <Button type="button" onClick={() => setDeleteOpen(false)}>Cancel</Button>
-            <Button type="button" variant="contained" onClick={handleDeleteTask}>Delete</Button>
-          </Box>
-        </Box>
-      </Dialog>
+      <AtomDialog
+        open={deleteOpen}
+        onClose={() => !deletingTask && setDeleteOpen(false)}
+        size="xs"
+        title="Delete Task"
+        closeLabel="Close delete task"
+        closeDisabled={deletingTask}
+        actions={<>
+          <AtomButton variant="outlined" onClick={() => setDeleteOpen(false)} disabled={deletingTask}>Cancel</AtomButton>
+          <AtomButton variant="contained" onClick={handleDeleteTask} disabled={deletingTask} state={deletingTask ? "running" : undefined}>Delete</AtomButton>
+        </>}
+      >
+        <p className="task-delete-dialog__text">Are you sure you want to delete <strong>{task.title}</strong>?</p>
+      </AtomDialog>
     </Box>
   );
 }

@@ -168,10 +168,9 @@ exports.createTaskIssue = async (req, res) => {
         }
 
         // 8. Create issue and activity records transactionally
-        // Use the organization's tag spelling and add new tags to its list.
+        // Tags must come from the organization's list (no custom tags).
         const issueTags = await resolveIssueTags({
             organizationId,
-            userId: creatorId,
             tags
         });
 
@@ -756,7 +755,6 @@ exports.updateTaskIssue = async (req, res) => {
         if (updates.tags) {
             updates.tags = await resolveIssueTags({
                 organizationId,
-                userId: req.user.User_id,
                 tags: updates.tags
             });
         }
@@ -817,6 +815,13 @@ exports.updateTaskIssue = async (req, res) => {
 
     } catch (error) {
         console.error("Update Task Issue Error:", error);
+
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({
+                success: false,
+                message: error.message
+            });
+        }
 
         return res.status(500).json({
             success: false,

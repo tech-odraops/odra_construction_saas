@@ -45,7 +45,10 @@ export default function InventoryList({
   onLocationChange,
   locationsLoading,
   onDetailOpenChange,
-  onCreateIndent
+  onCreateIndent,
+  linkedMaterialId = "",
+  linkedOpenActions = false,
+  onLinkedMaterialHandled
 }) {
   const [tab, setTab] = useState(0);
   const [inventory, setInventory] = useState([]);
@@ -62,6 +65,9 @@ export default function InventoryList({
   const [updatingItem, setUpdatingItem] = useState(null);
   const [detailKey, setDetailKey] = useState("");
   const [detailReloadKey, setDetailReloadKey] = useState(0);
+  // A delete-request notification also opens the material's Reject/Approve dialog.
+  const [actionsOpenKey, setActionsOpenKey] = useState("");
+  const [loadedLocationId, setLoadedLocationId] = useState("");
 
   useEffect(() => { onDetailOpenChange?.(Boolean(detailKey || updatingItem || addingMaterial)); }, [onDetailOpenChange, detailKey, updatingItem, addingMaterial]);
   useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
@@ -90,7 +96,23 @@ export default function InventoryList({
     ]);
     setInventory((inventoryResponse.data.items || []).map(stockRowView));
     setTransfers(transferResponse.data.transfers || []);
+    setLoadedLocationId(String(locationId));
   }, []);
+
+  // Deep link from a material notification: open that material once this
+  // location's inventory has loaded.
+  useEffect(() => {
+    if (!linkedMaterialId || loading || !selectedLocation?._id) return;
+    if (loadedLocationId !== String(selectedLocation._id)) return;
+    const linkedItem = inventory.find((item) => item.materialKey === String(linkedMaterialId));
+    if (linkedItem) {
+      setDetailKey(linkedItem.key);
+      setActionsOpenKey(linkedOpenActions ? linkedItem.key : "");
+    } else {
+      setErrorMessage("The material from the notification isn't in this inventory. It may have been deleted.");
+    }
+    onLinkedMaterialHandled?.();
+  }, [inventory, linkedMaterialId, linkedOpenActions, loadedLocationId, loading, onLinkedMaterialHandled, selectedLocation?._id]);
 
   useEffect(() => {
     if (locationsLoading || !selectedLocation?._id) return undefined;
@@ -128,7 +150,6 @@ export default function InventoryList({
     return (
       <AddNewMaterialForm
         locationId={selectedLocation._id}
-        eyebrow="Inventory"
         onBack={() => setAddingMaterial(false)}
         onSaved={async (_saved, { createNew }) => {
           if (!createNew) setAddingMaterial(false);
@@ -161,11 +182,16 @@ export default function InventoryList({
         item={detailItem}
         location={selectedLocation}
         reloadKey={detailReloadKey}
-        onBack={() => setDetailKey("")}
+        openActions={actionsOpenKey === detailItem.key}
+        onBack={() => {
+          setDetailKey("");
+          setActionsOpenKey("");
+        }}
         onUpdateStock={() => setUpdatingItem(detailItem)}
         onCreateIndent={(materialId) => onCreateIndent?.(selectedLocation, materialId)}
         onDeleted={() => {
           setDetailKey("");
+          setActionsOpenKey("");
           loadInventory(selectedLocation._id).catch((error) => setErrorMessage(error.response?.data?.message || error.message || "Inventory could not be loaded."));
         }}
       />

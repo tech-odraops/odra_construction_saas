@@ -14,7 +14,7 @@ const cookieParser = require('cookie-parser');
 const reportRoute = require('./routes/reportsRoute');
 const projectRoute = require('./routes/projectRoutes');
 const siteMemberRoutes = require("./routes/siteMemberRoutes");
-const attendanceRoute = require('./routes/attendanceRoute');
+const labourRoutes = require('./routes/labourRoutes');
 const chatRouter = require('./routes/chatRouter');
 const workerRoutes = require('./routes/workerRoutes');
 const ChatMessage = require("./models/chatMessage");
@@ -466,7 +466,7 @@ app.use('/', messagePost);
 // using the project and report routes
 app.use('/projects', projectRoute);
 app.use('/reports', reportRoute);
-app.use('/attendance', attendanceRoute);
+app.use('/labour', labourRoutes);
 app.use('/chat', chatRouter);
 app.use('/workers', workerRoutes);
 app.use('/inventory', inventoryWorkflowRoute);
