@@ -162,10 +162,24 @@ export function buildPurchaseOrderPdf(order, organizationName, brandColor) {
   return doc.output("blob");
 }
 
+// Characters that file systems refuse are replaced.
+const safeFileName = (name) => name.replace(/[\\/:*?"<>|]/g, "-");
+
+export function downloadFile(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = safeFileName(fileName);
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 // Opens the share sheet where files can be shared, otherwise downloads the PDF.
 // Resolves "shared", "downloaded" or "cancelled".
 export async function sharePurchaseOrderPdf(order, organizationName, brandColor) {
-  const fileName = `${[organizationName, order.poNumber].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]/g, "-")}.pdf`;
+  const fileName = safeFileName(`${[organizationName, order.poNumber].filter(Boolean).join(" - ")}.pdf`);
   const blob = buildPurchaseOrderPdf(order, organizationName, brandColor);
   const file = new File([blob], fileName, { type: "application/pdf" });
   if (navigator.canShare?.({ files: [file] })) {
@@ -177,13 +191,6 @@ export async function sharePurchaseOrderPdf(order, organizationName, brandColor)
       throw error;
     }
   }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadFile(blob, fileName);
   return "downloaded";
 }

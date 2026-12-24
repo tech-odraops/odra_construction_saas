@@ -14,7 +14,10 @@ import { Dialog, DialogActions, DialogContent } from "@mui/material";
 import { popupToast as toast } from "../../utils/popupToast.js";
 import Button from "../../Components/atoms/Button/Button";
 import RadioButton from "../../Components/atoms/RadioButton/RadioButton";
+import usePopup from "../../contexts/usePopup";
+import { createProjectReport } from "../../services/projectReportService";
 import axiosInstance from "../../utils/axiosInstance";
+import { errorMessage, fromDateKey, indiaToday, shiftDateKey } from "../../utils/labourFormat";
 import reportsIllustration from "../../assets/reports-illustration.png";
 import "./Reports.css";
 
@@ -38,33 +41,32 @@ const durationOptions = [
   { value: "specific", label: "Specific" },
 ];
 
-function getLocalDateString(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
+// Same limits as the API.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_RANGE_DAYS = 92;
+const MAX_PHOTOS = 10;
+const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_NOTE_LENGTH = 5000;
 
+// The API reads days in India time.
 function getDateRange(days) {
-  const to = new Date();
-  const from = new Date(to);
-  from.setDate(from.getDate() - days);
-  return {
-    from: getLocalDateString(from),
-    to: getLocalDateString(to),
-  };
+  const to = indiaToday();
+  return { from: shiftDateKey(to, -days), to };
 }
 
-export default function Reports({ projectId, projectTitle, onClose }) {
+export default function Reports({ projectId, projectTitle, onClose, onCreated }) {
+  const { showPopup } = usePopup();
   const [reportType, setReportType] = useState("detailed");
   const [duration, setDuration] = useState("today");
   const initialRange = getDateRange(0);
   const [fromDate, setFromDate] = useState(initialRange.from);
   const [toDate, setToDate] = useState(initialRange.to);
-  const [submissionMessage, setSubmissionMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [activeEntry, setActiveEntry] = useState(null);
   const [entryDraft, setEntryDraft] = useState("");
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const streamRef = useRef(null);
@@ -88,6 +90,8 @@ export default function Reports({ projectId, projectTitle, onClose }) {
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
+  const entryBusy = isRecording || isTranscribing;
+
   const entryConfig = {
     issues: {
       title: "Issue",
@@ -108,7 +112,6 @@ export default function Reports({ projectId, projectTitle, onClose }) {
 
   const handleDurationChange = (nextDuration) => {
     setDuration(nextDuration);
-    setSubmissionMessage("");
     const option = durationOptions.find(({ value }) => value === nextDuration);
     if (option?.days !== undefined) {
       const range = getDateRange(option.days);
@@ -117,14 +120,50 @@ export default function Reports({ projectId, projectTitle, onClose }) {
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setSubmissionMessage("Report generation is not connected yet. Your selections have not been submitted.");
+    if (submitting || !canCreateReport) return;
+    setSubmitting(true);
+    try {
+      const report = await createProjectReport(projectId, {
+        type: reportType,
+        from: fromDate,
+        to: toDate,
+        parts: selectedParts,
+        issuesNote: reportParts.issues ? issues : "",
+        workDownNote: reportParts.workDown ? workDown : "",
+        photos: reportParts.photos ? photos : [],
+      });
+      showPopup({ title: "Report created", message: "The report has been saved.", variant: "success" });
+      onCreated(report);
+    } catch (error) {
+      showPopup({ title: "Report not created", message: errorMessage(error, "Please try again."), variant: "error" });
+      setSubmitting(false);
+    }
+  };
+
+  // Picking photos or typing a note also selects that part, so it isn't left out.
+  const selectReportPart = (part) => setReportParts((current) => ({ ...current, [part]: true }));
+
+  const handlePhotosChange = (event) => {
+    const files = Array.from(event.target.files || []);
+    // Lets the same file be picked again after an error.
+    event.target.value = "";
+    if (!files.length) return;
+    let message = "";
+    if (files.length > MAX_PHOTOS) message = `Choose up to ${MAX_PHOTOS} photos.`;
+    else if (files.some((file) => !PHOTO_TYPES.includes(file.type))) message = "Only JPG, PNG and WEBP photos can be added.";
+    else if (files.some((file) => file.size > MAX_PHOTO_SIZE)) message = "Each photo can be up to 10 MB.";
+    if (message) {
+      showPopup({ title: "Photos not added", message, variant: "error" });
+      return;
+    }
+    setPhotos(files);
+    selectReportPart("photos");
   };
 
   const toggleReportPart = (part) => {
     setReportParts((current) => ({ ...current, [part]: !current[part] }));
-    setSubmissionMessage("");
   };
 
   const openEntryDialog = (part) => {
@@ -133,7 +172,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
   };
 
   const closeEntryDialog = () => {
-    if (isRecording) return;
+    if (entryBusy) return;
     setActiveEntry(null);
     setEntryDraft("");
   };
@@ -141,7 +180,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
   const saveEntry = () => {
     if (activeEntry === "issues") setIssues(entryDraft);
     if (activeEntry === "workDown") setWorkDown(entryDraft);
-    setSubmissionMessage("");
+    if (entryDraft.trim()) selectReportPart(activeEntry);
     setActiveEntry(null);
     setEntryDraft("");
   };
@@ -172,6 +211,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
 
         const formData = new FormData();
         formData.append("audio", audioBlob, "recording.webm");
+        setIsTranscribing(true);
         try {
           const response = await axiosInstance.post("/reports/voice-to-text", formData, {
             headers: { "Content-Type": "multipart/form-data" },
@@ -186,6 +226,8 @@ export default function Reports({ projectId, projectTitle, onClose }) {
         } catch (error) {
           console.error("Could not transcribe report audio:", error);
           toast.error(error.response?.data?.message || "Unable to transcribe recording.");
+        } finally {
+          setIsTranscribing(false);
         }
       };
       recorder.start();
@@ -204,12 +246,18 @@ export default function Reports({ projectId, projectTitle, onClose }) {
     }
   };
 
-  const invalidDateRange = fromDate && toDate && fromDate > toDate;
+  const today = indiaToday();
+  let dateError = "";
+  if (fromDate && toDate) {
+    if (fromDate > toDate) dateError = "The end date must be on or after the start date.";
+    else if (toDate > today) dateError = "The end date can't be in the future.";
+    else if ((fromDateKey(toDate) - fromDateKey(fromDate)) / DAY_MS >= MAX_RANGE_DAYS) {
+      dateError = `Choose at most ${MAX_RANGE_DAYS} days.`;
+    }
+  }
+  const selectedParts = Object.keys(reportParts).filter((part) => reportParts[part]);
   const canCreateReport =
-    Boolean(projectId) &&
-    Boolean(fromDate) &&
-    Boolean(toDate) &&
-    !invalidDateRange;
+    Boolean(projectId) && Boolean(fromDate) && Boolean(toDate) && !dateError && selectedParts.length > 0;
 
   return (
     <main className="reports-page reports-page--embedded">
@@ -223,6 +271,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
               aria-label="Close report form"
               title="Close"
               onClick={onClose}
+              disabled={submitting}
             >
               <CloseOutlinedIcon />
             </button>
@@ -251,7 +300,6 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                       checked={reportType === option.value}
                       onChange={() => {
                         setReportType(option.value);
-                        setSubmissionMessage("");
                       }}
                     />
                     <span className="report-type-icon" aria-hidden="true">
@@ -296,11 +344,11 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                   <input
                     type="date"
                     required
+                    max={today}
                     value={fromDate}
                     onChange={(event) => {
                       setDuration("specific");
                       setFromDate(event.target.value);
-                      setSubmissionMessage("");
                     }}
                     aria-label="From date"
                   />
@@ -310,19 +358,19 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                   <input
                     type="date"
                     required
+                    max={today}
                     value={toDate}
                     onChange={(event) => {
                       setDuration("specific");
                       setToDate(event.target.value);
-                      setSubmissionMessage("");
                     }}
                     aria-label="To date"
                   />
                 </label>
               </div>
-              {invalidDateRange && (
+              {dateError && (
                 <p className="report-date-error" role="alert">
-                  The end date must be on or after the start date.
+                  {dateError}
                 </p>
               )}
               </fieldset>
@@ -374,12 +422,9 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                     <KeyboardArrowDownIcon />
                     <input
                       type="file"
-                      accept="image/*"
+                      accept={PHOTO_TYPES.join(",")}
                       multiple
-                      onChange={(event) => {
-                        setPhotos(Array.from(event.target.files || []));
-                        setSubmissionMessage("");
-                      }}
+                      onChange={handlePhotosChange}
                       aria-label="Add site photos"
                     />
                   </label>
@@ -452,6 +497,9 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                   </label>
                 </div>
               </div>
+              {!selectedParts.length && (
+                <p className="report-date-error" role="alert">Select at least one part for the report.</p>
+              )}
               </section>
             </div>
           </div>
@@ -471,16 +519,12 @@ export default function Reports({ projectId, projectTitle, onClose }) {
               type="submit"
               variant="contained"
               fullWidth
-              disabled={!canCreateReport}
+              disabled={!canCreateReport || submitting}
+              state={submitting ? "running" : undefined}
               startIcon={<DescriptionOutlinedIcon />}
             >
           Create Report
         </Button>
-        {submissionMessage && (
-          <p className="report-submit-message" role="status">
-            {submissionMessage}
-          </p>
-        )}
       </form>
 
       <Dialog
@@ -504,7 +548,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                 startIcon={<CloseOutlinedIcon />}
                 aria-label="Close"
                 onClick={closeEntryDialog}
-                disabled={isRecording}
+                disabled={entryBusy}
               />
             </div>
             <DialogContent className="report-entry-dialog__content">
@@ -517,7 +561,8 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                 value={entryDraft}
                 onChange={(event) => setEntryDraft(event.target.value)}
                 placeholder={entryConfig[activeEntry].placeholder}
-                disabled={isRecording}
+                disabled={entryBusy}
+                maxLength={MAX_NOTE_LENGTH}
                 rows={5}
               />
               <Button
@@ -527,8 +572,10 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                 startIcon={isRecording ? <StopOutlinedIcon /> : <MicNoneOutlinedIcon />}
                 type="button"
                 onClick={isRecording ? stopRecording : startRecording}
+                disabled={isTranscribing}
+                state={isTranscribing ? "running" : undefined}
               >
-                {isRecording ? "Stop Recording" : "Start Recording"}
+                {isTranscribing ? "Transcribing..." : isRecording ? "Stop Recording" : "Start Recording"}
               </Button>
             </DialogContent>
             <DialogActions className="report-entry-dialog__actions">
@@ -538,7 +585,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                 className="report-entry-dialog__cancel-button"
                 type="button"
                 onClick={closeEntryDialog}
-                disabled={isRecording}
+                disabled={entryBusy}
               >
                 Cancel
               </Button>
@@ -548,7 +595,7 @@ export default function Reports({ projectId, projectTitle, onClose }) {
                 className="report-entry-dialog__submit-button"
                 type="button"
                 onClick={saveEntry}
-                disabled={isRecording}
+                disabled={entryBusy}
               >
                 {entryConfig[activeEntry].submitLabel}
               </Button>

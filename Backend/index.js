@@ -12,6 +12,7 @@ const { createServer } = require('http');
 const http = require('http');
 const cookieParser = require('cookie-parser');
 const reportRoute = require('./routes/reportsRoute');
+const projectReportRoutes = require('./routes/projectReportRoutes');
 const projectRoute = require('./routes/projectRoutes');
 const siteMemberRoutes = require("./routes/siteMemberRoutes");
 const labourRoutes = require('./routes/labourRoutes');
@@ -466,6 +467,7 @@ app.use('/', messagePost);
 // using the project and report routes
 app.use('/projects', projectRoute);
 app.use('/reports', reportRoute);
+app.use('/project-reports', projectReportRoutes);
 app.use('/labour', labourRoutes);
 app.use('/chat', chatRouter);
 app.use('/workers', workerRoutes);
