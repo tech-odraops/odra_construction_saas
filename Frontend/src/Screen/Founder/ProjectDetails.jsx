@@ -34,8 +34,7 @@ import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import { createAuthenticatedSocket, joinProjectRoom } from "../../utils/socket";
 import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import { formatShortDate } from "../../utils/formatShortDate";
-// Report tab shows "coming soon" for now.
-// import Reports from "./Reports";
+import ProjectReports from "./ProjectReports";
 import CreateTaskForm from "./CreateTaskForm";
 import TaskProgressDetails from "./TaskProgressDetails";
 import MaterialPage from "./Material";
@@ -1339,15 +1338,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               }}
             />
           ) : renderTasksSection()
-        // Report tab falls through to the coming-soon section for now.
-        // ) : activeTab === "Report" ? (
-        //   <Box className="project-reports-panel">
-        //     <Reports
-        //       projectId={id}
-        //       projectTitle={project.title}
-        //       onClose={() => handleTabChange("Overview")}
-        //     />
-        //   </Box>
+        ) : activeTab === "Report" ? (
+          <ProjectReports projectId={id} projectTitle={project.title} />
         ) : activeTab === "Material" ? (
           <MaterialPage
             embedded

@@ -292,6 +292,7 @@ export const sizing = {
   inputSelectArrowHeight: "0.375rem",
   checkboxLabelGap: "0.5rem",
   comingSoonMinHeight: "13.75rem",
+  reportPhotoMinWidth: "9rem",
   comingSoonPadding: "2rem",
   inputBorderWidth: "0.125rem",
   inputBorderRadius: "0.25rem",
