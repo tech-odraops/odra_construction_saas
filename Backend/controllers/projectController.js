@@ -2,6 +2,7 @@ const Project = require('../models/project');
 const { notifyUsers, projectUrlForRole } = require("../services/notification.service");
 const User = require('../models/user');
 const Report = require('../models/report');
+const ProjectReport = require('../models/ProjectReport');
 const Worker = require('../models/Worker');
 const crypto = require("crypto");
 const bcrypt = require("bcrypt");
@@ -601,6 +602,7 @@ exports.deleteProject = async (req, res) => {
         let projectOwnerId;
         let uniqueSiteEngineerIds = [];
         let inventoryAttachmentKeys = [];
+        let reportPhotoKeys = [];
 
         await session.withTransaction(async () => {
 
@@ -690,6 +692,14 @@ exports.deleteProject = async (req, res) => {
                 { session }
             );
 
+            const projectReportFilter = { projectId: project._id, organizationId };
+            const projectReports = await ProjectReport.find(projectReportFilter)
+                .select("uploadedPhotoKeys")
+                .session(session)
+                .lean();
+            reportPhotoKeys = projectReports.flatMap((report) => report.uploadedPhotoKeys || []);
+            await ProjectReport.deleteMany(projectReportFilter, { session });
+
             // 7. Delete chat messages.
             await ChatMessage.deleteMany(
                 {
@@ -735,7 +745,7 @@ exports.deleteProject = async (req, res) => {
         });
 
         // Transaction committed successfully.
-        await Promise.all(inventoryAttachmentKeys.map((key) =>
+        await Promise.all([...inventoryAttachmentKeys, ...reportPhotoKeys].map((key) =>
             deleteImage(key).catch((s3Error) => console.error("Attachment cleanup failed", key, s3Error.message))
         ));
 

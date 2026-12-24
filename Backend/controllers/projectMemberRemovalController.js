@@ -11,6 +11,7 @@ const Labour = require("../models/Labour");
 const LabourAttendance = require("../models/LabourAttendance");
 const LabourPayment = require("../models/LabourPayment");
 const Report = require("../models/report");
+const ProjectReport = require("../models/ProjectReport");
 const InventoryLocation = require("../models/InventoryLocation");
 const InventoryIndent = require("../models/InventoryIndent");
 const InventoryPurchaseOrder = require("../models/InventoryPurchaseOrder");
@@ -38,7 +39,7 @@ const findProjectWork = async ({ organizationId, projectId, userId }) => {
 
     const [
         tasks, issues, progress, indents, purchaseOrders, receipts, transfers,
-        stockEntries, reports, labour, attendance, payments, files, ownedIndents, ownedIssues
+        stockEntries, reports, projectReports, labour, attendance, payments, files, ownedIndents, ownedIssues
     ] = await Promise.all([
         Task.countDocuments({ organizationId, projectId, createdBy: userId }),
         TaskIssue.countDocuments({ organizationId, projectId, raisedBy: userId }),
@@ -57,6 +58,7 @@ const findProjectWork = async ({ organizationId, projectId, userId }) => {
             $or: [{ projectId }, { locationId: inLocations }]
         }),
         Report.countDocuments({ organizationId, projectId, siteEngineerId: userId }),
+        ProjectReport.countDocuments({ organizationId, projectId, createdBy: userId }),
         Labour.countDocuments({ organizationId, projectId, createdBy: userId }),
         LabourAttendance.countDocuments({ organizationId, projectId, markedBy: userId }),
         LabourPayment.countDocuments({ organizationId, projectId, createdBy: userId }),
@@ -75,7 +77,7 @@ const findProjectWork = async ({ organizationId, projectId, userId }) => {
         [receipts, "GRN"],
         [transfers, "transfer"],
         [stockEntries, "material stock entry"],
-        [reports, "report"],
+        [reports + projectReports, "report"],
         [labour, "labour record"],
         [attendance, "attendance record"],
         [payments, "labour payment"],

@@ -22,6 +22,8 @@ tags:
   - name: Dashboard Info
     description: Cards on the project dashboard. Call /dashboard for all of them at once, or one card's endpoint to refresh only that card.
   - name: Reports
+  - name: Project Reports
+    description: Reports generated from project records for a date range. Dates are YYYY-MM-DD in India time.
   - name: Labour
     description: Labour attendance and payables. Dates are YYYY-MM-DD in India time; amounts are in rupees.
   - name: Chat
@@ -127,6 +129,46 @@ components:
         contractorComment: { type: string, description: The Founder's review comment. }
         aiSummary: { type: object, additionalProperties: true }
         createdAt: { type: string, format: date-time }
+    ProjectReportInput:
+      type: object
+      required: [type, from, to, parts]
+      properties:
+        type: { type: string, enum: [detailed, summary], description: detailed adds day-wise logs. }
+        from: { type: string, format: date }
+        to: { type: string, format: date, description: Not in the future. The range can be at most 92 days. }
+        parts:
+          type: array
+          minItems: 1
+          description: In a form, repeat the field or send one comma-separated value.
+          items: { type: string, enum: [taskUpdate, photos, issues, workDown, inventory] }
+        issuesNote: { type: string, maxLength: 5000 }
+        workDownNote: { type: string, maxLength: 5000 }
+    ProjectReportHeader:
+      type: object
+      properties:
+        _id: { type: string }
+        projectId: { type: string }
+        type: { type: string, enum: [detailed, summary] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        parts: { type: array, items: { type: string } }
+        createdBy: { type: object, nullable: true, properties: { _id: { type: string }, name: { type: string } } }
+        createdAt: { type: string, format: date-time }
+    ProjectReport:
+      allOf:
+        - $ref: '#/components/schemas/ProjectReportHeader'
+        - type: object
+          properties:
+            data:
+              type: object
+              description: Holds project plus only the selected parts. Figures are as they stood at the end of the range.
+              properties:
+                project: { type: object, description: "title, status, startDate and endDate when the report was created." }
+                taskUpdate: { type: object, description: "summary (total, completed, inProgress, pending, delayed, completedInPeriod, completionPercent) and items, one per task." }
+                photos: { type: object, description: "total and items (source gallery, progress or report; name, taskId, at, url). At most the newest 200 from the project, plus photos uploaded for the report." }
+                issues: { type: object, description: "note, summary (raised, resolved, open, overdue) and items: issues raised, resolved or still open in the range." }
+                workDown: { type: object, description: "note, summary (updates, noProgressUpdates, tasksWorkedOn) and, when detailed, days with each progress update." }
+                inventory: { type: object, description: "summary (materials, lowStock, addedValue, usedValue), items (opening, added, used, transferred, issued, closing per material at the project site) and, when detailed, days with each stock movement." }
     Worker:
       type: object
       additionalProperties: true
