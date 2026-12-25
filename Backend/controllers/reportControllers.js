@@ -157,7 +157,7 @@ exports.getReportById = async (req, res) => {
             return res.status(400).json({ message: 'Report ID is required' });
         }
 
-        const report = await Report.findOne({ _id: reportId, organizationId: req.user.organizationId }).populate("projectId").populate("siteEngineerId");
+        const report = await Report.findOne({ _id: reportId, organizationId: req.user.organizationId }).populate("projectId").populate("siteEngineerId", "name email");
 
         if (!report) {
             return res.status(404).json({ message: 'Report not found' });

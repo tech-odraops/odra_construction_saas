@@ -162,25 +162,28 @@ export function buildPurchaseOrderPdf(order, organizationName, brandColor) {
   return doc.output("blob");
 }
 
-const pdfFileName = (order, organizationName) =>
-  `${[organizationName, order.poNumber].filter(Boolean).join(" - ").replace(/[\\/:*?"<>|]/g, "-")}.pdf`;
+// Characters that file systems refuse are replaced.
+const safeFileName = (name) => name.replace(/[\\/:*?"<>|]/g, "-");
 
-const saveBlob = (blob, fileName) => {
+const pdfFileName = (order, organizationName) =>
+  safeFileName(`${[organizationName, order.poNumber].filter(Boolean).join(" - ")}.pdf`);
+
+export function downloadFile(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = fileName;
+  link.download = safeFileName(fileName);
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
-};
+}
 
 // Downloads the PDF and returns it as a File.
 export function downloadPurchaseOrderPdf(order, organizationName, brandColor) {
   const fileName = pdfFileName(order, organizationName);
   const blob = buildPurchaseOrderPdf(order, organizationName, brandColor);
-  saveBlob(blob, fileName);
+  downloadFile(blob, fileName);
   return new File([blob], fileName, { type: "application/pdf" });
 }
 
@@ -199,6 +202,6 @@ export async function sharePurchaseOrderPdf(order, organizationName, brandColor)
       throw error;
     }
   }
-  saveBlob(blob, fileName);
+  downloadFile(blob, fileName);
   return "downloaded";
 }

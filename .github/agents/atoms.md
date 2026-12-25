@@ -334,7 +334,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 
 - Source: `Frontend/src/Components/molecules/ComingSoon/ComingSoon.jsx`
 - Styles: `Frontend/src/Components/molecules/ComingSoon/ComingSoon.css`
-- Placeholder card for a section that is not built yet (project Report and Misc Expenses tabs, Inventory transfer tabs). Optional `title` and `message` props; defaults read "This page will come soon".
+- Placeholder card for a section that is not built yet (project Misc Expenses tab, Inventory transfer tabs). Optional `title` and `message` props; defaults read "This page will come soon".
 
   ```jsx
   <ComingSoon />
