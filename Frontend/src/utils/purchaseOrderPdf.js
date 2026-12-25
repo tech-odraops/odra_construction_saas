@@ -165,6 +165,9 @@ export function buildPurchaseOrderPdf(order, organizationName, brandColor) {
 // Characters that file systems refuse are replaced.
 const safeFileName = (name) => name.replace(/[\\/:*?"<>|]/g, "-");
 
+const pdfFileName = (order, organizationName) =>
+  safeFileName(`${[organizationName, order.poNumber].filter(Boolean).join(" - ")}.pdf`);
+
 export function downloadFile(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -176,10 +179,18 @@ export function downloadFile(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+// Downloads the PDF and returns it as a File.
+export function downloadPurchaseOrderPdf(order, organizationName, brandColor) {
+  const fileName = pdfFileName(order, organizationName);
+  const blob = buildPurchaseOrderPdf(order, organizationName, brandColor);
+  downloadFile(blob, fileName);
+  return new File([blob], fileName, { type: "application/pdf" });
+}
+
 // Opens the share sheet where files can be shared, otherwise downloads the PDF.
 // Resolves "shared", "downloaded" or "cancelled".
 export async function sharePurchaseOrderPdf(order, organizationName, brandColor) {
-  const fileName = safeFileName(`${[organizationName, order.poNumber].filter(Boolean).join(" - ")}.pdf`);
+  const fileName = pdfFileName(order, organizationName);
   const blob = buildPurchaseOrderPdf(order, organizationName, brandColor);
   const file = new File([blob], fileName, { type: "application/pdf" });
   if (navigator.canShare?.({ files: [file] })) {

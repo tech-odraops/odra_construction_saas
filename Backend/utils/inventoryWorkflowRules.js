@@ -57,9 +57,9 @@ const getFinancialYear = (date = new Date()) => {
 };
 
 const formatPoNumber = (financialYear, sequence) =>
-  `PO-${financialYear}-${String(sequence).padStart(6, "0")}`;
-const formatGrnNumber = (sequence) => `GRN${String(sequence).padStart(6, "0")}`;
-const formatPaymentNumber = (kind, sequence) => `${kind === "advance" ? "ADV" : "PAY"}${String(sequence).padStart(6, "0")}`;
+  `PO-${financialYear}-${String(sequence).padStart(3, "0")}`;
+const formatGrnNumber = (sequence) => `GRN${String(sequence).padStart(3, "0")}`;
+const formatPaymentNumber = (kind, sequence) => `${kind === "advance" ? "ADV" : "PAM"}${String(sequence).padStart(3, "0")}`;
 
 // First two letters of the organization name, upper-cased ("ABC Construction" -> "AB").
 const getIndentPrefix = (organizationName) => {

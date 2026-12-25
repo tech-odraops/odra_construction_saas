@@ -297,6 +297,8 @@ exports.getGoodsReceipt = async (req, res) => {
     const plain = receipt.toObject();
     const advances = await Promise.all((plain.advances || []).map(async (advance) => ({
       ...advance,
+      // Older paid amounts were saved as PAY000001.
+      paymentNumber: (advance.paymentNumber || "").replace(/^PAY/, "PAM"),
       attachments: await withAttachmentUrls(advance.attachments)
     })));
     return res.status(200).json({
@@ -381,6 +383,7 @@ exports.addGoodsReceiptAdvance = async (req, res) => {
           fail(409, `Only ${Math.max(0, remaining) / 100} of this GRN's amount is left to pay`);
         }
       }
+      // The counter key stays "PAY" so PAM numbers continue from the older PAY ones.
       const sequence = await nextCounterValue(req.user.organizationId, kind === "advance" ? "ADV" : "PAY", session);
       receipt.advances.push({
         kind,

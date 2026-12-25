@@ -548,7 +548,8 @@ exports.issuePurchaseOrder = async (req, res) => {
 exports.markPurchaseOrderSent = async (req, res) => {
   try {
     const { purchaseOrder } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user);
-    if (purchaseOrder.status !== "open") return sendError(res, 400, "Only open purchase orders can be sent");
+    // A PO can be fulfilled before its PDF is shared, so closed ones can be marked too.
+    if (!["open", "closed"].includes(purchaseOrder.status)) return sendError(res, 400, "Only open or closed purchase orders can be marked as sent");
     purchaseOrder.vendorStatus = "sent";
     purchaseOrder.sentBy = req.user.User_id;
     purchaseOrder.sentAt = new Date();

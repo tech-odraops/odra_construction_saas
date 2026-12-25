@@ -185,7 +185,7 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.deepEqual(receipt.advances.map((advance) => advance.amount), [60.1, 40]);
     assert.equal(receipt.advances[0].paidBy.name, "Founder");
     assert.equal(receipt.advances[0].transactionId, "T1");
-    assert.deepEqual(receipt.advances.map((advance) => [advance.kind, advance.paymentNumber]), [["advance", "ADV000001"], ["payment", "PAY000001"]]);
+    assert.deepEqual(receipt.advances.map((advance) => [advance.kind, advance.paymentNumber]), [["advance", "ADV001"], ["payment", "PAM001"]]);
     assert.equal(receipt.advances[1].paidByType, "company");
     assert.equal(receipt.advances[1].paidBy, undefined);
 

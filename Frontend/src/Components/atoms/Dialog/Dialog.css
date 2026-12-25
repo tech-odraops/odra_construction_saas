@@ -96,11 +96,13 @@
 }
 
 /* Small dialogs: footer buttons share one row (e.g. Cancel and Save side by side). */
-.dialog-atom--xs .dialog-atom__actions {
+.dialog-atom--xs .dialog-atom__actions,
+.dialog-atom--xsm .dialog-atom__actions {
   flex-wrap: nowrap;
 }
 
-.dialog-atom--xs .dialog-atom__actions > * {
+.dialog-atom--xs .dialog-atom__actions > *,
+.dialog-atom--xsm .dialog-atom__actions > * {
   flex: 1 1 0;
   min-width: 0;
 }

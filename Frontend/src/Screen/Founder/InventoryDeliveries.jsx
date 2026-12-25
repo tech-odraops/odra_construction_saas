@@ -7,19 +7,20 @@ import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
+import Dialog from "../../Components/atoms/Dialog/Dialog";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import usePopup from "../../contexts/usePopup";
 import axios from "../../utils/axiosInstance";
-import { sharePurchaseOrderPdf } from "../../utils/purchaseOrderPdf";
+import { downloadPurchaseOrderPdf, sharePurchaseOrderPdf } from "../../utils/purchaseOrderPdf";
+import { PO_FOLDER_NAME, savePurchaseOrderFile } from "../../services/purchaseOrderFiles";
 import { selectOrganizationName } from "../../redux/slices/authSlice";
 import IndentActionsModal from "./IndentActionsModal";
 import CreateGoodsReceipt from "./CreateGoodsReceipt";
 import { EMPTY_DELIVERY_FILTERS, matchesDeliveryFilters } from "./deliveryFilters";
 import "./InventoryDeliveries.css";
-import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 
 const roundQuantity = (value) => Math.round(Number(value || 0) * 1e6) / 1e6;
@@ -63,6 +64,8 @@ const vendorOf = (order) => {
   const populated = order.vendorId && typeof order.vendorId === "object" ? order.vendorId : {};
   return { ...populated, ...Object.fromEntries(Object.entries(order.vendorSnapshot || {}).filter(([, value]) => value)) };
 };
+// A PO can be fulfilled before its PDF is shared, so closed ones count too.
+const canMarkSent = (order) => ["open", "closed"].includes(order?.status) && order.vendorStatus !== "sent";
 const pendingLinesOf = (order) => (order?.items || [])
   .map((line) => ({ ...line, pending: roundQuantity(line.orderedQuantity - line.receivedQuantity) }))
   .filter((line) => line.pending > 0);
@@ -82,6 +85,9 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
   const [detailReloadKey, setDetailReloadKey] = useState(0);
   const [creatingGrn, setCreatingGrn] = useState(false);
   const [actionsOrder, setActionsOrder] = useState(null);
+  const [documentOpen, setDocumentOpen] = useState(false);
+  // The PO to ask about when the browser can't confirm that it was sent.
+  const [sentPromptOrder, setSentPromptOrder] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -109,7 +115,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
 
   useEffect(() => { loadPurchaseOrders(); }, [loadPurchaseOrders]);
   useEffect(() => { setSelectedId(""); }, [locationId]);
-  useEffect(() => { setCreatingGrn(false); }, [selectedId]);
+  useEffect(() => { setCreatingGrn(false); setDocumentOpen(false); setSentPromptOrder(null); }, [selectedId]);
   useEffect(() => { onDetailOpenChange?.(Boolean(selectedId)); }, [onDetailOpenChange, selectedId]);
   useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
 
@@ -197,18 +203,60 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
     }
   };
 
-  const markOrderSent = async (purchaseOrder) => {
+  const markOrderSent = async (purchaseOrder, failureTitle) => {
     try {
       const { data } = await axios.patch(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}/sent`);
       const vendorStatus = data.purchaseOrder?.vendorStatus || "sent";
       setPurchaseOrders((orders) => orders.map((order) => (order._id === purchaseOrder._id ? { ...order, vendorStatus } : order)));
-      if (selectedId === purchaseOrder._id) setDetailReloadKey((key) => key + 1);
+      setDetail((current) => (current?._id === purchaseOrder._id ? { ...current, vendorStatus } : current));
+      showPopup({ variant: "success", title: "Sent to Vendor", message: `${purchaseOrder.poNumber} is now marked as sent to the vendor.` });
+      return true;
     } catch (requestError) {
       showPopup({
         variant: "error",
-        title: "Shared, but not marked as sent",
-        message: requestError.response?.data?.message || "The PDF was shared, but the purchase order still shows Not sent to Vendor. Please refresh and try again."
+        title: failureTitle,
+        message: requestError.response?.data?.message || "The purchase order still shows Not sent to Vendor. Please try again."
       });
+      return false;
+    }
+  };
+
+  // The user's answer when the browser couldn't confirm the share.
+  const confirmSent = async (purchaseOrder) => {
+    if (!purchaseOrder || actionBusy) return;
+    setActionBusy(true);
+    const marked = await markOrderSent(purchaseOrder, "Purchase order could not be marked as sent");
+    if (marked) {
+      setSentPromptOrder(null);
+    }
+    setActionBusy(false);
+  };
+
+  const downloadOrder = async (purchaseOrder) => {
+    if (!purchaseOrder || actionBusy) return;
+    setActionBusy(true);
+    try {
+      const { data } = await axios.get(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}`);
+      const file = downloadPurchaseOrderPdf(data.purchaseOrder, organizationName, data.brandColor);
+      try {
+        const folderName = await savePurchaseOrderFile(file, data.purchaseOrder);
+        showPopup({ variant: "success", title: "Purchase order downloaded", message: `${purchaseOrder.poNumber} is also saved in Assets, in the ${folderName} folder.` });
+      } catch (saveError) {
+        showPopup({
+          variant: "error",
+          title: `Downloaded, but not saved in ${PO_FOLDER_NAME}`,
+          message: saveError.response?.data?.message || "The PDF is on your device. Download it again to retry saving it in Assets."
+        });
+      }
+      setDocumentOpen(false);
+    } catch (requestError) {
+      showPopup({
+        variant: "error",
+        title: "Purchase order could not be downloaded",
+        message: requestError.response?.data?.message || "Please try again."
+      });
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -220,13 +268,16 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       const { data } = await axios.get(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}`);
       const result = await sharePurchaseOrderPdf(data.purchaseOrder, organizationName, data.brandColor);
       setActionsOrder(null);
+      setDocumentOpen(false);
       if (result === "downloaded") {
-        showPopup({ variant: "success", title: "Purchase order downloaded", message: `${purchaseOrder.poNumber} has been saved as a PDF.` });
+        showPopup({ variant: "success", title: "Purchase order downloaded", message: `This browser can't share files, so ${purchaseOrder.poNumber} has been saved as a PDF for you to send.` });
       }
       // Sharing the PDF is how the PO reaches the vendor, so mark it as sent.
-      if (result === "shared" && data.purchaseOrder.status === "open" && data.purchaseOrder.vendorStatus !== "sent") {
-        await markOrderSent(purchaseOrder);
+      if (result === "shared" && canMarkSent(data.purchaseOrder)) {
+        await markOrderSent(purchaseOrder, "Shared, but not marked as sent");
       }
+      // Some share menus report "cancelled" even after the file was sent, so ask instead of guessing.
+      if (result !== "shared" && canMarkSent(data.purchaseOrder)) setSentPromptOrder(data.purchaseOrder);
     } catch (requestError) {
       showPopup({
         variant: "error",
@@ -238,7 +289,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
     }
   };
 
-  const actionsModal = (
+  const actionsModal = (<>
     <IndentActionsModal
       open={Boolean(actionsOrder)}
       indent={actionsOrder ? { id: actionsOrder.poNumber, status: actionsOrder.status } : null}
@@ -253,7 +304,19 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       onShare={() => shareOrder(actionsOrder)}
       onDelete={() => runOrderAction(actionsOrder, "delete")}
     />
-  );
+    <Dialog
+      open={Boolean(sentPromptOrder)}
+      onClose={() => !actionBusy && setSentPromptOrder(null)}
+      title="Did you send it to the vendor?"
+      size="xs"
+      actions={<>
+        <Button variant="outlined" disabled={actionBusy} onClick={() => setSentPromptOrder(null)}>Not yet</Button>
+        <Button variant="contained" disabled={actionBusy} state={actionBusy ? "running" : undefined} onClick={() => confirmSent(sentPromptOrder)}>Yes, sent</Button>
+      </>}
+    >
+      <span>If you have sent {sentPromptOrder?.poNumber}, its status will change to Sent to Vendor.</span>
+    </Dialog>
+  </>);
 
   if (!locationId && !locationsLoading) {
     return <Alert severity="info">Select a project site to view its deliveries.</Alert>;
@@ -279,7 +342,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
           <h2>{order?.poNumber || "Purchase order"}</h2>
           {order && <Chip entry={poStatusChip(order)} />}
           <span className="deliveries-heading-actions">
-            <Tooltip title="Under development"><RoundIconButton icon="document" aria-label="Purchase order document" aria-disabled="true" /></Tooltip>
+            <RoundIconButton icon="document" aria-label={`Download or share ${order?.poNumber || "purchase order"}`} aria-haspopup="dialog" disabled={!order} onClick={() => setDocumentOpen(true)} />
             <RoundIconButton icon="more-vert" aria-label={`More actions for ${order?.poNumber || "purchase order"}`} aria-haspopup="dialog" disabled={!order} onClick={() => setActionsOrder(order)} />
           </span>
         </div>
@@ -365,6 +428,18 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
         </>}
 
         {actionsModal}
+        <IndentActionsModal
+          open={documentOpen && Boolean(order)}
+          indent={order ? { id: order.poNumber, status: order.status } : null}
+          title="Purchase Order PDF"
+          busy={actionBusy}
+          canMarkClosed={false}
+          canEdit={false}
+          canDelete={false}
+          onClose={() => !actionBusy && setDocumentOpen(false)}
+          onDownload={() => downloadOrder(order)}
+          onShare={() => shareOrder(order)}
+        />
       </div>
     );
   }

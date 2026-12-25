@@ -714,7 +714,7 @@ components:
       type: object
       properties:
         _id: { type: string }
-        taskNumber: { type: string, example: TSK000012 }
+        taskNumber: { type: string, example: TSK012 }
         title: { type: string, example: Brickwork & Plastering }
         status: { type: string, enum: [Pending, In Progress, Completed] }
         progressPercent: { type: integer, minimum: 0, maximum: 100, example: 85 }

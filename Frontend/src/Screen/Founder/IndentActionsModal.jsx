@@ -1,5 +1,6 @@
 import { Box } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
+import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import ReplyIcon from "@mui/icons-material/Reply";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -16,6 +17,7 @@ export default function IndentActionsModal({
   editDisabledReason,
   onClose,
   onMarkClosed,
+  onDownload,
   onShare,
   onEdit,
   onDelete,
@@ -29,6 +31,7 @@ export default function IndentActionsModal({
       {indent && (
         <Box sx={{ display: "grid" }}>
           {showClose && <ActionRow icon={<CheckIcon />} label="Mark as Closed" tone="success" onClick={onMarkClosed} disabled={busy} />}
+          {onDownload && <ActionRow icon={<FileDownloadOutlinedIcon />} label="Download" onClick={onDownload} disabled={busy} />}
           {onShare && <ActionRow icon={<ReplyIcon />} label="Share" onClick={onShare} disabled={busy} />}
           {showEdit && <ActionRow icon={<EditIcon />} label="Edit and Create Revision" onClick={onEdit} disabled={busy} disabledReason={editDisabledReason} />}
           {showDelete && <ActionRow icon={<DeleteIcon />} label="Delete" tone="danger" onClick={onDelete} disabled={busy} />}

@@ -46,12 +46,6 @@
   font-weight: var(--font-weight-bold);
 }
 
-.po-step__draft {
-  margin-left: auto;
-  font-size: var(--font-caption-font-size);
-  text-transform: uppercase;
-}
-
 .po-step__end {
   margin-left: auto;
   font-size: var(--font-caption-font-size);

@@ -59,6 +59,12 @@ const assetSchema = new Schema(
             default: null,
             index: true
         },
+        // The AssetFolder a file is in; empty when it is in none.
+        folderId: {
+            type: Schema.Types.ObjectId,
+            ref: "AssetFolder",
+            default: null
+        },
         uploaderId: {
             type: Schema.Types.ObjectId,
             ref: "User",
@@ -99,6 +105,7 @@ assetSchema.path("fileKey").required(function () {
 });
 
 assetSchema.index({ organizationId: 1, projectId: 1, createdAt: -1 });
+assetSchema.index({ organizationId: 1, folderId: 1, createdAt: -1 });
 assetSchema.index({ organizationId: 1, taskId: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Asset", assetSchema);

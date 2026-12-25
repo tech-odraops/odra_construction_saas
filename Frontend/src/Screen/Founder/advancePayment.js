@@ -14,6 +14,10 @@ export const PAYMENT_MODES = [
 
 export const paymentModeLabel = (value) => PAYMENT_MODES.find((mode) => mode.value === value)?.label || "";
 
+export const paymentKindLabel = (kind) => (kind === "payment" ? "Paid Amount" : "Advance");
+
+export const paymentPayerName = (payment) => (payment.paidByType === "company" ? "Company" : payment.paidBy?.name || "-");
+
 export const formatRupees = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 // Rupee amounts are added in paise so float sums don't drift.
