@@ -8,7 +8,6 @@ import Input from "../../Components/atoms/Input/Input";
 import Checkbox from "../../Components/atoms/Checkbox/Checkbox";
 import { IndentStatusChip } from "./CreatePurchaseOrderStep1";
 import "./CreatePurchaseOrder.css";
-import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 const NEW_OPTION = "__new__";
 const money = (value) => `\u20b9${value.toFixed(2)}`;
@@ -17,7 +16,7 @@ const ATTACHMENT_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,
 const emptyVendor = { name: "", contactName: "", email: "", phone: "", address: "" };
 const emptyBilling = { label: "", address: "", gstin: "" };
 
-export default function CreatePurchaseOrderStep2({ embedded = false, item, firstItem, quantity, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, financialYear, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
+export default function CreatePurchaseOrderStep2({ embedded = false, item, firstItem, quantity, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
   const fileInputRef = React.useRef(null);
   const selectedVendor = vendors.find((entry) => entry._id === vendor);
   const [vendorDialogOpen, setVendorDialogOpen] = React.useState(false);
@@ -81,7 +80,6 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
           <strong className="po-step__indent-id">{item.id}</strong>
           <IndentStatusChip status={item.status} />
           <span>{item.locationId?.name || ""}</span>
-          <span className="po-step__draft">{financialYear ? `Draft PO · FY ${financialYear}` : "Draft PO"}</span>
         </div>
 
         <div className="po-step__grid">
@@ -146,8 +144,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
           </DetailSection>
         </div>
 
-        <BottomActionBar align="between" aria-label="Purchase order actions">
-          <Tooltip title="Under development"><span><Button variant="outlined" size="compact" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
+        <BottomActionBar aria-label="Purchase order actions">
           <Button variant="contained" size="compact" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
         </BottomActionBar>
       </div>

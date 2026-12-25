@@ -95,6 +95,9 @@ router.post(
  *               tags:
  *                 type: string
  *                 description: JSON array of tag strings.
+ *               folderId:
+ *                 type: string
+ *                 description: Optional folder to put the file in.
  *     responses:
  *       "201":
  *         description: File uploaded; response includes a temporary signed file URL, type, and size in MB.
@@ -150,13 +153,30 @@ router.post(
  *           enum: [image, file]
  *         description: Optional asset type filter for the Images and Files tabs.
  *       - in: query
+ *         name: folderId
+ *         schema:
+ *           type: string
+ *         description: Only the files in this folder, or "none" for files that are in no folder.
+ *       - in: query
+ *         name: fileType
+ *         schema:
+ *           type: string
+ *           enum: [pdf, xlsx, docx, text, md, jpg, png, webp]
+ *         description: Optional type filter. jpg, png and webp match images by their file name.
+ *       - in: query
  *         name: search
  *         schema:
  *           type: string
  *         description: Search original filenames and asset tags.
+ *       - in: query
+ *         name: sort
+ *         schema:
+ *           type: string
+ *           enum: [newest, name, size]
+ *           default: newest
  *     responses:
  *       "200":
- *         description: Paginated assets with temporary signed URLs.
+ *         description: Paginated assets with temporary signed URLs and uploaderName.
  *       "403":
  *         description: User is not assigned to the project or task.
  *       "404":
@@ -200,5 +220,110 @@ router.delete(
     validateRoles(["Founder", "Site Engineer"]),
     assetController.deleteAsset
 );
+
+/**
+ * @openapi
+ * /assets/folders:
+ *   get:
+ *     tags: [Assets]
+ *     summary: List the organization's file folders
+ *     description: fileCount covers only files of projects the user can access.
+ *     security:
+ *       - cookieAuth: []
+ *     responses:
+ *       "200":
+ *         description: "folders: [{ folderId, name, createdBy, fileCount, totalSizeMB }]"
+ *   post:
+ *     tags: [Assets]
+ *     summary: Create a file folder
+ *     security:
+ *       - cookieAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name: { type: string, maxLength: 60 }
+ *     responses:
+ *       "201":
+ *         description: Folder created.
+ *       "409":
+ *         description: A folder with this name already exists.
+ * /assets/folders/{folderId}:
+ *   patch:
+ *     tags: [Assets]
+ *     summary: Rename a folder (Founder or its creator)
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - { in: path, name: folderId, required: true, schema: { type: string } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name: { type: string, maxLength: 60 }
+ *     responses:
+ *       "200":
+ *         description: Folder renamed.
+ *   delete:
+ *     tags: [Assets]
+ *     summary: Delete a folder and keep its files (Founder or its creator)
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - { in: path, name: folderId, required: true, schema: { type: string } }
+ *     responses:
+ *       "200":
+ *         description: Folder deleted.
+ */
+const assetAccess = [authen, validateRoles(["Founder", "Site Engineer"])];
+router.get("/folders", assetAccess, assetController.listFolders);
+router.post("/folders", assetAccess, assetController.createFolder);
+router.patch("/folders/:folderId", assetAccess, assetController.renameFolder);
+router.delete("/folders/:folderId", assetAccess, assetController.deleteFolder);
+
+/**
+ * @openapi
+ * /assets/{assetId}:
+ *   patch:
+ *     tags: [Assets]
+ *     summary: Rename a file (Founder or its uploader); the extension is kept
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - { in: path, name: assetId, required: true, schema: { type: string } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name: { type: string }
+ *     responses:
+ *       "200":
+ *         description: File renamed; returns originalName.
+ * /assets/{assetId}/download:
+ *   get:
+ *     tags: [Assets]
+ *     summary: Download a file's content
+ *     security:
+ *       - cookieAuth: []
+ *     parameters:
+ *       - { in: path, name: assetId, required: true, schema: { type: string } }
+ *     responses:
+ *       "200":
+ *         description: The file.
+ */
+router.patch("/:assetId", assetAccess, assetController.renameAsset);
+router.get("/:assetId/download", assetAccess, assetController.downloadAsset);
 
 module.exports = router;

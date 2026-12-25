@@ -266,7 +266,13 @@
 
 .project-attendance__pay-form {
   display: grid;
-  gap: var(--dialog-gap);
+  gap: var(--attendance-pay-form-gap);
+}
+
+/* Shorter fields keep the whole payment form, including Overtime hours, compact. */
+.project-attendance__pay-form .input-atom {
+  --input-height: var(--attendance-pay-field-height);
+  --input-padding-block: var(--attendance-compact-gap);
 }
 
 .project-attendance__pay-name {
@@ -283,7 +289,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--attendance-compact-gap);
   margin: 0;
-  padding: var(--attendance-row-padding);
+  padding: var(--attendance-compact-gap);
   border: var(--dashboard-border-width) solid var(--color-dashboard-border);
   border-radius: var(--input-border-radius);
   background: var(--gray-100);

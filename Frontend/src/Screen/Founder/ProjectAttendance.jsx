@@ -14,7 +14,7 @@ import usePopup from "../../contexts/usePopup";
 import CreateLabourForm from "./CreateLabourForm";
 import LabourDetails from "./LabourDetails";
 import { selectUserId } from "../../redux/slices/authSlice";
-import { addLabourPayment, fetchDailyAttendance, fetchPayables, markAttendance } from "../../services/labourService";
+import { addLabourPayment, fetchDailyAttendance, fetchPayables, markAttendance, updateLabour } from "../../services/labourService";
 import {
   errorMessage, formatDateLabel, formatMoney, formatMoney2, formatPaidDate, indiaToday, shiftDateKey,
 } from "../../utils/labourFormat";
@@ -46,7 +46,7 @@ const PAYMENT_TYPES = [
   { id: "daily", label: "Daily" },
 ];
 
-const EMPTY_PAYMENT = { type: "daily", amount: "", overtimeHours: "", date: "", note: "" };
+const EMPTY_PAYMENT = { type: "daily", amount: "", overtimeHours: "", overtimeWage: "", date: "", note: "" };
 const EMPTY_LIST = { labour: [], labourOnSite: 0 };
 
 // Picked status colors (Button atom soft variants).
@@ -253,9 +253,14 @@ export default function ProjectAttendance({ projectId, project, socket }) {
     const isOvertime = payForm.type === "overtime";
     const amount = Number(payForm.amount);
     const hours = Number(payForm.overtimeHours);
+    const needsOvertimeWage = isOvertime && !payRow.overtimeWage;
+    const overtimeWage = Number(payForm.overtimeWage);
     const errors = {};
     if (!payForm.date) errors.date = "Payment date is required.";
     else if (payForm.date > todayKey) errors.date = "Payment date can't be in the future.";
+    // The backend applies a new wage from today, so it can't price overtime on an earlier date.
+    else if (needsOvertimeWage && payForm.date !== todayKey) errors.date = "A new overtime wage starts today. Select today's date.";
+    if (needsOvertimeWage && !(overtimeWage > 0)) errors.overtimeWage = "Enter an overtime wage greater than 0.";
     // Overtime can be recorded now and paid later, so its amount may be 0.
     if (payForm.amount === "" || !(isOvertime ? amount >= 0 : amount > 0)) {
       errors.amount = isOvertime ? "Enter the amount paid, or 0 to pay later." : "Enter an amount greater than 0.";
@@ -265,7 +270,14 @@ export default function ProjectAttendance({ projectId, project, socket }) {
     if (Object.keys(errors).length) return;
 
     setPaying(true);
+    let wageSaved = false;
     try {
+      if (needsOvertimeWage) {
+        await updateLabour(payRow.id, { overtimeWage });
+        wageSaved = true;
+        // If the payment below fails, a retry must not set the wage again.
+        setPayRow((row) => ({ ...row, overtimeWage }));
+      }
       await addLabourPayment(payRow.id, {
         date: payForm.date,
         type: payForm.type,
@@ -281,7 +293,7 @@ export default function ProjectAttendance({ projectId, project, socket }) {
       setPayRow(null);
       loadList({ silent: true });
     } catch (error) {
-      showPopup({ title: "Payment not saved", message: errorMessage(error, "Please try again."), variant: "error" });
+      showPopup({ title: wageSaved ? "Overtime wage saved, but payment not saved" : "Payment not saved", message: errorMessage(error, "Please try again."), variant: "error" });
     } finally {
       setPaying(false);
     }
@@ -519,11 +531,24 @@ export default function ProjectAttendance({ projectId, project, socket }) {
           />
           <Input size="free" select required label="Payment type" {...payField("type")}>
             {PAYMENT_TYPES.map((type) => (
-              <option key={type.id} value={type.id} disabled={type.id === "overtime" && !payRow?.overtimeWage}>
-                {type.id === "overtime" && !payRow?.overtimeWage ? "Overtime (no overtime wage set)" : type.label}
+              <option key={type.id} value={type.id} disabled={type.id === "overtime" && !payRow?.overtimeWage && isCompleted}>
+                {type.id === "overtime" && !payRow?.overtimeWage && isCompleted ? "Overtime (no overtime wage set)" : type.label}
               </option>
             ))}
           </Input>
+          {payForm.type === "overtime" && !payRow?.overtimeWage && (
+            <Input
+              size="free"
+              type="number"
+              min="0"
+              step="any"
+              required
+              label="Overtime wage / hr"
+              aria-label="Overtime wage per hour in rupees"
+              placeholder="₹ Enter overtime wage"
+              {...payField("overtimeWage")}
+            />
+          )}
           {payForm.type === "overtime" && (
             <Input
               size="free"
@@ -555,7 +580,7 @@ export default function ProjectAttendance({ projectId, project, socket }) {
           <Input
             size="free"
             type="textarea"
-            rows={3}
+            rows={2}
             label="Remark"
             placeholder="Enter reason for payment.E.g.paid advance..."
             maxLength={200}

@@ -32,7 +32,6 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
   const [optionsLoading, setOptionsLoading] = React.useState(true);
   const [poNumberPreview, setPoNumberPreview] = React.useState("");
   const [poNumber, setPoNumber] = React.useState("");
-  const [financialYear, setFinancialYear] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
@@ -56,7 +55,6 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
       if (numberResult.status === "fulfilled") {
         setPoNumberPreview(numberResult.value.data.poNumber || "");
         setPoNumber((current) => current || numberResult.value.data.poNumber || "");
-        setFinancialYear(numberResult.value.data.financialYear || "");
       }
       setOptionsLoading(false);
     });
@@ -165,7 +163,6 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
       subtotal={qty * price}
       poNumber={poNumber}
       setPoNumber={setPoNumber}
-      financialYear={financialYear}
       vendor={vendor}
       setVendor={setVendor}
       vendors={vendors}

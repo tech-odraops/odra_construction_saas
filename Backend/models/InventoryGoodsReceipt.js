@@ -71,7 +71,7 @@ const inventoryGoodsReceiptSchema = new mongoose.Schema(
     // Payments made to the vendor for this GRN: advances and paid amounts.
     advances: [{
       kind: { type: String, enum: PAYMENT_KINDS, default: "advance" },
-      // ADV000001 or PAY000001; empty on payments recorded before numbering.
+      // ADV001 or PAM001 (PAY000001 on older paid amounts); empty on payments recorded before numbering.
       paymentNumber: { type: String, trim: true, default: "" },
       amount: { type: Number, required: true, min: 0.01 },
       mode: { type: String, enum: PAYMENT_MODES, required: true },

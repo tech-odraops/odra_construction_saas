@@ -33,6 +33,8 @@ import {
   removeTaskAssignee,
   uploadTaskAttachments,
 } from "../../services/taskService";
+import AtomButton from "../../Components/atoms/Button/Button";
+import AtomDialog from "../../Components/atoms/Dialog/Dialog";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import "./TaskProgressDetails.css";
 

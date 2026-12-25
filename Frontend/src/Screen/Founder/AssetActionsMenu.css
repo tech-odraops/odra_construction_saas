@@ -1,0 +1,8 @@
+.asset-actions-menu .MuiMenu-paper {
+  min-width: var(--button-width, 10rem);
+}
+
+.asset-actions-menu .asset-actions-menu__delete,
+.asset-actions-menu .asset-actions-menu__delete .MuiListItemIcon-root {
+  color: var(--palette-error-main);
+}

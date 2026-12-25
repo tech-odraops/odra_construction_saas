@@ -2,11 +2,14 @@ const mongoose = require("mongoose");
 const path = require("path");
 
 const Asset = require("../models/Asset");
+const AssetFolder = require("../models/AssetFolder");
 const Organization = require("../models/Organization");
 const Project = require("../models/project");
 const Task = require("../models/Task");
+const User = require("../models/user");
 const {
     deleteImage,
+    getImageBuffer,
     getImageUrl,
     uploadFile,
     uploadImageWithThumbnail
@@ -19,12 +22,23 @@ const FILE_TYPE_BY_EXTENSION = {
     ".txt": "text",
     ".md": "md"
 };
+// Images have no stored type, so they are filtered by the uploaded file's name.
+const IMAGE_NAME_PATTERNS = {
+    jpg: /\.jpe?g$/i,
+    png: /\.png$/i,
+    webp: /\.webp$/i
+};
 const FILE_MIME_BY_EXTENSION = {
     ".pdf": ["application/pdf"],
     ".xlsx": ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
     ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
     ".txt": ["text/plain"],
     ".md": ["text/markdown", "text/plain"]
+};
+const ASSET_SORTS = {
+    newest: { createdAt: -1, _id: -1 },
+    name: { originalName: 1, _id: 1 },
+    size: { sizeMB: -1, _id: -1 }
 };
 const MAX_ASSET_IMAGE_SIZE = 10 * 1024 * 1024;
 
@@ -171,6 +185,7 @@ const toAssetResponse = async (asset) => {
         originalName: asset.originalName,
         projectId: asset.projectId,
         taskId: asset.taskId,
+        folderId: asset.folderId || null,
         uploaderId: asset.uploaderId,
         projectFounderId: asset.projectFounderId,
         tags: asset.tags,
@@ -325,6 +340,15 @@ exports.uploadFileAsset = async (req, res) => {
         const context = await validateAssetContext(req, res);
         if (!context) return;
 
+        const folderId = req.body.folderId || null;
+        if (folderId) {
+            const folder = mongoose.isValidObjectId(folderId) &&
+                await AssetFolder.exists({ _id: folderId, organizationId: req.user.organizationId });
+            if (!folder) {
+                return res.status(404).json({ success: false, message: "Folder not found." });
+            }
+        }
+
         const { key } = await uploadFile({
             file,
             folder: `organizations/${req.user.organizationId}/projects/${context.project._id}/assets`
@@ -335,6 +359,7 @@ exports.uploadFileAsset = async (req, res) => {
             assetType: "file",
             fileKey: key,
             fileType,
+            folderId,
             originalName: file.originalname,
             projectId: context.project._id,
             taskId: context.task?._id || null,
@@ -370,21 +395,24 @@ exports.uploadFileAsset = async (req, res) => {
 
 exports.listAssets = async (req, res) => {
     try {
-        const { projectId, taskId } = req.query;
+        const { projectId, taskId, folderId } = req.query;
         const page = req.query.page === undefined ? 1 : Number(req.query.page);
         const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
-        const { assetType, search } = req.query;
+        const { assetType, fileType, search, sort = "newest" } = req.query;
 
         if ((projectId && !mongoose.isValidObjectId(projectId)) ||
             (taskId && !mongoose.isValidObjectId(taskId)) ||
+            (folderId && folderId !== "none" && !mongoose.isValidObjectId(folderId)) ||
             !Number.isInteger(page) || page < 1 ||
             !Number.isInteger(limit) || limit < 1 || limit > 100 ||
             (assetType && !["image", "file"].includes(assetType)) ||
+            (fileType && ![...Object.values(FILE_TYPE_BY_EXTENSION), ...Object.keys(IMAGE_NAME_PATTERNS)].includes(fileType)) ||
+            typeof sort !== "string" || !Object.hasOwn(ASSET_SORTS, sort) ||
             (search !== undefined &&
                 (typeof search !== "string" || search.length > 100))) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid projectId, taskId, assetType, search, page, or limit."
+                message: "Invalid projectId, taskId, folderId, assetType, fileType, search, sort, page, or limit."
             });
         }
 
@@ -467,7 +495,14 @@ exports.listAssets = async (req, res) => {
             projectId: { $in: projects.map(project => project._id) }
         };
         if (taskId) filter.taskId = taskId;
+        // null also matches files saved before folders existed.
+        if (folderId) filter.folderId = folderId === "none" ? null : folderId;
         if (assetType) filter.assetType = assetType;
+        if (Object.hasOwn(IMAGE_NAME_PATTERNS, fileType || "")) {
+            filter.originalName = IMAGE_NAME_PATTERNS[fileType];
+        } else if (fileType) {
+            filter.fileType = fileType;
+        }
         if (search) {
             const searchPattern = new RegExp(
                 search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
@@ -479,17 +514,28 @@ exports.listAssets = async (req, res) => {
             ];
         }
 
+        const query = Asset.find(filter);
+        // Without this, "beam" would come after "Zone".
+        if (sort === "name") query.collation({ locale: "en", strength: 2 });
         const [assets, total] = await Promise.all([
-            Asset.find(filter)
-                .sort({ createdAt: -1 })
+            query
+                .sort(ASSET_SORTS[sort])
                 .skip((page - 1) * limit)
                 .limit(limit),
             Asset.countDocuments(filter)
         ]);
 
+        const uploaders = assets.length
+            ? await User.find({ _id: { $in: assets.map(asset => asset.uploaderId) } }).select("name").lean()
+            : [];
+        const uploaderNames = new Map(uploaders.map(user => [String(user._id), user.name]));
+
         return res.status(200).json({
             success: true,
-            assets: await Promise.all(assets.map(toAssetResponse)),
+            assets: await Promise.all(assets.map(async (asset) => ({
+                ...await toAssetResponse(asset),
+                uploaderName: uploaderNames.get(String(asset.uploaderId)) || null
+            }))),
             total,
             page,
             limit
@@ -500,6 +546,190 @@ exports.listAssets = async (req, res) => {
             success: false,
             message: "Could not fetch assets."
         });
+    }
+};
+
+// Loads an asset of a project the user can access. Changing it is for the Founder or its uploader.
+const findAsset = async (assetId, user, { toChange = false } = {}) => {
+    const asset = mongoose.isValidObjectId(assetId)
+        ? await Asset.findOne({ _id: assetId, organizationId: user.organizationId })
+        : null;
+    if (!asset) return { error: { status: 404, message: "Asset not found." } };
+    const access = await findAccessibleProject(asset.projectId, user);
+    if (access.error) return { error: access.error };
+    if (toChange && user.role === "Site Engineer" && asset.uploaderId.toString() !== user.User_id) {
+        return { error: { status: 403, message: "Only the uploader or project Founder can change this file." } };
+    }
+    return { asset };
+};
+
+// The extension always stays the same, so the name keeps matching the content.
+exports.renameAsset = async (req, res) => {
+    try {
+        const { asset, error } = await findAsset(req.params.assetId, req.user, { toChange: true });
+        if (error) return res.status(error.status).json({ success: false, message: error.message });
+        if (asset.assetType !== "file") {
+            return res.status(400).json({ success: false, message: "Only files can be renamed." });
+        }
+        const extension = path.extname(asset.originalName || "") ||
+            Object.keys(FILE_TYPE_BY_EXTENSION).find(key => FILE_TYPE_BY_EXTENSION[key] === asset.fileType);
+        let name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+        if (name.toLowerCase().endsWith(extension.toLowerCase())) name = name.slice(0, -extension.length).trim();
+        if (!name || /[\\/:*?"<>|\u0000-\u001f]/.test(name) || name.length + extension.length > 255) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter a file name without any of these characters: \\ / : * ? \" < > |"
+            });
+        }
+        asset.originalName = `${name}${extension}`;
+        await asset.save();
+        return res.status(200).json({ success: true, originalName: asset.originalName });
+    } catch (error) {
+        console.error("Rename asset error:", error);
+        return res.status(500).json({ success: false, message: "Could not rename the file." });
+    }
+};
+
+// Sends the file itself, so the browser can share it. Signed URLs expire and can't be read by scripts.
+exports.downloadAsset = async (req, res) => {
+    try {
+        const { asset, error } = await findAsset(req.params.assetId, req.user);
+        if (error) return res.status(error.status).json({ success: false, message: error.message });
+        if (asset.assetType !== "file") {
+            return res.status(400).json({ success: false, message: "Only files can be downloaded here." });
+        }
+        const { buffer } = await getImageBuffer(asset.fileKey);
+        const extension = Object.keys(FILE_TYPE_BY_EXTENSION).find(key => FILE_TYPE_BY_EXTENSION[key] === asset.fileType);
+        res.setHeader("Content-Type", FILE_MIME_BY_EXTENSION[extension][0]);
+        res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(asset.originalName || `file${extension}`)}`);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Cache-Control", "private, no-store");
+        return res.status(200).send(buffer);
+    } catch (error) {
+        console.error("Download asset error:", error);
+        return res.status(500).json({ success: false, message: "Could not download the file." });
+    }
+};
+
+const readFolderName = (value) => {
+    const name = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+    return name && name.length <= 60 ? name : null;
+};
+
+const toFolderResponse = (folder, { count = 0, sizeMB = 0 } = {}) => ({
+    folderId: folder._id,
+    name: folder.name,
+    createdBy: folder.createdBy,
+    fileCount: count,
+    totalSizeMB: sizeMB
+});
+
+const folderError = (res, error, message) => {
+    if (error.code === 11000) {
+        return res.status(409).json({ success: false, message: "A folder with this name already exists." });
+    }
+    console.error(`${message}:`, error);
+    return res.status(500).json({ success: false, message });
+};
+
+// Loads a folder of the user's organization that they may rename or delete.
+const findManageableFolder = async (folderId, user) => {
+    const access = await findAccessibleProjects(user);
+    if (access.error) return { error: { status: 403, message: "You cannot manage these folders." } };
+    const folder = mongoose.isValidObjectId(folderId)
+        ? await AssetFolder.findOne({ _id: folderId, organizationId: user.organizationId })
+        : null;
+    if (!folder) return { error: { status: 404, message: "Folder not found." } };
+    if (user.role !== "Founder" && folder.createdBy.toString() !== user.User_id) {
+        return { error: { status: 403, message: "Only the folder's creator or the Founder can change it." } };
+    }
+    return { folder };
+};
+
+// File counts cover only the projects the user can access.
+exports.listFolders = async (req, res) => {
+    try {
+        const access = await findAccessibleProjects(req.user);
+        if (access.error) {
+            return res.status(access.error.status).json({ success: false, message: access.error.message });
+        }
+        const [folders, counts] = await Promise.all([
+            AssetFolder.find({ organizationId: req.user.organizationId }).sort({ createdAt: 1 }),
+            // aggregate() doesn't cast strings to ObjectIds.
+            Asset.aggregate([
+                {
+                    $match: {
+                        organizationId: new mongoose.Types.ObjectId(String(req.user.organizationId)),
+                        projectId: { $in: access.projects.map(project => project._id) },
+                        assetType: "file",
+                        folderId: { $ne: null }
+                    }
+                },
+                { $group: { _id: "$folderId", count: { $sum: 1 }, sizeMB: { $sum: "$sizeMB" } } }
+            ])
+        ]);
+        const totalsById = new Map(counts.map(item => [String(item._id), item]));
+        return res.status(200).json({
+            success: true,
+            folders: folders.map(folder => toFolderResponse(folder, totalsById.get(String(folder._id))))
+        });
+    } catch (error) {
+        return folderError(res, error, "Could not fetch folders.");
+    }
+};
+
+exports.createFolder = async (req, res) => {
+    try {
+        const name = readFolderName(req.body?.name);
+        if (!name) {
+            return res.status(400).json({ success: false, message: "Folder name is required and can have up to 60 characters." });
+        }
+        const access = await findAccessibleProjects(req.user);
+        if (access.error) {
+            return res.status(access.error.status).json({ success: false, message: "You cannot create folders." });
+        }
+        const folder = await AssetFolder.create({
+            organizationId: req.user.organizationId,
+            name,
+            nameKey: name.toLowerCase(),
+            createdBy: req.user.User_id
+        });
+        return res.status(201).json({ success: true, folder: toFolderResponse(folder) });
+    } catch (error) {
+        return folderError(res, error, "Could not create the folder.");
+    }
+};
+
+exports.renameFolder = async (req, res) => {
+    try {
+        const name = readFolderName(req.body?.name);
+        if (!name) {
+            return res.status(400).json({ success: false, message: "Folder name is required and can have up to 60 characters." });
+        }
+        const { folder, error } = await findManageableFolder(req.params.folderId, req.user);
+        if (error) return res.status(error.status).json({ success: false, message: error.message });
+        folder.name = name;
+        folder.nameKey = name.toLowerCase();
+        await folder.save();
+        return res.status(200).json({ success: true, message: "Folder renamed." });
+    } catch (error) {
+        return folderError(res, error, "Could not rename the folder.");
+    }
+};
+
+// Files are kept; they only leave the folder.
+exports.deleteFolder = async (req, res) => {
+    try {
+        const { folder, error } = await findManageableFolder(req.params.folderId, req.user);
+        if (error) return res.status(error.status).json({ success: false, message: error.message });
+        await Asset.updateMany(
+            { organizationId: req.user.organizationId, folderId: folder._id },
+            { $set: { folderId: null } }
+        );
+        await folder.deleteOne();
+        return res.status(200).json({ success: true, message: "Folder deleted." });
+    } catch (error) {
+        return folderError(res, error, "Could not delete the folder.");
     }
 };
 

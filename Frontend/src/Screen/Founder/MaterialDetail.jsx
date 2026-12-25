@@ -113,7 +113,7 @@ export default function MaterialDetail({ item, location, reloadKey = 0, openActi
           </div>
         </DetailSection>
 
-        <DetailSection flush title="Stock History" meta={<Tooltip title="Under development"><span><Button variant="outlined" size="compact" aria-disabled="true" onClick={(event) => event.preventDefault()}>Filters</Button></span></Tooltip>}>
+        <DetailSection flush title="Stock History">
           <div className="material-detail__table" role="table" aria-label={`Stock history for ${item.name}`} aria-busy={loading || undefined}>
             <div className="material-detail__row material-detail__row--head" role="row">
               <span role="columnheader">Entry</span><span role="columnheader">Before</span><span role="columnheader">Qty</span><span role="columnheader">In Stock</span>

@@ -265,7 +265,7 @@ exports.createTask = async (req, res) => {
             }
 
             const taskNumber =
-                `TSK${String(updatedOrganization.taskSequence).padStart(6, "0")}`;
+                `TSK${String(updatedOrganization.taskSequence).padStart(3, "0")}`;
 
             // 9. Create task
             const tasks = await Task.create(
