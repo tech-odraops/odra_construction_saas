@@ -101,7 +101,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   import { Icon } from "../../Components/atoms/Icon/Icon";
   ```
 
-- Use a name from `ICON_NAMES`. Available names include `add-user-male`, `building`, `calendar`, `check-mark`, `close`, `done`, `file`, `folder-open` (two-tone folder in its own colors; use `gradient={null}`), `lock`, `multiply`, `pencil`, `plus-math`, `spinner`, `tower-crane`, `user`, and `worker`.
+- Use a name from `ICON_NAMES`. Available names include `add-user-male`, `building`, `calendar`, `check-mark`, `close`, `done`, `file`, `folder-open` (two-tone folder in its own colors; use `gradient={null}`), `lock`, `multiply`, `package`, `pencil`, `plus-math`, `spinner`, `store`, `tower-crane`, `user`, and `worker`.
 - `size` supports `xs`, `sm`, `md`, `lg`, `xl`, `xxl`, and `button`.
 - `gradient` supports `primary`, `inverted`, `disabled`, and `success`; pass `gradient={null}` when the SVG sprite should be used without the gradient background.
 - Decorative icons are `aria-hidden` by default. Supply `label` when the icon itself conveys information.

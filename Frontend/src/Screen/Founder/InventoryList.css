@@ -1,0 +1,62 @@
+.inventory-transfer-card {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1.4fr) minmax(9rem, 1fr) minmax(8rem, 0.8fr) auto;
+  align-items: center;
+  gap: var(--dashboard-gap);
+  padding: var(--detail-section-padding) var(--dashboard-gap);
+}
+
+.inventory-transfer-card__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--dashboard-gap);
+  min-width: 0;
+}
+
+.inventory-transfer-card__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 3rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--dashboard-container-radius);
+  color: var(--palette-primary-main);
+  background: var(--color-organization-profile-avatar-surface);
+}
+
+.inventory-transfer-card__id,
+.inventory-transfer-card__info {
+  display: grid;
+  align-content: center;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.inventory-transfer-card__info {
+  min-height: 3.5rem;
+  padding-left: var(--dashboard-gap);
+  border-left: 1px solid var(--color-dashboard-border);
+}
+
+.inventory-transfer-card__id .MuiTypography-caption,
+.inventory-transfer-card__info .MuiTypography-caption {
+  color: var(--color-dashboard-muted-text);
+}
+
+.inventory-transfer-card__info .MuiTypography-root,
+.inventory-transfer-card__id .MuiTypography-root {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .inventory-transfer-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .inventory-transfer-card__info {
+    grid-column: 1 / 2;
+    min-height: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
