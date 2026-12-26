@@ -283,11 +283,9 @@ export default function LabourDetails({ labourId, readOnly = false, socket, onBa
         closeIcon="close"
         closeDisabled={savingStatus}
         size="xs"
-        actions={<>
+        actions={confirmInactive && <>
           <Button variant="outlined" disabled={savingStatus} onClick={closeMenu}>Cancel</Button>
-          {confirmInactive && (
-            <Button variant="contained" disabled={savingStatus} state={savingStatus ? "running" : undefined} onClick={markInactive}>Confirm</Button>
-          )}
+          <Button variant="contained" disabled={savingStatus} state={savingStatus ? "running" : undefined} onClick={markInactive}>Confirm</Button>
         </>}
       >
         {confirmInactive ? (
