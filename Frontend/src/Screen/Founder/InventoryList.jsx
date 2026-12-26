@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   InputAdornment,
   IconButton,
   Menu,
@@ -16,9 +17,11 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import FilterListIcon from "@mui/icons-material/FilterList";
+import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import SearchIcon from "@mui/icons-material/Search";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
 import axios from "../../utils/axiosInstance";
 import { getId, stockRowView } from "../../utils/inventoryApi";
 import InventoryStockUpdate from "./InventoryStockUpdate";
@@ -26,8 +29,9 @@ import AddNewMaterialForm from "./AddNewMaterialForm";
 import MaterialDetail from "./MaterialDetail";
 import InventorySelectorModal from "./InventorySelectorModal";
 import ActionButton from "../../Components/atoms/Button/Button";
-import ComingSoon from "../../Components/molecules/ComingSoon/ComingSoon";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
+import TransferDetail from "./TransferDetail";
+import "./InventoryList.css";
 
 const surfaceSx = {
   bgcolor: "var(--color-dashboard-surface)",
@@ -40,6 +44,7 @@ const displayQuantity = (quantity) =>
   Number(quantity || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export default function InventoryList({
+  embedded = false,
   locations,
   selectedLocationId,
   onLocationChange,
@@ -64,12 +69,13 @@ export default function InventoryList({
   const [addingMaterial, setAddingMaterial] = useState(false);
   const [updatingItem, setUpdatingItem] = useState(null);
   const [detailKey, setDetailKey] = useState("");
+  const [transferDetailId, setTransferDetailId] = useState("");
   const [detailReloadKey, setDetailReloadKey] = useState(0);
   // A delete-request notification also opens the material's Reject/Approve dialog.
   const [actionsOpenKey, setActionsOpenKey] = useState("");
   const [loadedLocationId, setLoadedLocationId] = useState("");
 
-  useEffect(() => { onDetailOpenChange?.(Boolean(detailKey || updatingItem || addingMaterial)); }, [onDetailOpenChange, detailKey, updatingItem, addingMaterial]);
+  useEffect(() => { onDetailOpenChange?.(Boolean(detailKey || transferDetailId || updatingItem || addingMaterial)); }, [onDetailOpenChange, detailKey, transferDetailId, updatingItem, addingMaterial]);
   useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
 
   const selectedLocation = locations.find(
@@ -176,6 +182,16 @@ export default function InventoryList({
   }
 
   const detailItem = detailKey ? inventory.find((item) => item.key === detailKey) : null;
+  if (transferDetailId && selectedLocation) {
+    return <TransferDetail
+      embedded={embedded}
+      transferId={transferDetailId}
+      selectedLocationId={selectedLocation._id}
+      onBack={() => setTransferDetailId("")}
+      onReceived={() => loadInventory(selectedLocation._id).catch(() => {})}
+    />;
+  }
+
   if (detailItem && selectedLocation) {
     return (
       <MaterialDetail
@@ -232,8 +248,54 @@ export default function InventoryList({
         {tabLabels.map((label) => <Tab key={label} label={label} />)}
       </Tabs>
 
-      {/* Transfers are not built yet; their tabs show a coming-soon page. */}
-      {tab !== 0 ? <ComingSoon /> : <>
+      {tab !== 0 ? <>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "nowrap", mb: 1.25 }}>
+          <TextField
+            size="small"
+            placeholder="Search materials..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            sx={{ flex: "1 1 auto", minWidth: 0, "& .MuiOutlinedInput-root": { bgcolor: "var(--color-dashboard-surface)" } }}
+            InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
+          />
+          <IconButton
+            aria-label="Filter transfers"
+            onClick={(event) => setFilterAnchor(event.currentTarget)}
+            sx={{ flexShrink: 0, border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", width: 40, height: 40 }}
+          >
+            <FilterAltOutlinedIcon sx={{ color: "var(--color-organization-profile-text)" }} />
+          </IconButton>
+          <ActionButton
+            variant="contained"
+            size="compact"
+            startIcon={<AddIcon />}
+            onClick={() => (tab === 1 ? onCreateIndent?.(selectedLocation) : setTab(1))}
+            disabled={!selectedLocation || locationsLoading}
+            style={{ flexShrink: 0, whiteSpace: "nowrap" }}
+          >
+            {tab === 1 ? "Issue Material" : "Transfer Order"}
+          </ActionButton>
+        </Box>
+        {errorMessage && <Alert severity="error" sx={{ mb: 1.25 }}>{errorMessage}</Alert>}
+        <Box sx={{ display: "grid", gap: 1 }}>
+          {loading && Array.from({ length: 2 }, (_, index) => <Paper key={`transfer-skeleton-${index}`} aria-hidden="true" sx={{ ...surfaceSx, p: 2 }}><Skeleton width="35%" /><Skeleton width="70%" /></Paper>)}
+          {!loading && !errorMessage && getVisibleTransfers(transfers, tab, selectedLocationId, search, filter).map((transfer) => (
+            <TransferCard
+              key={transfer._id}
+              transfer={transfer}
+              locationId={selectedLocationId}
+              onClick={() => setTransferDetailId(transfer._id)}
+              onDeleted={() => loadInventory(selectedLocation._id).catch(() => {})}
+              onActionError={setErrorMessage}
+            />
+          ))}
+          {!loading && !errorMessage && getVisibleTransfers(transfers, tab, selectedLocationId, search, filter).length === 0 && (
+            <Paper sx={{ ...surfaceSx, p: 3, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>
+              {tab === 2 ? "No transfer requests for this site yet." : "No transfer orders for this site yet."}
+            </Paper>
+          )}
+        </Box>
+      </> : <>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "nowrap", mb: 1.25 }}>
         <TextField
           size="small"
@@ -437,4 +499,121 @@ export default function InventoryList({
 
     </Box>
   );
+}
+
+function getVisibleTransfers(transfers, tab, locationId, search, filter) {
+  const query = search.trim().toLowerCase();
+  return transfers.filter((transfer) => {
+    const sourceId = String(getId(transfer.sourceLocationId));
+    const destinationId = String(getId(transfer.destinationLocationId));
+    const belongsToTab = tab === 1
+      ? (transfer.kind === "request" && destinationId === String(locationId))
+        || (transfer.kind === "order" && sourceId === String(locationId))
+      : transfer.kind === "request" && sourceId === String(locationId);
+    const matchesFilter = filter === "all" ? transfer.status !== "cancelled" : transfer.status === filter;
+    const details = [
+      transfer._id,
+      transfer.sourceLocationId?.name,
+      transfer.destinationLocationId?.name,
+      ...(transfer.items || []).flatMap((item) => [item.materialName, item.unit])
+    ].join(" ").toLowerCase();
+    return belongsToTab && matchesFilter && (!query || details.includes(query));
+  });
+}
+
+function TransferCard({ transfer, locationId, onClick, onDeleted, onActionError }) {
+  const [menuAnchor, setMenuAnchor] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const isSourceView = String(getId(transfer.sourceLocationId)) === String(locationId);
+  const statusLabels = {
+    requested: "Ordered",
+    approved: transfer.kind === "order" || !isSourceView ? "Ordered" : "Approved",
+    in_transit: "Issued",
+    partially_received: "Partially Received",
+    received: "Received",
+    rejected: "Rejected",
+    cancelled: "Cancelled"
+  };
+  const transferCode = transfer.transferNumber || `ST:${String(transfer._id).slice(-6).toUpperCase()}`;
+  const otherLocation = isSourceView ? transfer.destinationLocationId : transfer.sourceLocationId;
+  const otherLabel = isSourceView ? "Issued To" : "Issued From";
+  const date = transfer.dispatchedAt || transfer.updatedAt || transfer.createdAt;
+  const dateText = date ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(date)) : "—";
+  const materials = (transfer.items || []).map((item) => item.materialName).filter(Boolean).join(", ") || "—";
+  const canDelete = ["requested", "approved"].includes(transfer.status)
+    && !(transfer.items || []).some((item) => Number(item.dispatchedQuantity || 0) > 0);
+  const deleteTransfer = async () => {
+    if (!canDelete || deleting) return;
+    setDeleting(true);
+    try {
+      await axios.patch(`/inventory/transfers/${encodeURIComponent(transfer._id)}/cancel`);
+      setMenuAnchor(null);
+      onDeleted?.();
+    } catch (error) {
+      onActionError?.(error.response?.data?.message || error.message || "Transfer could not be deleted.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return <Paper
+    className="inventory-transfer-card"
+    role="button"
+    tabIndex={0}
+    aria-label={`Open ${transferCode} transfer details`}
+    onClick={(event) => {
+      event.preventDefault();
+      onClick();
+    }}
+    onKeyDown={(event) => {
+      if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      onClick();
+    }}
+    sx={{ ...surfaceSx, cursor: "pointer", "&:hover, &:focus-visible": { borderColor: "var(--color-dashboard-nav-active-border)", outline: "none" } }}
+  >
+    <Box className="inventory-transfer-card__identity">
+      <Box className="inventory-transfer-card__icon"><Inventory2OutlinedIcon /></Box>
+      <Box className="inventory-transfer-card__id">
+        <Typography variant="caption">Site Transfer</Typography>
+        <Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>{transferCode}</Typography>
+        <Typography variant="caption">{otherLabel}</Typography>
+        <Typography sx={{ fontWeight: "var(--font-weight-bold)" }}>{otherLocation?.name || "—"}</Typography>
+      </Box>
+      <Chip
+        size="small"
+        label={statusLabels[transfer.status] || String(transfer.status || "Transfer").replaceAll("_", " ")}
+        color={transfer.status === "received" ? "success" : "default"}
+        sx={transfer.status === "received" ? {
+          color: "var(--color-status-chip-compact-orange-text)",
+          bgcolor: "var(--color-status-chip-compact-orange-background)",
+          border: "1px solid var(--color-status-chip-compact-orange-border)",
+          fontWeight: "var(--font-weight-bold)",
+          "& .MuiChip-label": { color: "var(--color-status-chip-compact-orange-text)" }
+        } : transfer.status === "requested" || transfer.status === "in_transit" || transfer.status === "partially_received" ? {
+          color: "var(--color-status-chip-compact-blue-text)",
+          bgcolor: "var(--color-status-chip-compact-blue-background)",
+          border: "1px solid var(--color-status-chip-compact-blue-border)"
+        } : undefined}
+      />
+    </Box>
+    <Box className="inventory-transfer-card__info">
+      <Typography variant="caption">{transfer.kind === "request" && isSourceView ? "Requested By" : "Issued By"}</Typography>
+      <Typography sx={{ fontWeight: "var(--font-weight-semibold)" }}>{transfer.dispatchedBy?.name || transfer.requestedBy?.name || "—"}</Typography>
+      <Typography variant="caption">{dateText}</Typography>
+    </Box>
+    <Box className="inventory-transfer-card__info">
+      <Typography variant="caption">Materials</Typography>
+      <Typography sx={{ fontWeight: "var(--font-weight-semibold)" }}>{materials}</Typography>
+    </Box>
+    <>
+      <IconButton aria-label={`More about ${transferCode}`} onClick={(event) => { event.stopPropagation(); setMenuAnchor(event.currentTarget); }} size="small" sx={{ border: "1px solid var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)" }}>
+        <MoreVertIcon fontSize="small" />
+      </IconButton>
+      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)} onClick={(event) => event.stopPropagation()}>
+        <MenuItem disabled title="Transfer editing is not supported yet.">Edit (unavailable)</MenuItem>
+        <MenuItem disabled={!canDelete || deleting} onClick={deleteTransfer}>{deleting ? "Deleting…" : "Delete"}</MenuItem>
+      </Menu>
+    </>
+  </Paper>;
 }
