@@ -1,0 +1,28 @@
+// Common site worker types suggested by the Labour type field, most used first.
+// These are suggestions only: any other type can be typed in.
+export const LABOUR_TYPES = [
+  "Mason (Mistri)",
+  "Helper (Male)",
+  "Helper (Female)",
+  "Bar Bender (Steel Fixer)",
+  "Shuttering Carpenter",
+  "Plumber",
+  "Electrician",
+  "Painter",
+  "Tile Fitter",
+  "Carpenter",
+  "Plasterer",
+  "Concrete Worker",
+  "Welder",
+  "Fabricator",
+  "Scaffolder",
+  "Marble and Granite Fitter",
+  "POP / False Ceiling Worker",
+  "Waterproofing Worker",
+  "Aluminium and Glass Fitter",
+  "Machine Operator (JCB, mixer, crane)",
+  "Driver",
+  "Supervisor",
+  "Security Guard",
+  "Cleaner",
+];
