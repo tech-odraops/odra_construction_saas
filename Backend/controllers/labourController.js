@@ -512,6 +512,11 @@ exports.addPayment = handle("Failed to save payment", async (req, res) => {
 
   const date = readPastDate(body.date, "Payment date");
   const type = readChoice(body.type, "Type", PAYMENT_TYPES);
+  // Wages can't be paid for days before joining; an advance can be given earlier.
+  const joiningDate = labour.activePeriods[0].from;
+  if (type !== "advance" && date < joiningDate) {
+    fail(400, `${labour.name} joined on ${joiningDate}. Only an advance can be dated earlier`);
+  }
   const isOvertime = type === "overtime";
   // Overtime can be recorded now and paid later, so its amount may be 0.
   const amount = readNumber(body.amount, "Paid amount", { above: !isOvertime });

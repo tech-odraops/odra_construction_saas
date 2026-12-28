@@ -201,6 +201,17 @@ test("labour attendance and payables over HTTP", { skip, timeout: 120000 }, asyn
     assert.match(res.body.message, /1 labour record/);
   });
 
+  await t.test("only an advance can be dated before joining", async () => {
+    const pay = (type, date, extra) => call(founder, "POST", `${one}/payments`, { type, date, amount: 10, ...extra });
+    for (const [type, extra] of [["daily"], ["monthly"], ["overtime", { overtimeHours: 1 }]]) {
+      const res = await pay(type, daysAgo(6), extra);
+      assert.equal(res.status, 400, type);
+      assert.match(res.body.message, /joined on/);
+    }
+    assert.equal((await pay("daily", daysAgo(5))).status, 201);
+    assert.equal((await pay("advance", daysAgo(6))).status, 201);
+  });
+
   await t.test("a completed project is read only except for payments", async () => {
     await Project.updateOne({ _id: project._id }, { status: "Completed", endDate: new Date() });
     assert.equal((await markDay(founder, today, ramu._id, "present")).status, 400);
