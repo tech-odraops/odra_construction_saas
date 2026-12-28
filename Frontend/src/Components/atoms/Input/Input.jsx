@@ -31,6 +31,7 @@ export default function Input({
   validationState,
   validationMessage,
   select = false,
+  suggestions = false,
   children,
   "aria-describedby": ariaDescribedBy,
   ...props
@@ -80,7 +81,7 @@ export default function Input({
     "input-atom",
     `input-atom--size-${size}`,
     isTextarea && "input-atom--textarea",
-    isSelect && "input-atom--select",
+    (isSelect || suggestions) && "input-atom--select",
     disabled && "input-atom--disabled",
     validationState && `input-atom--${validationState}`,
     className,
@@ -159,6 +160,8 @@ export default function Input({
             aria-describedby={describedBy}
           />
         )}
+
+        {suggestions && !isSelect && <Icon variant="collapse" gradient={null} className="input-atom__select-arrow" />}
 
         {isPassword && (
           <Button

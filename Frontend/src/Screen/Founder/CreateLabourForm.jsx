@@ -6,6 +6,7 @@ import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomAc
 import { createLabour, updateLabour } from "../../services/labourService";
 import usePopup from "../../contexts/usePopup";
 import { errorMessage } from "../../utils/labourFormat";
+import LabourTypeField from "./LabourTypeField";
 import "./CreatePurchaseOrder.css";
 import "./CreateLabourForm.css";
 
@@ -112,7 +113,12 @@ export default function CreateLabourForm({ projectId, labour = null, onCancel, o
             <h2 id="create-labour-personal" className="create-labour__card-title">Personal Details</h2>
             <div className="create-labour__fields">
             <Input size="free" required label="Name" placeholder="Enter name" maxLength={100} {...field("name")} />
-            <Input size="free" label="Labour type" placeholder="Mason, M/F helper.." maxLength={60} {...field("labourType")} />
+            <LabourTypeField
+              projectId={projectId || labour?.projectId}
+              value={form.labourType}
+              disabled={saving}
+              onChange={(labourType) => setForm((current) => ({ ...current, labourType }))}
+            />
             </div>
           </section>
 
