@@ -526,7 +526,7 @@ router.get("/:labourId/payments", labourController.getPayments);
  *       - Labour
  *     summary: Add a paid amount
  *     description: >
- *       Any amount is allowed. The balance is everything earned minus everything paid. For overtime, overtimeHours is required and hours × overtime wage is added to what the labourer earned; amount may be 0 to record overtime that is not paid yet. Also allowed for inactive labour and completed projects.
+ *       Any amount is allowed. The balance is everything earned minus everything paid. For overtime, overtimeHours is required and hours × overtime wage is added to what the labourer earned; amount may be 0 to record overtime that is not paid yet. Only an advance can be dated before the joining date. Also allowed for inactive labour and completed projects.
  *     parameters:
  *       - in: path
  *         name: labourId

@@ -243,7 +243,8 @@ export default function ProjectAttendance({ projectId, project, socket }) {
     onChange: (event) => {
       const { value } = event.target;
       setPayForm((form) => ({ ...form, [key]: value }));
-      setPayErrors((errors) => ({ ...errors, [key]: undefined }));
+      // The allowed dates depend on the type.
+      setPayErrors((errors) => ({ ...errors, [key]: undefined, ...(key === "type" ? { date: undefined } : {}) }));
     },
   });
 
@@ -258,6 +259,10 @@ export default function ProjectAttendance({ projectId, project, socket }) {
     const errors = {};
     if (!payForm.date) errors.date = "Payment date is required.";
     else if (payForm.date > todayKey) errors.date = "Payment date can't be in the future.";
+    // Only an advance can be given before the labourer joined.
+    else if (payForm.type !== "advance" && payForm.date < payRow.joiningDate) {
+      errors.date = `${payRow.name} joined on ${formatPaidDate(payRow.joiningDate)}. Only an advance can be dated earlier.`;
+    }
     // The backend applies a new wage from today, so it can't price overtime on an earlier date.
     else if (needsOvertimeWage && payForm.date !== todayKey) errors.date = "A new overtime wage starts today. Select today's date.";
     if (needsOvertimeWage && !(overtimeWage > 0)) errors.overtimeWage = "Enter an overtime wage greater than 0.";
@@ -526,6 +531,7 @@ export default function ProjectAttendance({ projectId, project, socket }) {
             type="date"
             label="Payment date"
             required
+            min={payForm.type === "advance" ? undefined : payRow?.joiningDate}
             max={todayKey}
             {...payField("date")}
           />
