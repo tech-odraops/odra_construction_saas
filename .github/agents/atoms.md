@@ -399,7 +399,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 
 - Shared header for full-page step forms (Create PO, Create Indent, Create GRN, Return Material, Add New Material): round back button and an `h1` title, followed by the step in small lowercase orange (`--palette-primary-main`) text in brackets, e.g. "Select Material (step 1 of 3)". There is no eyebrow line. Use it instead of hand-built `<header>` markup in a step form.
 - Props: `title`, `step` (optional, e.g. "step 1 of 3"; the brackets are added for you, omit it on single-step forms), `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `card` (boxes the header on the light detail-header surface with a border and radius, as on Create New Labour), `className`.
-- The title is `--font-h4-font-size` and drops to `--font-form-step-header-title-mobile-font-size` (1.3rem) below 600px.
+- The title is `--font-h4-font-size` and drops to `--font-form-step-header-title-mobile-font-size` (1.3rem) below 600px. With `card` it is `--font-h6-font-size` semibold on every screen size, the same as the Labour Details header.
 
   ```jsx
   <FormStepHeader step={`step ${step} of 3`} title="Select Material" backLabel="Back to materials" backDisabled={saving} onBack={goBack} />
