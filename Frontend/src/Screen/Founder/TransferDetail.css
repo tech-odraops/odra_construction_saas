@@ -1,0 +1,184 @@
+.transfer-detail {
+  box-sizing: border-box;
+  height: calc(100dvh - var(--dashboard-header-height));
+  padding: var(--dashboard-surface-margin);
+  overflow-y: auto;
+  background: var(--color-dashboard-canvas);
+}
+
+.transfer-detail--embedded {
+  height: auto;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.transfer-detail__inner {
+  display: grid;
+  align-content: start;
+  gap: var(--purchase-order-gap);
+  width: 100%;
+  max-width: var(--purchase-order-max-width);
+  min-height: 100%;
+  margin: 0 auto;
+  padding-bottom: var(--bottom-bar-height);
+}
+
+.transfer-detail__header {
+  display: flex;
+  align-items: center;
+  gap: var(--dashboard-gap);
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  background: var(--color-detail-header-surface);
+}
+
+.transfer-detail__code {
+  color: var(--color-organization-profile-text);
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-bold);
+}
+
+.transfer-detail--embedded .transfer-detail__inner {
+  min-height: 0;
+}
+
+.transfer-detail__panel {
+  display: grid;
+  gap: var(--dashboard-gap);
+  padding: var(--detail-section-padding) var(--dashboard-gap);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  background: var(--color-dashboard-surface);
+  box-shadow: none;
+}
+
+.transfer-detail__section-title {
+  margin: 0;
+  color: var(--color-organization-profile-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+}
+
+.transfer-detail__info-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--dashboard-gap);
+}
+
+.transfer-detail__info {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.transfer-detail__info span,
+.transfer-detail__quantity span {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+.transfer-detail__info strong,
+.transfer-detail__quantity strong {
+  overflow-wrap: anywhere;
+  color: var(--color-organization-profile-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.transfer-detail__divider {
+  height: 1px;
+  background: var(--color-dashboard-border);
+}
+
+.transfer-detail__pending-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dashboard-gap);
+}
+
+.transfer-detail__item {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1.5fr) minmax(7rem, 1fr) minmax(7rem, 1fr);
+  align-items: center;
+  gap: var(--dashboard-gap);
+  padding: var(--detail-section-padding) var(--dashboard-gap);
+  border: 1px solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  background: var(--color-dashboard-surface);
+}
+
+.transfer-detail__material-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--dashboard-container-radius);
+  background: var(--color-organization-profile-avatar-surface);
+}
+
+.transfer-detail__material-name,
+.transfer-detail__quantity {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.transfer-detail__material-name strong {
+  color: var(--color-organization-profile-text);
+  font-size: var(--font-body-font-size);
+}
+
+.transfer-detail__material-name small {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+.transfer-detail__receive-fields {
+  display: grid;
+  gap: var(--dashboard-gap);
+}
+
+.transfer-detail__receive-field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.transfer-detail__receive-label {
+  color: var(--color-organization-profile-text);
+  font-size: var(--font-caption-font-size) !important;
+  font-weight: var(--font-weight-semibold) !important;
+}
+
+.transfer-detail__receive-label span {
+  color: var(--palette-primary-main);
+}
+
+.transfer-detail__unit {
+  padding-inline: 0.5rem;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+@media (max-width: 700px) {
+  .transfer-detail {
+    padding: var(--dashboard-gap);
+  }
+
+  .transfer-detail__info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .transfer-detail__item {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+  }
+
+  .transfer-detail__quantity {
+    grid-column: 2;
+  }
+}

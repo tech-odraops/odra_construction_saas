@@ -435,6 +435,7 @@ export const sizing = {
   attendanceCompactGap: "0.5rem",
   attendanceRowPadding: "1rem",
   attendancePayFormGap: "0.75rem",
+  fulfillSourceIconSize: "4.5rem",
   attendancePayFieldHeight: "2.5rem",
   attendanceAvatarSize: "2.75rem",
   attendanceSearchMaxWidth: "22.5rem",
