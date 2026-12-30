@@ -14,7 +14,8 @@ const errorMessage = (error) => error.response?.data?.message || "Please try aga
 const fileCountLabel = (count) => `${count} ${count === 1 ? "File" : "Files"}`;
 
 // The Folders tab of the Assets page. `onOpen(folder)` shows the files of one folder.
-export default function AssetFolders({ isFounder, currentUserId, refreshKey, onOpen }) {
+// With a `projectId`, only folders holding files of that project are listed.
+export default function AssetFolders({ isFounder, currentUserId, refreshKey, projectId, projectSelect, onClearProject, onOpen }) {
   const { showPopup } = usePopup();
   const [folders, setFolders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,14 +32,14 @@ export default function AssetFolders({ isFounder, currentUserId, refreshKey, onO
     setLoading(true);
     setLoadError("");
     try {
-      const list = await getFolders();
-      if (isActive()) setFolders(list);
+      const list = await getFolders(projectId);
+      if (isActive()) setFolders(projectId ? list.filter((folder) => folder.fileCount > 0) : list);
     } catch (error) {
       if (isActive()) setLoadError(errorMessage(error));
     } finally {
       if (isActive()) setLoading(false);
     }
-  }, []);
+  }, [projectId]);
 
   useEffect(() => {
     let active = true;
@@ -65,7 +66,9 @@ export default function AssetFolders({ isFounder, currentUserId, refreshKey, onO
       else await createFolder(name);
       showPopup({ variant: "success", title: form.folder ? "Folder renamed" : "Folder created", message: `${name} has been saved.` });
       setForm(null);
-      await loadFolders();
+      // A new folder is empty, so the project filter would hide it.
+      if (projectId && !form.folder) onClearProject();
+      else await loadFolders();
     } catch (error) {
       setFormError(errorMessage(error));
     } finally {
@@ -105,6 +108,7 @@ export default function AssetFolders({ isFounder, currentUserId, refreshKey, onO
           </div>
           <div className="gallery-controls">
             <Input className="gallery-search-input" icon="search" placeholder="Search folders..." aria-label="Search folders" value={search} onChange={(event) => setSearch(event.target.value)} />
+            {projectSelect}
           </div>
         </div>
 
@@ -135,8 +139,8 @@ export default function AssetFolders({ isFounder, currentUserId, refreshKey, onO
           </div>
         ) : (
           <div className="gallery-empty-state" role="status">
-            <h3 className="gallery-empty-title">{query ? "No folders found" : "No folders yet"}</h3>
-            <p className="gallery-empty-description">{query ? "Try another search." : "Create a folder to keep your files organized."}</p>
+            <h3 className="gallery-empty-title">{query || projectId ? "No folders found" : "No folders yet"}</h3>
+            <p className="gallery-empty-description">{query || projectId ? "Try another search or project filter." : "Create a folder to keep your files organized."}</p>
           </div>
         )}
       </section>

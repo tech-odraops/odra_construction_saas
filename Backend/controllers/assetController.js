@@ -646,13 +646,20 @@ const findManageableFolder = async (folderId, user) => {
     return { folder };
 };
 
-// File counts cover only the projects the user can access.
+// File counts cover only the projects the user can access, or the one given as projectId.
 exports.listFolders = async (req, res) => {
     try {
-        const access = await findAccessibleProjects(req.user);
+        const { projectId } = req.query;
+        if (projectId && !mongoose.isValidObjectId(projectId)) {
+            return res.status(400).json({ success: false, message: "Invalid projectId." });
+        }
+        const access = projectId
+            ? await findAccessibleProject(projectId, req.user)
+            : await findAccessibleProjects(req.user);
         if (access.error) {
             return res.status(access.error.status).json({ success: false, message: access.error.message });
         }
+        const projects = projectId ? [access.project] : access.projects;
         const [folders, counts] = await Promise.all([
             AssetFolder.find({ organizationId: req.user.organizationId }).sort({ createdAt: 1 }),
             // aggregate() doesn't cast strings to ObjectIds.
@@ -660,7 +667,7 @@ exports.listFolders = async (req, res) => {
                 {
                     $match: {
                         organizationId: new mongoose.Types.ObjectId(String(req.user.organizationId)),
-                        projectId: { $in: access.projects.map(project => project._id) },
+                        projectId: { $in: projects.map(project => project._id) },
                         assetType: "file",
                         folderId: { $ne: null }
                     }
