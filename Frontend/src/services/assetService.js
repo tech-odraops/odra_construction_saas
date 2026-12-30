@@ -17,9 +17,9 @@ export const uploadAsset = async ({ file, projectId, tags, assetType, folderId }
   return data.asset;
 };
 
-// [{ folderId, name, createdBy, fileCount, totalSizeMB }]
-export const getFolders = async () => {
-  const { data } = await axiosInstance.get("/assets/folders");
+// [{ folderId, name, createdBy, fileCount, totalSizeMB }]; with a projectId, only that project's files are counted.
+export const getFolders = async (projectId) => {
+  const { data } = await axiosInstance.get("/assets/folders", { params: { projectId: projectId || undefined } });
   return data.folders || [];
 };
 

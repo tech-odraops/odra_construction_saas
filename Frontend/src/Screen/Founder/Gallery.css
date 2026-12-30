@@ -539,9 +539,9 @@
   font-size: var(--font-caption-font-size);
 }
 
-.gallery-dialog-actions {
-  padding: var(--input-padding-block) calc(var(--dashboard-gap) * 1.5)
-    calc(var(--dashboard-gap) * 1.25);
+.gallery-upload-error {
+  color: var(--palette-error-main);
+  font-size: var(--font-caption-font-size);
 }
 
 .gallery-preview-content {

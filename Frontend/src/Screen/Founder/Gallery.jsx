@@ -4,7 +4,6 @@ import { selectRole, selectUserId } from "../../redux/slices/authSlice";
 import {
   CircularProgress,
   Dialog,
-  DialogActions,
   DialogContent,
   DialogTitle,
   IconButton,
@@ -49,7 +48,6 @@ const FILE_TYPES = {
   text: { label: "TXT", tone: "gray" },
   md: { label: "MD", tone: "gray" },
 };
-const IMAGE_FILTERS = { jpg: { label: "JPG" }, png: { label: "PNG" }, webp: { label: "WEBP" } };
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const PAGE_SIZE = 24;
 const FOLDER_PAGE_SIZE = 6;
@@ -123,7 +121,7 @@ export default function Gallery() {
   const [tab, setTab] = useState(0);
   const [projects, setProjects] = useState([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
-  const [typeFilters, setTypeFilters] = useState({ image: "", file: "" });
+  const [projectFilter, setProjectFilter] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
   const [menu, setMenu] = useState(null);
   // { asset, name, extension, error } while the rename box is open.
@@ -147,6 +145,8 @@ export default function Gallery() {
   const [tagsInput, setTagsInput] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
+  // Shown inside the upload dialog, because a Popup would sit behind its backdrop.
+  const [uploadError, setUploadError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [previewAsset, setPreviewAsset] = useState(null);
   const fileInputRef = useRef(null);
@@ -164,7 +164,6 @@ export default function Gallery() {
   const assetType = tab === 0 ? "image" : "file";
   // The Files tab lists only files that are in no folder.
   const listFolderId = assetType === "file" ? folderId || "none" : undefined;
-  const typeFilter = typeFilters[assetType];
   const role = useSelector(selectRole);
   const currentUserId = useSelector(selectUserId);
   const canDeleteAssets = role === "Founder";
@@ -183,7 +182,6 @@ export default function Gallery() {
     setDebouncedSearch("");
     setFolderPage(1);
     setFolderSort("newest");
-    setTypeFilters((current) => ({ ...current, file: "" }));
   };
   const changeTab = (value) => {
     setTab(value);
@@ -194,14 +192,14 @@ export default function Gallery() {
   useEffect(() => {
     if (!folderId) return undefined;
     let active = true;
-    getFolders()
+    getFolders(projectFilter)
       .then((folders) => {
         const latest = folders.find((folder) => folder.folderId === folderId);
         if (active && latest) setOpenFolder(latest);
       })
       .catch(() => {}); // The numbers already on screen stay.
     return () => { active = false; };
-  }, [folderId, refreshKey]);
+  }, [folderId, projectFilter, refreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -272,7 +270,7 @@ export default function Gallery() {
       try {
         const data = await getAssets({
           assetType,
-          fileType: typeFilter || undefined,
+          projectId: projectFilter || undefined,
           folderId: listFolderId,
           search: debouncedSearch || undefined,
           sort: folderId ? folderSort : undefined,
@@ -303,7 +301,7 @@ export default function Gallery() {
       active = false;
       controller.abort();
     };
-  }, [assetType, typeFilter, folderId, listFolderId, folderPage, folderSort, showFolders, debouncedSearch, refreshKey, notify]);
+  }, [assetType, projectFilter, folderId, listFolderId, folderPage, folderSort, showFolders, debouncedSearch, refreshKey, notify]);
 
   const loadMore = async () => {
     if (loadingMore || !hasMore) return;
@@ -313,7 +311,7 @@ export default function Gallery() {
     try {
       const data = await getAssets({
         assetType,
-        fileType: typeFilter || undefined,
+        projectId: projectFilter || undefined,
         folderId: listFolderId,
         search: debouncedSearch || undefined,
         page: nextPage,
@@ -334,9 +332,10 @@ export default function Gallery() {
   };
 
   const openUpload = () => {
-    setUploadProjectId(projects[0]?._id || "");
+    setUploadProjectId(projectFilter || projects[0]?._id || "");
     setSelectedFiles([]);
     setTagsInput("");
+    setUploadError("");
     setUploadFolderId(folderId || "");
     setUploadOpen(true);
     if (assetType === "file") {
@@ -349,32 +348,32 @@ export default function Gallery() {
   const chooseFiles = (fileList) => {
     const files = Array.from(fileList || []);
     const validFiles = files.filter((file) => isAllowedFile(file, assetType));
-    if (validFiles.length !== files.length) {
-      notify("Unsupported file", assetType === "image"
-        ? "Choose JPG, PNG, or WEBP images up to 10 MB each."
-        : "Choose PDF, XLSX, DOCX, TXT, or MD files up to 10 MB each.");
-    }
+    const typeHint = assetType === "image"
+      ? "Choose JPG, PNG, or WEBP images up to 10 MB each."
+      : "Choose PDF, XLSX, DOCX, TXT, or MD files up to 10 MB each.";
+    setUploadError(validFiles.length === files.length ? "" : `Unsupported file. ${typeHint}`);
     setSelectedFiles(validFiles);
   };
 
   const handleUpload = async (event) => {
     event.preventDefault();
     if (!uploadProjectId) {
-      notify("Choose a project", "Select a project before uploading assets.");
+      setUploadError("Select a project before uploading assets.");
       return;
     }
     if (!selectedFiles.length) {
-      notify("Choose a file", `Choose at least one ${assetType === "image" ? "image" : "file"}.`);
+      setUploadError(`Choose at least one ${assetType === "image" ? "image" : "file"}.`);
       return;
     }
 
     const tags = parseTags(tagsInput);
     if (tags.length > 20 || tags.some((tag) => tag.length > 50)) {
-      notify("Check the tags", "Use up to 20 tags, each no longer than 50 characters.");
+      setUploadError("Use up to 20 tags, each no longer than 50 characters.");
       return;
     }
 
     const folderName = assetType === "file" && [openFolder, ...uploadFolders].find((folder) => folder && folder.folderId === uploadFolderId)?.name;
+    setUploadError("");
     setUploading(true);
     let uploaded = 0;
     let failure = null;
@@ -400,7 +399,7 @@ export default function Gallery() {
         notify("Upload complete", `${uploaded} ${assetType === "image" ? "image(s)" : "file(s)"} uploaded${folderName ? ` to ${folderName}` : ""}.`, "success");
       }
     } else if (failure) {
-      notify("Upload failed", getErrorMessage(failure, "Could not upload assets."));
+      setUploadError(getErrorMessage(failure, "Could not upload assets."));
     }
   };
 
@@ -483,6 +482,22 @@ export default function Gallery() {
     ? "image/jpeg,image/png,image/webp"
     : ".pdf,.xlsx,.docx,.txt,.md";
 
+  // Shown on the Images, Files and Folders tabs, which all share the chosen project.
+  const projectSelect = (
+    <Input
+      className="gallery-filter"
+      select
+      value={projectFilter}
+      onChange={(event) => { setProjectFilter(event.target.value); setFolderPage(1); }}
+      aria-label="Filter assets by project"
+      disabled={projectsLoading}
+      size="sm"
+    >
+      <option value="">All Projects</option>
+      {projects.map((project) => <option value={project._id} key={project._id}>{project.title}</option>)}
+    </Input>
+  );
+
   return (
     <div className="gallery-page">
       <header className="gallery-heading">
@@ -539,6 +554,9 @@ export default function Gallery() {
           isFounder={canDeleteAssets}
           currentUserId={currentUserId}
           refreshKey={refreshKey}
+          projectId={projectFilter}
+          projectSelect={projectSelect}
+          onClearProject={() => setProjectFilter("")}
           onOpen={showFolder}
         />
       ) : <section
@@ -577,17 +595,7 @@ export default function Gallery() {
               onChange={(event) => { setSearch(event.target.value); setFolderPage(1); }}
               aria-label={`Search ${assetType}s`}
             />
-            <Input
-              className="gallery-filter"
-              select
-              value={typeFilter}
-              onChange={(event) => { const { value } = event.target; setTypeFilters((current) => ({ ...current, [assetType]: value })); setFolderPage(1); }}
-              aria-label={`Filter ${assetType}s by type`}
-              size="sm"
-            >
-              <option value="">{openFolder ? "All Formats" : assetType === "image" ? "All Images" : "All Files"}</option>
-              {Object.entries(assetType === "image" ? IMAGE_FILTERS : FILE_TYPES).map(([value, { label }]) => <option value={value} key={value}>{label}</option>)}
-            </Input>
+            {projectSelect}
             {openFolder && (
               <Input
                 className="gallery-filter"
@@ -753,16 +761,16 @@ export default function Gallery() {
               {assetType === "image" ? <AddPhotoAlternateOutlinedIcon /> : <FolderOpenOutlinedIcon />}
             </div>
             <Typography component="h3" className="gallery-empty-title">
-              {debouncedSearch || typeFilter
+              {debouncedSearch || projectFilter
                 ? `No ${assetType === "image" ? "images" : "files"} found`
                 : `No ${assetType === "image" ? "images" : "files"} yet`}
             </Typography>
             <Typography component="p" className="gallery-empty-description">
-              {debouncedSearch || typeFilter
-                ? "Try another search or filter."
+              {debouncedSearch || projectFilter
+                ? "Try another search or project filter."
                 : `Upload ${assetType === "image" ? "project images" : "project files"} to keep everything organized.`}
             </Typography>
-            {!debouncedSearch && !typeFilter && (
+            {!debouncedSearch && !projectFilter && (
               <Button
                 variant="contained"
                 className="gallery-primary-action"
@@ -804,122 +812,112 @@ export default function Gallery() {
         )}
       </section>}
 
-      <Dialog
+      <ConfirmDialog
         open={uploadOpen}
         onClose={() => !uploading && setUploadOpen(false)}
-        fullWidth
-        maxWidth="sm"
+        title={`Upload ${assetType === "image" ? "images" : "files"}`}
+        closeLabel="Close upload dialog"
+        closeIcon="close"
+        closeDisabled={uploading}
+        size="sm"
+        actions={<>
+          <Button variant="outlined" disabled={uploading} onClick={() => setUploadOpen(false)}>Cancel</Button>
+          <Button
+            type="submit"
+            form="asset-upload-form"
+            variant="contained"
+            disabled={uploading || projectsLoading}
+            state={uploading ? "running" : undefined}
+            startIcon={!uploading && <CloudUploadOutlinedIcon />}
+          >
+            {uploading ? "Uploading..." : "Upload"}
+          </Button>
+        </>}
       >
-        <form onSubmit={handleUpload}>
-          <DialogTitle className="gallery-dialog-title">
-            Upload {assetType === "image" ? "images" : "files"}
-            <IconButton
-              aria-label="Close upload dialog"
-              onClick={() => setUploadOpen(false)}
-              disabled={uploading}
-            >
-              <CloseOutlinedIcon />
-            </IconButton>
-          </DialogTitle>
-          <DialogContent className="gallery-dialog-content">
+        <form id="asset-upload-form" className="gallery-dialog-content" onSubmit={handleUpload}>
+          <Input
+            size="free"
+            label="Project"
+            select
+            value={uploadProjectId}
+            onChange={(event) => setUploadProjectId(event.target.value)}
+            disabled={uploading || projectsLoading}
+            required
+          >
+            <option value="" disabled>Select a project</option>
+            {projects.map((project) => (
+              <option value={project._id} key={project._id}>
+                {project.title}
+              </option>
+            ))}
+          </Input>
+
+          {assetType === "file" && (
             <Input
-              className="gallery-dialog-input"
-              label="Project"
+              size="free"
+              label="Folder"
               select
-              value={uploadProjectId}
-              onChange={(event) => setUploadProjectId(event.target.value)}
-              disabled={uploading || projectsLoading}
-              required
+              value={uploadFolderId}
+              onChange={(event) => setUploadFolderId(event.target.value)}
+              disabled={uploading}
             >
-              <option value="" disabled>Select a project</option>
-              {projects.map((project) => (
-                <option value={project._id} key={project._id}>
-                  {project.title}
-                </option>
-              ))}
+              <option value="">No folder</option>
+              {/* The open folder is listed even before the folders have loaded. */}
+              {openFolder && !uploadFolders.some((folder) => folder.folderId === openFolder.folderId) && <option value={openFolder.folderId}>{openFolder.name}</option>}
+              {uploadFolders.map((folder) => <option value={folder.folderId} key={folder.folderId}>{folder.name}</option>)}
             </Input>
+          )}
 
-            {assetType === "file" && (
-              <Input
-                className="gallery-dialog-input"
-                label="Folder"
-                select
-                value={uploadFolderId}
-                onChange={(event) => setUploadFolderId(event.target.value)}
-                disabled={uploading}
-              >
-                <option value="">No folder</option>
-                {/* The open folder is listed even before the folders have loaded. */}
-                {openFolder && !uploadFolders.some((folder) => folder.folderId === openFolder.folderId) && <option value={openFolder.folderId}>{openFolder.name}</option>}
-                {uploadFolders.map((folder) => <option value={folder.folderId} key={folder.folderId}>{folder.name}</option>)}
-              </Input>
-            )}
+          <Input
+            size="free"
+            label="Tags (comma-separated)"
+            placeholder="e.g. foundation, site progress"
+            value={tagsInput}
+            onChange={(event) => setTagsInput(event.target.value)}
+            disabled={uploading}
+          />
 
-            <Input
-              className="gallery-dialog-input"
-              label="Tags (comma-separated)"
-              placeholder="e.g. foundation, site progress"
-              value={tagsInput}
-              onChange={(event) => setTagsInput(event.target.value)}
-              disabled={uploading}
-            />
+          <input
+            ref={fileInputRef}
+            className="gallery-file-input"
+            type="file"
+            accept={fileAccept}
+            multiple
+            onChange={(event) => {
+              chooseFiles(event.target.files);
+              event.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className="gallery-dialog-file-picker"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+          >
+            <CloudUploadOutlinedIcon />
+            <span>{selectedFiles.length
+              ? `${selectedFiles.length} file(s) selected`
+              : `Choose ${assetType === "image" ? "images" : "files"}`}</span>
+            <small>Maximum 10 MB per file</small>
+          </button>
 
-            <input
-              ref={fileInputRef}
-              className="gallery-file-input"
-              type="file"
-              accept={fileAccept}
-              multiple
-              onChange={(event) => {
-                chooseFiles(event.target.files);
-                event.target.value = "";
-              }}
-            />
-            <button
-              type="button"
-              className="gallery-dialog-file-picker"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-            >
-              <CloudUploadOutlinedIcon />
-              <span>{selectedFiles.length
-                ? `${selectedFiles.length} file(s) selected`
-                : `Choose ${assetType === "image" ? "images" : "files"}`}</span>
-              <small>Maximum 10 MB per file</small>
-            </button>
-
-            {selectedFiles.length > 0 && (
-              <div className="gallery-selected-files">
-                {selectedFiles.map((file, index) => (
-                  <Typography key={`${file.name}-${index}`} component="div">
-                    {file.name} <span>{formatSize(file.size / (1024 * 1024))}</span>
-                  </Typography>
-                ))}
-              </div>
-            )}
-            {uploadProgress && (
-              <Typography className="gallery-upload-progress" role="status">
-                {uploadProgress}
-              </Typography>
-            )}
-          </DialogContent>
-          <DialogActions className="gallery-dialog-actions">
-            <Button onClick={() => setUploadOpen(false)} disabled={uploading} variant="primary">
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="contained"
-              className="gallery-primary-action"
-              disabled={uploading || projectsLoading}
-              state={uploading ? "running" : undefined}
-              startIcon={!uploading && <CloudUploadOutlinedIcon />}
-            >
-              {uploading ? "Uploading..." : "Upload"}
-            </Button>
-          </DialogActions>
+          {selectedFiles.length > 0 && (
+            <div className="gallery-selected-files">
+              {selectedFiles.map((file, index) => (
+                <Typography key={`${file.name}-${index}`} component="div">
+                  {file.name} <span>{formatSize(file.size / (1024 * 1024))}</span>
+                </Typography>
+              ))}
+            </div>
+          )}
+          {uploadError && <Typography className="gallery-upload-error" role="alert">{uploadError}</Typography>}
+          {uploadProgress && (
+            <Typography className="gallery-upload-progress" role="status">
+              {uploadProgress}
+            </Typography>
+          )}
         </form>
-      </Dialog>
+      </ConfirmDialog>
 
       <AssetActionsMenu
         anchorEl={menu?.anchorEl}

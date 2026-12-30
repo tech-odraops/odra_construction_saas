@@ -230,6 +230,8 @@ router.delete(
  *     description: fileCount covers only files of projects the user can access.
  *     security:
  *       - cookieAuth: []
+ *     parameters:
+ *       - { in: query, name: projectId, schema: { type: string }, description: Count only the files of this project. }
  *     responses:
  *       "200":
  *         description: "folders: [{ folderId, name, createdBy, fileCount, totalSizeMB }]"

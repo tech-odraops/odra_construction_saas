@@ -30,7 +30,9 @@ export default function Dialog({
   }, [open]);
 
   // Escape fires "cancel"; the parent decides whether to close.
+  // Closing a file picker inside the dialog also fires "cancel", which bubbles up here.
   const handleCancel = (event) => {
+    if (event.target !== dialogRef.current) return;
     event.preventDefault();
     onClose?.();
   };

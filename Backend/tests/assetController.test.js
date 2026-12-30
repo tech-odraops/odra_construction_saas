@@ -149,12 +149,25 @@ test("folders are scoped to the organization and only the creator or Founder can
     assert.equal((await call("createFolder", { body: { name: " BOQ " }, user: engineer })).statusCode, 201);
     assert.deepEqual([created.name, created.nameKey, created.organizationId], ["BOQ", "boq", ids.organization]);
 
-    const list = await call("listFolders", { user: founder });
+    const list = await call("listFolders", { query: {}, user: founder });
     assert.equal(list.body.folders[0].fileCount, 8);
     assert.equal(list.body.folders[0].totalSizeMB, 54.2);
     assert.deepEqual(folderFilter, { organizationId: ids.organization });
     assert.equal(String(countMatch.organizationId), ids.organization);
     assert.deepEqual(countMatch.projectId.$in, [ids.firstProject]);
+
+    // The project filter counts one project's files, and only if the user can access it.
+    let projectQuery;
+    t.mock.method(Project, "findOne", (filter) => {
+        projectQuery = filter;
+        return { select: async () => ({ _id: ids.secondProject, contractor: ids.founder, siteEngineers: [] }) };
+    });
+    const query = { projectId: ids.secondProject };
+    assert.equal((await call("listFolders", { query, user: founder })).statusCode, 200);
+    assert.deepEqual(projectQuery, { _id: ids.secondProject, organizationId: ids.organization });
+    assert.deepEqual(countMatch.projectId.$in, [ids.secondProject]);
+    assert.equal((await call("listFolders", { query, user: engineer })).statusCode, 403);
+    assert.equal((await call("listFolders", { query: { projectId: "bad" }, user: founder })).statusCode, 400);
 
     assert.equal((await call("deleteFolder", { params: { folderId }, user: engineer })).statusCode, 403);
     assert.equal(deleted, false);
