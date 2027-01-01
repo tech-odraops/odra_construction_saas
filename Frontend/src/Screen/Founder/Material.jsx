@@ -687,7 +687,6 @@ function IndentDetail({ embedded = false, item, currentLocationId, projectName, 
         else { setIssueMaterialsOpen(false); setFulfillStep(2); setFulfillOpen(true); }
       }}
       onToggle={(key) => setIssueSelected((current) => current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key])}
-      onAddMore={() => setIssueSelected(remainingLines.filter((line) => materialQuantity(selectedSource, line) > 0).map((line) => String(getId(line.materialId))))}
       onQuantityChange={(key, value) => setIssueQuantities((current) => ({ ...current, [key]: value }))}
       onContinue={() => setIssueStep(2)}
       onRequest={(items, notes) => requestTransfer(items, notes)}
@@ -829,7 +828,7 @@ function IndentDetail({ embedded = false, item, currentLocationId, projectName, 
 const DETAIL_LABEL_SIZE = { xs: "var(--font-detail-label-mobile-font-size)", md: "var(--font-caption-font-size)" };
 const DETAIL_VALUE_SIZE = { xs: "var(--font-detail-value-mobile-font-size)", md: "var(--font-body-font-size)" };
 
-function IssueMaterialToSite({ embedded, lines, source, destination, issueToOptions = [], materialQuantity, search, onSearchChange, step, selected, quantities, issueTo, onIssueToChange, checkedBy, onCheckedByChange, remarks, onRemarksChange, checkedByOptions, busy, onBack, onToggle, onAddMore, onQuantityChange, onContinue, onRequest }) {
+function IssueMaterialToSite({ embedded, lines, source, destination, issueToOptions = [], materialQuantity, search, onSearchChange, step, selected, quantities, issueTo, onIssueToChange, checkedBy, onCheckedByChange, remarks, onRemarksChange, checkedByOptions, busy, onBack, onToggle, onQuantityChange, onContinue, onRequest }) {
   const getKey = (line) => String(getId(line.materialId));
   const getName = (line) => line.materialName || line.materialId?.name || "Material";
   const getUnit = (line) => line.unit || line.materialId?.unit || "";
@@ -858,7 +857,6 @@ function IssueMaterialToSite({ embedded, lines, source, destination, issueToOpti
       {step === 1 ? <>
         <div className="issue-material-flow__toolbar">
           <Input size="free" type="search" icon="search" aria-label="Search materials" placeholder="Search materials..." value={search} onChange={(event) => onSearchChange(event.target.value)} />
-          <Button variant="outlined" border={false} size="compact" className="issue-material-flow__add" onClick={onAddMore} disabled={busy}>+ Add More Material</Button>
         </div>
         <ul className="issue-material-flow__list" aria-label="Materials available to issue">
           {visibleLines.map((line) => {
@@ -900,7 +898,6 @@ function IssueMaterialToSite({ embedded, lines, source, destination, issueToOpti
             </div>;
           })}
         </div>
-        <Button variant="outlined" border={false} size="compact" className="issue-material-flow__request-more" onClick={onBack} disabled={busy}>+ Request More Material</Button>
         <div className="issue-material-flow__details">
           <Input select size="free" label="Issue To" value={issueTo} onChange={(event) => onIssueToChange(event.target.value)} disabled={busy}>
             <option value="">Select site</option>

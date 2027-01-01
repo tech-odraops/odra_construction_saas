@@ -44,7 +44,6 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
   const [selected, setSelected] = useState({});
   const [quantities, setQuantities] = useState({});
   const [itemRemarks, setItemRemarks] = useState({});
-  const [remarksOpen, setRemarksOpen] = useState(false);
   const [requiredDate, setRequiredDate] = useState("");
   const [indentId, setIndentId] = useState(initialIndent?.indentNumber || "");
   const [indentIdLoading, setIndentIdLoading] = useState(!initialIndent);
@@ -270,9 +269,8 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
             <div className="create-indent__phone-heading">
               <div>
                 <h2 id="create-indent-quantity-title">Additional details on Material</h2>
-                <p>Now add remarks on each material</p>
+                <p>Enter the quantity. Remarks are optional.</p>
               </div>
-              <Button variant="outlined" border={false} iconOnly icon="pencil" aria-label={remarksOpen ? "Hide remarks" : "Add remarks"} aria-pressed={remarksOpen} onClick={() => setRemarksOpen((open) => !open)} />
             </div>
             {selectedItems.map((item) => {
               const id = getRowKey(item);
@@ -291,7 +289,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
                   <span>Bal. Estimated Qty : {formatQuantity(item.totalQuantity)} {getUnit(item)}</span>
                 </div>
                 <Input size="free" required type="number" min="0.01" step="any" aria-label={`Quantity of ${getName(item)} in ${getUnit(item)}`} placeholder="Enter quantity" suffix={getUnit(item)} value={quantities[id] || ""} onChange={(event) => setQuantities((current) => ({ ...current, [id]: event.target.value }))} />
-                {remarksOpen && <Input size="free" aria-label={`Remark for ${getName(item)}`} placeholder="Add a remark (optional)" value={itemRemarks[id] || ""} onChange={(event) => setItemRemarks((current) => ({ ...current, [id]: event.target.value }))} />}
+                <Input size="free" aria-label={`Remark for ${getName(item)}`} placeholder="Add a remark (optional)" value={itemRemarks[id] || ""} onChange={(event) => setItemRemarks((current) => ({ ...current, [id]: event.target.value }))} />
               </article>;
             })}
             {MULTI_ITEM_INDENTS && <button type="button" className="create-indent__add-more" onClick={() => { setError(""); setStep(1); }}><AddIcon aria-hidden="true" />Add More Material</button>}
@@ -313,15 +311,14 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
                   </div>
                   <div className="po-step__form po-step__form--divided">
                     <Input size="free" required type="number" min="0.01" step="any" label={`Qty (${getUnit(item)})`} value={quantities[id] || ""} onChange={(event) => setQuantities((current) => ({ ...current, [id]: event.target.value }))} />
-                    {remarksOpen && <Input size="free" label="Remark" placeholder="Add a remark (optional)" value={itemRemarks[id] || ""} onChange={(event) => setItemRemarks((current) => ({ ...current, [id]: event.target.value }))} />}
+                    <Input size="free" label="Remark (optional)" placeholder="Add a remark" value={itemRemarks[id] || ""} onChange={(event) => setItemRemarks((current) => ({ ...current, [id]: event.target.value }))} />
                   </div>
                 </article>;
               })}
             </div>
-            <div className="create-indent__section-actions">
-              {MULTI_ITEM_INDENTS && <Button variant="outlined" size="compact" onClick={() => { setError(""); setStep(1); }}>+ Add More Material</Button>}
-              <Button variant="outlined" size="compact" aria-expanded={remarksOpen} onClick={() => setRemarksOpen((open) => !open)}>{remarksOpen ? "Hide remarks" : "Add remarks"}</Button>
-            </div>
+            {MULTI_ITEM_INDENTS && <div className="create-indent__section-actions">
+              <Button variant="outlined" size="compact" onClick={() => { setError(""); setStep(1); }}>+ Add More Material</Button>
+            </div>}
           </DetailSection>}
 
           {step === 3 && <DetailSection title="Indent Details">
