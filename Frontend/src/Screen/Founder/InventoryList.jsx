@@ -147,7 +147,7 @@ export default function InventoryList({
     return matchesSearch && (filter === "all" || (filter === "low" && item.isLowStock));
   }), [filter, inventory, search]);
 
-  const tabLabels = ["Material List", "Incoming", "Outgoing"];
+  const tabLabels = ["Material List", "Transfer Order", "Transfer Requests"];
   const filters = tab === 0
     ? [["all", "All materials"], ["low", "Low stock"]]
     : [["all", "All statuses"], ...Array.from(new Set(transfers.map((entry) => entry.status)))
@@ -282,7 +282,7 @@ export default function InventoryList({
           ))}
           {!loading && !errorMessage && getVisibleTransfers(transfers, tab, selectedLocationId, search, filter).length === 0 && (
             <Paper sx={{ ...surfaceSx, p: 3, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>
-              {tab === 1 ? "No incoming transfers for this site yet." : "No outgoing transfers for this site yet."}
+              {tab === 2 ? "No transfer requests for this site yet." : "No transfer orders for this site yet."}
             </Paper>
           )}
         </Box>
@@ -497,8 +497,10 @@ function getVisibleTransfers(transfers, tab, locationId, search, filter) {
   return transfers.filter((transfer) => {
     const sourceId = String(getId(transfer.sourceLocationId));
     const destinationId = String(getId(transfer.destinationLocationId));
-    // Incoming (tab 1) is stock coming to this location; Outgoing is stock leaving it.
-    const belongsToTab = (tab === 1 ? destinationId : sourceId) === String(locationId);
+    const belongsToTab = tab === 1
+      ? (transfer.kind === "request" && destinationId === String(locationId))
+        || (transfer.kind === "order" && sourceId === String(locationId))
+      : transfer.kind === "request" && sourceId === String(locationId);
     const matchesFilter = filter === "all" ? transfer.status !== "cancelled" : transfer.status === filter;
     const details = [
       transfer._id,
