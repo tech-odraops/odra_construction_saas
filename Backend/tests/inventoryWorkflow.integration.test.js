@@ -440,4 +440,91 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     const stock = await InventoryItem.findOne({ locationId: site._id, materialId: material._id });
     assert.equal(stock.availableQuantity, 3);
   });
+
+  await t.test("a PO without a GRN is deleted by the Founder, or by a Site Engineer's approved request", async () => {
+    const materialId = String(material._id);
+    const engineer = await User.create({
+      name: "PO Engineer", email: "po-engineer@example.test", password: "test-only-password",
+      role: "Site Engineer", organizationId: organization._id
+    });
+    await Project.updateOne({ _id: project._id }, { $addToSet: { siteEngineers: engineer._id } });
+    const engineerUser = { ...user, User_id: String(engineer._id), role: "Site Engineer" };
+    const indent = await call("createIndent", { body: { locationId: String(site._id), items: [{ materialId, quantity: 10 }] } });
+    assert.equal(indent.statusCode, 201, JSON.stringify(indent.body));
+    const deletionIndentId = String(indent.body.indent._id);
+    const order = async () => {
+      const res = await call("fulfillIndent", {
+        params: { indentId: deletionIndentId },
+        body: {
+          method: "purchase", vendorId: String(vendor._id), deliveryDate: "2026-12-20", termsAccepted: true,
+          billingAddressId: String(organization.billingAddresses[0]._id),
+          items: [{ materialId, orderedQuantity: 10, unitPrice: 100 }]
+        }
+      });
+      assert.equal(res.statusCode, 201, JSON.stringify(res.body));
+      return String(res.body.purchaseOrder._id);
+    };
+    const run = async (name, id, input = {}) => (await call(name, { params: { purchaseOrderId: id }, ...input })).statusCode;
+    const ask = (id, reason = "Wrong vendor") => run("requestPurchaseOrderDeletion", id, { user: engineerUser, body: { reason } });
+    const receive = (id, quantity) => call("createGoodsReceipt", {
+      body: { purchaseOrderId: id, receivedDate: "2026-12-20", items: [{ materialId, receivedQuantity: quantity }] }
+    });
+    const assertReleased = async (id) => {
+      assert.equal(await InventoryPurchaseOrder.findById(id), null);
+      const saved = await InventoryIndent.findById(deletionIndentId);
+      assert.equal(saved.items[0].allocatedQuantity, 0);
+      assert.equal(saved.purchaseOrderIds.length, 0);
+      assert.equal(saved.status, "open");
+    };
+
+    // The Founder deletes directly.
+    const direct = await order();
+    assert.equal(await run("deletePurchaseOrder", direct), 200);
+    await assertReleased(direct);
+
+    // A Site Engineer can only ask, and can't review.
+    const requested = await order();
+    assert.equal(await run("deletePurchaseOrder", requested, { user: engineerUser }), 403);
+    assert.equal(await run("approvePurchaseOrderDeletion", requested), 409);
+    assert.equal(await ask(requested, " "), 400);
+    assert.equal(await run("requestPurchaseOrderDeletion", requested, { body: { reason: "x" } }), 403);
+    assert.equal(await ask(requested), 200);
+    assert.equal(await ask(requested), 409);
+    assert.equal(await run("approvePurchaseOrderDeletion", requested, { user: engineerUser }), 403);
+    assert.equal(await run("rejectPurchaseOrderDeletion", requested, { user: engineerUser }), 403);
+    const shown = await call("getPurchaseOrder", { params: { purchaseOrderId: requested } });
+    assert.equal(shown.body.purchaseOrder.deletionRequest.requestedBy.name, "PO Engineer");
+    assert.equal(await run("rejectPurchaseOrderDeletion", requested), 200);
+    assert.equal((await InventoryPurchaseOrder.findById(requested)).deletionRequest?.requestedAt, undefined);
+    assert.equal(await ask(requested), 200);
+    assert.equal(await run("approvePurchaseOrderDeletion", requested), 200);
+    await assertReleased(requested);
+
+    // A GRN blocks both ways and settles a waiting request.
+    const received = await order();
+    assert.equal(await ask(received), 200);
+    const receipt = await receive(received, 4);
+    assert.equal(receipt.statusCode, 201, JSON.stringify(receipt.body));
+    assert.equal((await InventoryPurchaseOrder.findById(received)).deletionRequest?.requestedAt, undefined);
+    assert.equal(await run("deletePurchaseOrder", received), 409);
+    assert.equal(await ask(received), 409);
+    assert.equal(await run("approvePurchaseOrderDeletion", received), 409);
+    await InventoryPurchaseOrder.updateOne({ _id: received }, { $set: { deletionRequest: { requestedBy: engineer._id, reason: "x", requestedAt: new Date() } } });
+    assert.equal(await run("approvePurchaseOrderDeletion", received), 409);
+    assert.equal((await call("closePurchaseOrder", { params: { purchaseOrderId: received } })).statusCode, 200);
+
+    // Deleting and receiving at the same moment: only one goes through.
+    const indentTwo = await call("createIndent", { body: { locationId: String(site._id), items: [{ materialId, quantity: 10 }] } });
+    const raced = await call("fulfillIndent", {
+      params: { indentId: String(indentTwo.body.indent._id) },
+      body: {
+        method: "purchase", vendorId: String(vendor._id), deliveryDate: "2026-12-20", termsAccepted: true,
+        billingAddressId: String(organization.billingAddresses[0]._id),
+        items: [{ materialId, orderedQuantity: 10, unitPrice: 100 }]
+      }
+    });
+    const racedId = String(raced.body.purchaseOrder._id);
+    const [deleted, arrived] = await Promise.all([run("deletePurchaseOrder", racedId), receive(racedId, 1)]);
+    assert.equal([deleted === 200, arrived.statusCode === 201].filter(Boolean).length, 1, `${deleted} ${arrived.statusCode}`);
+  });
 });

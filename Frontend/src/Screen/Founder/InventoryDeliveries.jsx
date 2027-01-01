@@ -16,13 +16,15 @@ import usePopup from "../../contexts/usePopup";
 import axios from "../../utils/axiosInstance";
 import { downloadPurchaseOrderPdf, sharePurchaseOrderPdf } from "../../utils/purchaseOrderPdf";
 import { PO_FOLDER_NAME, savePurchaseOrderFile } from "../../services/purchaseOrderFiles";
-import { selectOrganizationName } from "../../redux/slices/authSlice";
+import { selectOrganizationName, selectRole } from "../../redux/slices/authSlice";
 import IndentActionsModal from "./IndentActionsModal";
 import CreatePurchaseOrder from "./CreatePurchaseOrder";
 import CreateGoodsReceipt from "./CreateGoodsReceipt";
 import { EMPTY_DELIVERY_FILTERS, matchesDeliveryFilters } from "./deliveryFilters";
 import "./InventoryDeliveries.css";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
+import DeletionRequestNotice from "../../Components/molecules/DeletionRequest/DeletionRequestNotice";
+import RequestDeleteDialog from "../../Components/molecules/DeletionRequest/RequestDeleteDialog";
 
 const roundQuantity = (value) => Math.round(Number(value || 0) * 1e6) / 1e6;
 const formatDate = (value) => value
@@ -70,13 +72,17 @@ const canMarkSent = (order) => ["open", "closed"].includes(order?.status) && ord
 // A returned GRN reopens its PO, so the status alone doesn't show that goods were received.
 const hasGrn = (order) => (order?.items || []).some((line) => line.receivedQuantity > 0 || line.returnedQuantity > 0);
 const canEditOrder = (order) => order?.status === "open" && !hasGrn(order);
+const deletionRequestOf = (order) => (order?.deletionRequest?.requestedAt ? order.deletionRequest : null);
+// A closed PO always has a GRN, even on older records without received quantities.
+const canDeleteOrder = (order) => Boolean(order) && order.status !== "closed" && !hasGrn(order);
 const pendingLinesOf = (order) => (order?.items || [])
   .map((line) => ({ ...line, pending: roundQuantity(line.orderedQuantity - line.receivedQuantity) }))
   .filter((line) => line.pending > 0);
 
-export default function InventoryDeliveries({ locationId, locationsLoading = false, filters = EMPTY_DELIVERY_FILTERS, onDetailOpenChange }) {
+export default function InventoryDeliveries({ locationId, locationsLoading = false, filters = EMPTY_DELIVERY_FILTERS, onDetailOpenChange, linkedPurchaseOrderId = "", onLinkedPurchaseOrderHandled }) {
   const { showPopup } = usePopup();
   const organizationName = useSelector(selectOrganizationName);
+  const isFounder = useSelector(selectRole) === "Founder";
   const requestRef = useRef(0);
   const fileInputRef = useRef(null);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
@@ -94,6 +100,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
   const [documentOpen, setDocumentOpen] = useState(false);
   // The PO to ask about when the browser can't confirm that it was sent.
   const [sentPromptOrder, setSentPromptOrder] = useState(null);
+  // The PO the Founder is asked to confirm deleting, and the one a Site Engineer gives a reason for.
+  const [deletingOrder, setDeletingOrder] = useState(null);
+  const [requestDeleteOrder, setRequestDeleteOrder] = useState(null);
+  const [reviewBusy, setReviewBusy] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -122,6 +132,15 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
   useEffect(() => { loadPurchaseOrders(); }, [loadPurchaseOrders]);
   useEffect(() => { setSelectedId(""); setEditingOrder(null); }, [locationId]);
   useEffect(() => { setCreatingGrn(false); setDocumentOpen(false); setSentPromptOrder(null); }, [selectedId]);
+  // A notification link opens its PO. This runs after the location reset above, which would clear it.
+  useEffect(() => {
+    if (!linkedPurchaseOrderId || !locationId) return;
+    setEditingOrder(null);
+    setDetail(null);
+    setSelectedId(linkedPurchaseOrderId);
+    setDetailReloadKey((key) => key + 1);
+    onLinkedPurchaseOrderHandled?.();
+  }, [linkedPurchaseOrderId, locationId, onLinkedPurchaseOrderHandled]);
   const detailOpen = Boolean(selectedId || editingOrder);
   useEffect(() => { onDetailOpenChange?.(detailOpen); }, [onDetailOpenChange, detailOpen]);
   useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
@@ -226,6 +245,7 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
         message: action === "close" ? "Undelivered quantity has gone back to the indent." : `${purchaseOrder.poNumber} has been deleted.`
       });
       setActionsOrder(null);
+      setDeletingOrder(null);
       if (String(purchaseOrder._id) === String(selectedId)) {
         if (action === "delete") setSelectedId("");
         else setDetailReloadKey((key) => key + 1);
@@ -239,6 +259,45 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       });
     } finally {
       setActionBusy(false);
+    }
+  };
+
+  const sendDeleteRequest = async (reason) => {
+    try {
+      await axios.post(`/inventory/purchase-orders/${encodeURIComponent(requestDeleteOrder._id)}/deletion-request`, { reason });
+      showPopup({ variant: "success", title: "Delete request sent", message: "The Founder will review it." });
+      setDetailReloadKey((key) => key + 1);
+      loadPurchaseOrders();
+      return true;
+    } catch (requestError) {
+      showPopup({ variant: "error", title: "Request not sent", message: requestError.response?.data?.message || "Please try again." });
+      return false;
+    }
+  };
+
+  const reviewDeleteRequest = async (purchaseOrder, action) => {
+    if (reviewBusy || actionBusy) return;
+    setReviewBusy(action);
+    try {
+      await axios.post(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}/deletion-request/${action}`);
+      if (action === "approve") {
+        showPopup({ variant: "success", title: "Purchase order deleted", message: `${purchaseOrder.poNumber} has been deleted.` });
+        setSelectedId("");
+      } else {
+        showPopup({ variant: "success", title: "Delete request rejected", message: "The Site Engineer was told." });
+        setDetailReloadKey((key) => key + 1);
+      }
+      await loadPurchaseOrders();
+    } catch (requestError) {
+      showPopup({
+        variant: "error",
+        title: action === "approve" ? "Purchase order could not be deleted" : "Request could not be rejected",
+        message: requestError.response?.data?.message || "Please try again."
+      });
+      // A GRN may have been added since, which removes the request.
+      setDetailReloadKey((key) => key + 1);
+    } finally {
+      setReviewBusy("");
     }
   };
 
@@ -337,12 +396,39 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       canMarkClosed={actionsOrder?.status === "open"}
       canEdit={canEditOrder(actionsOrder)}
       editLabel="Edit"
-      canDelete={actionsOrder?.status === "draft"}
+      canDelete={canDeleteOrder(actionsOrder) && (isFounder || !deletionRequestOf(actionsOrder))}
+      deleteLabel={isFounder ? "Delete" : "Request delete"}
       onClose={() => !actionBusy && setActionsOrder(null)}
       onMarkClosed={() => runOrderAction(actionsOrder, "close")}
       onShare={() => shareOrder(actionsOrder)}
       onEdit={() => openEdit(actionsOrder)}
-      onDelete={() => runOrderAction(actionsOrder, "delete")}
+      onDelete={() => {
+        if (isFounder) setDeletingOrder(actionsOrder);
+        else setRequestDeleteOrder(actionsOrder);
+        setActionsOrder(null);
+      }}
+    />
+    <Dialog
+      open={Boolean(deletingOrder)}
+      onClose={() => !actionBusy && setDeletingOrder(null)}
+      title="Delete purchase order?"
+      size="xs"
+      closeDisabled={actionBusy}
+      actions={<>
+        <Button variant="outlined" disabled={actionBusy} onClick={() => setDeletingOrder(null)}>Cancel</Button>
+        <Button variant="contained" disabled={actionBusy} state={actionBusy ? "running" : undefined} onClick={() => runOrderAction(deletingOrder, "delete")}>Delete</Button>
+      </>}
+    >
+      <span>
+        {deletingOrder?.poNumber} will be deleted permanently.
+        {deletingOrder?.indentId && deletingOrder.status === "open" ? " Its quantity goes back to the indent." : ""}
+      </span>
+    </Dialog>
+    <RequestDeleteDialog
+      open={Boolean(requestDeleteOrder)}
+      itemLabel={requestDeleteOrder?.poNumber}
+      onClose={() => setRequestDeleteOrder(null)}
+      onSubmit={sendDeleteRequest}
     />
     <Dialog
       open={Boolean(sentPromptOrder)}
@@ -401,6 +487,15 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
         {!order && awaitingDetail && <DetailSkeleton />}
 
         {order && <>
+          {/* Waits for the full PO, because list rows don't have the requester's name. */}
+          {detail && <DeletionRequestNotice
+            request={deletionRequestOf(detail)}
+            itemLabel={detail.poNumber}
+            canReview={isFounder}
+            busy={reviewBusy}
+            onApprove={() => reviewDeleteRequest(detail, "approve")}
+            onReject={() => reviewDeleteRequest(detail, "reject")}
+          />}
           <div className="deliveries-detail-chips">
             <Chip entry={VENDOR_STATUS[order.vendorStatus]} />
             <Chip entry={DELIVERY_STATUS[order.deliveryStatus]} />
@@ -513,7 +608,8 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
                 iconVariant: "file",
                 statuses: [
                   poStatusChip(purchaseOrder),
-                  purchaseOrder.status !== "draft" && DELIVERY_STATUS[purchaseOrder.deliveryStatus]
+                  purchaseOrder.status !== "draft" && DELIVERY_STATUS[purchaseOrder.deliveryStatus],
+                  deletionRequestOf(purchaseOrder) && { label: "Delete requested", tone: "red" }
                 ].filter(Boolean).map((entry) => ({ ...entry, variant: "compact" })),
                 details: [
                   { label: "Vendor", value: vendorOf(purchaseOrder).name || "—", hideOnMobile: true },

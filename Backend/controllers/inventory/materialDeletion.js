@@ -12,7 +12,7 @@ const Organization = require("../../models/Organization");
 const User = require("../../models/user");
 const { fail, requireLocation, runInTransaction } = require("../../utils/inventoryWorkflow");
 const { notifyUsers, projectUrlForRole } = require("../../services/notification.service");
-const { handleError } = require("./shared");
+const { handleError, requireFounderToDelete } = require("./shared");
 
 const MAX_NAMED = 5;
 
@@ -31,18 +31,6 @@ const loadMaterial = async (req) => {
   });
   if (!material) fail(404, "Material not found");
   return material;
-};
-
-const requireFounder = async (req) => {
-  if (req.user.role !== "Founder") fail(403, "Only the Founder can delete materials. Send a delete request instead.");
-  const organization = await Organization.findOne({
-    _id: req.user.organizationId,
-    status: "active"
-  }).select("ownerId");
-  if (!organization || String(organization.ownerId) !== String(req.user.User_id)) {
-    fail(403, "Only the organization's Founder can delete materials.");
-  }
-  return organization;
 };
 
 // The locations that make up the site a material is deleted from: a project's site with its team
@@ -144,7 +132,7 @@ const materialUrl = ({ projectId, materialId, locationId, review = false }) => (
 // DELETE /inventory/materials/:materialId?locationId= (Founder). Deletes it from that site only.
 exports.deleteMaterial = async (req, res) => {
   try {
-    await requireFounder(req);
+    await requireFounderToDelete(req, "materials");
     const material = await loadMaterial(req);
     const { location, settledRequest } = await removeMaterialFromSite(material, req.query?.locationId, req.user);
 
@@ -226,7 +214,7 @@ exports.requestMaterialDeletion = async (req, res) => {
 // POST /inventory/materials/:materialId/deletion-request/approve|reject (Founder)
 const reviewMaterialDeletion = (approve) => async (req, res) => {
   try {
-    await requireFounder(req);
+    await requireFounderToDelete(req, "materials");
     const material = await loadMaterial(req);
     const request = material.deletionRequest;
     if (!request?.requestedAt) fail(409, "This material has no delete request to review.");

@@ -5,6 +5,7 @@ module.exports = {
   ...require("./inventory/indents"),
   ...require("./inventory/transfers"),
   ...require("./inventory/purchaseOrders"),
+  ...require("./inventory/purchaseOrderDeletion"),
   ...require("./inventory/goodsReceipts"),
   ...require("./inventory/vendors"),
   ...require("./inventory/billingAddresses")

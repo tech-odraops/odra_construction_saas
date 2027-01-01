@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const InventoryIndent = require("../../models/InventoryIndent");
 const InventoryMaterial = require("../../models/InventoryMaterial");
+const Organization = require("../../models/Organization");
 const User = require("../../models/user");
 const { uploadAttachment, deleteImage, getImageUrl } = require("../../services/s3Service");
 const { sendToUser, notifyUsers, projectUrlForRole } = require("../../services/notification.service");
@@ -38,6 +39,18 @@ const handleError = (res, error, fallback = "Something went wrong. Please try ag
   }
   console.error(error);
   return sendError(res, 500, fallback);
+};
+
+// label is the plural shown in the message, such as "materials".
+const requireFounderToDelete = async (req, label) => {
+  if (req.user.role !== "Founder") fail(403, `Only the Founder can delete ${label}. Send a delete request instead.`);
+  const organization = await Organization.findOne({
+    _id: req.user.organizationId,
+    status: "active"
+  }).select("ownerId");
+  if (!organization || String(organization.ownerId) !== String(req.user.User_id)) {
+    fail(403, `Only the organization's Founder can delete ${label}.`);
+  }
 };
 
 const idOf = (value) => String(value?._id || value);
@@ -325,6 +338,7 @@ module.exports = {
   parseJsonField,
   parseRemovedAttachmentIds,
   removeAttachmentFiles,
+  requireFounderToDelete,
   sendError,
   updateIndentProgress,
   uploadAttachments,

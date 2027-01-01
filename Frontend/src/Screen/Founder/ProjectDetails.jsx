@@ -108,6 +108,9 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const linkedReviewParam = searchParams.get("review") === "1";
   // A material notification (e.g. a delete request) opens that material in the Material tab.
   const [linkedMaterial, setLinkedMaterial] = useState(null);
+  // A purchase order notification opens that PO in Material > Deliveries.
+  const linkedPurchaseOrderParam = searchParams.get("purchaseOrderId");
+  const [linkedPurchaseOrderId, setLinkedPurchaseOrderId] = useState("");
   const currentUserId = useSelector(selectUserId);
   const [openMiscModal, setOpenMiscModal] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState(false);
@@ -225,6 +228,19 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     }, { replace: true });
   }, [linkedMaterialParam, linkedLocationParam, linkedReviewParam, setSearchParams]);
   const clearLinkedMaterial = useCallback(() => setLinkedMaterial(null), []);
+
+  useEffect(() => {
+    if (!linkedPurchaseOrderParam) return;
+    setLinkedPurchaseOrderId(linkedPurchaseOrderParam);
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      // Also drop "tab", for the same reason as above.
+      next.delete("tab");
+      next.delete("purchaseOrderId");
+      return next;
+    }, { replace: true });
+  }, [linkedPurchaseOrderParam, setSearchParams]);
+  const clearLinkedPurchaseOrder = useCallback(() => setLinkedPurchaseOrderId(""), []);
 
   // Chat push: the chat opens from the link, then the flag is dropped from the URL.
   const clearLinkedChat = useCallback(() => {
@@ -1350,6 +1366,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             linkedLocationId={linkedMaterial?.locationId || ""}
             linkedOpenActions={Boolean(linkedMaterial?.openActions)}
             onLinkedMaterialHandled={clearLinkedMaterial}
+            linkedPurchaseOrderId={linkedPurchaseOrderId}
+            onLinkedPurchaseOrderHandled={clearLinkedPurchaseOrder}
           />
         ) : activeTab === "Attendance" ? (
           <ProjectAttendance projectId={id} project={project} socket={socket} />
