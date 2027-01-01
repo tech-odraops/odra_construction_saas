@@ -683,8 +683,8 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *       "200": { description: "Purchase order, goodsReceipts and the organization's brandColor (hex or null)." }
  *   patch:
  *     tags: [Inventory]
- *     summary: Edit a draft, or the vendor, quantities, prices and header text fields of an open PO that has no GRN (attachments can still be added after a GRN)
- *     description: "Open POs accept vendorId, items (every line, with only materialId, orderedQuantity and unitPrice; an increase is limited to what the indent still needs), termsAndConditions, paymentTerms, sitePOC, officePOC, notes, deliveryDate and expectedPaymentDate, plus attachment changes. Changing the vendor, a quantity or a price resets vendorStatus to not_sent."
+ *     summary: Edit a draft, or an open PO that has no GRN (attachments can still be added after a GRN)
+ *     description: "An open PO keeps its materials: items must list every line with its materialId, and an increase is limited to what the indent still needs. The site and indent can't change. Changing anything except dates, remarks, terms, contacts and attachments resets vendorStatus to not_sent."
  *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
  *     requestBody:
  *       content:

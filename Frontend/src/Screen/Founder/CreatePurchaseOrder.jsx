@@ -28,16 +28,16 @@ const lineTotals = ({ quantity, unitPrice, discountPercent, gstRate }) => {
   return { gross: round2(gross), discount, taxable, tax };
 };
 
-const orderTotals = (order, lines) => {
+const orderTotals = (lines, { additionalDiscount, shippingCost, roundOff }) => {
   const totals = lines.map(lineTotals);
   const sum = (field) => round2(totals.reduce((total, line) => total + line[field], 0));
-  const amount = round2(sum("taxable") + sum("tax") - (order.additionalDiscount || 0) + (order.shippingCost || 0));
+  const amount = round2(sum("taxable") + sum("tax") - additionalDiscount + shippingCost);
   return {
     subtotal: sum("gross"),
     taxable: sum("taxable"),
     tax: sum("tax"),
-    discount: sum("discount") + (order.additionalDiscount || 0),
-    amount: Math.max(0, order.roundOff ? Math.round(amount) : amount)
+    discount: sum("discount") + additionalDiscount,
+    amount: Math.max(0, roundOff ? Math.round(amount) : amount)
   };
 };
 
@@ -53,7 +53,7 @@ const maxQuantityOf = (order, line) => {
 };
 
 // Pass `item` (an indent) to create a purchase order, or `order` (a loaded open PO) to edit one.
-// The server only lets an open PO change its vendor, quantities, prices, dates, remarks and attachments, so the rest is read-only.
+// Everything except the materials, site and indent can change while the PO is open and has no GRN.
 export default function CreatePurchaseOrder({ embedded = false, item: indent, order = null, step, onStepChange, onBack, onCreated, onUpdated }) {
   const { showPopup } = usePopup();
   const editing = Boolean(order);
@@ -69,6 +69,8 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     ...line,
     quantity: String(line.orderedQuantity),
     unitPrice: String(line.unitPrice ?? ""),
+    discountPercent: String(line.discountPercent ?? 0),
+    gstRate: String(line.gstRate ?? 0),
     maxQuantity: maxQuantityOf(order, line)
   })));
   const [discount, setDiscount] = React.useState(String(order?.items?.[0]?.discountPercent ?? ""));
@@ -84,7 +86,7 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
   const [agreed, setAgreed] = React.useState(editing);
   const [attachments, setAttachments] = React.useState(order?.attachments || []);
   const [vendors, setVendors] = React.useState(editing ? [{ _id: idOf(order.vendorId), name: order.vendorSnapshot?.name || order.vendorId?.name || "" }] : []);
-  const [billingAddresses, setBillingAddresses] = React.useState(editing ? [{ ...order.billingAddress, _id: order.billingAddress?.billingAddressId }] : []);
+  const [billingAddresses, setBillingAddresses] = React.useState(order?.billingAddress?.billingAddressId ? [{ ...order.billingAddress, _id: order.billingAddress.billingAddressId }] : []);
   const [optionsLoading, setOptionsLoading] = React.useState(true);
   const [poNumberPreview, setPoNumberPreview] = React.useState("");
   const [poNumber, setPoNumber] = React.useState(order?.poNumber || "");
@@ -92,38 +94,25 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
 
   React.useEffect(() => {
     let active = true;
-    // The billing address and number of an existing PO are fixed, so only the vendors are needed.
-    if (editing) {
-      axios.get("/inventory/vendors")
-        .then(({ data }) => {
-          if (!active) return;
-          // Keeps the PO's own vendor in the list even when it is no longer active.
-          setVendors((current) => [...current, ...(data.vendors || []).filter((entry) => !current.some((own) => own._id === entry._id))]
-            .sort((a, b) => a.name.localeCompare(b.name)));
-        })
-        .catch((error) => {
-          if (active) showPopup({ variant: "error", title: "Vendors could not be loaded", message: errorMessage(error) });
-        })
-        .finally(() => { if (active) setOptionsLoading(false); });
-      return () => { active = false; };
-    }
+    // When editing, keeps the PO's own vendor and address as saved, even if they were removed or changed since.
+    const withOwn = (loaded) => (current) => [...current, ...loaded.filter((entry) => !current.some((own) => own._id === entry._id))];
     Promise.allSettled([
       axios.get("/inventory/vendors"),
       axios.get("/inventory/billing-addresses"),
-      axios.get("/inventory/purchase-orders/next-number")
+      editing ? null : axios.get("/inventory/purchase-orders/next-number")
     ]).then(([vendorResult, billingResult, numberResult]) => {
       if (!active) return;
-      if (vendorResult.status === "fulfilled") setVendors(vendorResult.value.data.vendors || []);
+      if (vendorResult.status === "fulfilled") setVendors(withOwn(vendorResult.value.data.vendors || []));
       else showPopup({ variant: "error", title: "Vendors could not be loaded", message: errorMessage(vendorResult.reason) });
       if (billingResult.status === "fulfilled") {
         const addresses = billingResult.value.data.billingAddresses || [];
-        setBillingAddresses(addresses);
-        if (addresses.length === 1) setBillingAddressId(addresses[0]._id);
+        setBillingAddresses(withOwn(addresses));
+        if (!editing && addresses.length === 1) setBillingAddressId(addresses[0]._id);
       } else {
         showPopup({ variant: "error", title: "Billing addresses could not be loaded", message: errorMessage(billingResult.reason) });
       }
       // The number is only a preview; the server assigns the final one.
-      if (numberResult.status === "fulfilled") {
+      if (!editing && numberResult.status === "fulfilled") {
         setPoNumberPreview(numberResult.value.data.poNumber || "");
         setPoNumber((current) => current || numberResult.value.data.poNumber || "");
       }
@@ -132,8 +121,12 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     return () => { active = false; };
   }, [editing, showPopup]);
 
-  const editedLines = editing ? [{ ...firstItem, quantity, unitPrice, maxQuantity: remainingQuantity }, ...extraLines] : [];
-  const totals = editing ? orderTotals(order, editedLines) : null;
+  const editedLines = editing ? [{ ...firstItem, quantity, unitPrice, discountPercent: discount, gstRate: taxRate, maxQuantity: remainingQuantity }, ...extraLines] : [];
+  const totals = editing ? orderTotals(editedLines, {
+    additionalDiscount: Number(additionalDiscount) || 0,
+    shippingCost: order.shippingCost || 0,
+    roundOff
+  }) : null;
   const qty = Number(quantity) || 0;
   const price = Number(unitPrice) || 0;
   const discountPct = Math.min(100, Math.max(0, Number(discount) || 0));
@@ -142,7 +135,7 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
   const orderAmount = Math.max(0, taxable + tax - (Number(additionalDiscount) || 0));
   const isLineValid = (line) => Number(line.quantity) > 0 && Number(line.quantity) <= line.maxQuantity && line.unitPrice !== "" && Number(line.unitPrice) >= 0;
   const lineValid = editing
-    ? editedLines.every(isLineValid)
+    ? editedLines.every((line) => isLineValid(line) && Number(line.discountPercent) >= 0 && Number(line.discountPercent) <= 100) && Number(additionalDiscount) >= 0
     : Boolean(firstItem) && isLineValid({ quantity, unitPrice, maxQuantity: remainingQuantity });
   const changeExtraLine = (lineId, changes) => setExtraLines((current) => current.map((line) => (line._id === lineId ? { ...line, ...changes } : line)));
 
@@ -176,15 +169,25 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     const removedIds = (order.attachments || []).map((file) => file._id).filter((id) => !keptIds.includes(id));
     const body = new FormData();
     const linesChanged = editedLines.some((line, index) => (
-      Number(line.quantity) !== order.items[index].orderedQuantity || Number(line.unitPrice) !== order.items[index].unitPrice
+      Number(line.quantity) !== order.items[index].orderedQuantity
+      || Number(line.unitPrice) !== order.items[index].unitPrice
+      || Number(line.discountPercent) !== (order.items[index].discountPercent || 0)
+      || Number(line.gstRate) !== (order.items[index].gstRate || 0)
     ));
     if (linesChanged) {
       body.append("items", JSON.stringify(editedLines.map((line) => ({
         materialId: idOf(line.materialId),
         orderedQuantity: Number(line.quantity),
-        unitPrice: Number(line.unitPrice)
+        unitPrice: Number(line.unitPrice),
+        discountPercent: Number(line.discountPercent) || 0,
+        gstRate: Number(line.gstRate) || 0
       }))));
     }
+    if ((Number(additionalDiscount) || 0) !== (order.additionalDiscount || 0)) body.append("additionalDiscount", Number(additionalDiscount) || 0);
+    if (roundOff !== Boolean(order.roundOff)) body.append("roundOff", roundOff);
+    if (poNumber.trim() !== order.poNumber) body.append("poNumber", poNumber.trim());
+    if (deliveryAddress.trim() !== order.deliveryAddress) body.append("deliveryAddress", deliveryAddress.trim());
+    if (billingAddressId !== order.billingAddress?.billingAddressId) body.append("billingAddressId", billingAddressId);
     if (vendor !== idOf(order.vendorId)) body.append("vendorId", vendor);
     body.append("deliveryDate", deliveryDate);
     body.append("expectedPaymentDate", expectedPaymentDate);
@@ -195,7 +198,7 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     setSaving(true);
     try {
       await axios.patch(`/inventory/purchase-orders/${encodeURIComponent(order._id)}`, body);
-      showPopup({ variant: "success", title: "Purchase order updated", message: `Your changes to ${order.poNumber} are saved.` });
+      showPopup({ variant: "success", title: "Purchase order updated", message: `Your changes to ${poNumber.trim()} are saved.` });
       await onUpdated?.();
     } catch (error) {
       showPopup({ variant: "error", title: "Purchase order could not be updated", message: errorMessage(error) });

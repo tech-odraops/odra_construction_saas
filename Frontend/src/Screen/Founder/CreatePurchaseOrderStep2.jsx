@@ -25,7 +25,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, editing = f
   const [billingDialogOpen, setBillingDialogOpen] = React.useState(false);
   const [billingSaving, setBillingSaving] = React.useState(false);
   const [billingForm, setBillingForm] = React.useState(emptyBilling);
-  const canSubmit = !saving && !optionsLoading && vendor && deliveryDate && (editing || (poNumber.trim() && deliveryAddress.trim() && billingAddressId && agreed));
+  const canSubmit = !saving && !optionsLoading && poNumber.trim() && vendor && deliveryDate && deliveryAddress.trim() && billingAddressId && agreed;
 
   // Every purchase order is delivered to the site, so changing the vendor never changes the address.
   const changeVendor = (vendorId) => setVendor(vendorId);
@@ -85,7 +85,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, editing = f
         <div className="po-step__grid">
           <DetailSection title="Order & delivery details" className="po-step__card">
             <div className="po-step__form">
-              <Input size="free" required label="Purchase Order ID" disabled={editing} value={poNumber} maxLength={40} placeholder={optionsLoading ? "Loading…" : "Enter purchase order ID"} onChange={(event) => setPoNumber(event.target.value)} />
+              <Input size="free" required label="Purchase Order ID" value={poNumber} maxLength={40} placeholder={optionsLoading ? "Loading…" : "Enter purchase order ID"} onChange={(event) => setPoNumber(event.target.value)} />
               <Input size="free" select required label="Vendor" value={vendor} onChange={(event) => (event.target.value === NEW_OPTION ? setVendorDialogOpen(true) : changeVendor(event.target.value))} disabled={optionsLoading} validationMessage={optionsLoading ? "Loading registered vendors…" : !vendors.length ? "No vendors yet. Choose “Add new vendor”." : vendor ? undefined : "Choose a registered supplier for this order"}>
                 <option value="" disabled>Select vendor</option>
                 {vendors.map((entry) => <option key={entry._id} value={entry._id}>{entry.name}</option>)}
@@ -94,9 +94,9 @@ export default function CreatePurchaseOrderStep2({ embedded = false, editing = f
 
               <Input size="free" type="date" required label="Expected Delivery" value={deliveryDate} onChange={(event) => setDeliveryDate(event.target.value)} />
               <Input size="free" type="date" label="Expected payment date" value={expectedPaymentDate} onChange={(event) => setExpectedPaymentDate(event.target.value)} validationMessage="The Founder gets a reminder 3 days before." />
-              <Input size="free" required label="Delivery Address" disabled={editing} placeholder="Enter site delivery address" value={deliveryAddress} maxLength={1000} onChange={(event) => setDeliveryAddress(event.target.value)} />
+              <Input size="free" required label="Delivery Address" placeholder="Enter site delivery address" value={deliveryAddress} maxLength={1000} onChange={(event) => setDeliveryAddress(event.target.value)} />
 
-              <Input size="free" select required label="Billing Address" value={billingAddressId} onChange={(event) => (event.target.value === NEW_OPTION ? setBillingDialogOpen(true) : setBillingAddressId(event.target.value))} disabled={optionsLoading || editing} validationMessage={!optionsLoading && !billingAddresses.length ? "No billing addresses yet. Choose “Add new billing address”." : undefined}>
+              <Input size="free" select required label="Billing Address" value={billingAddressId} onChange={(event) => (event.target.value === NEW_OPTION ? setBillingDialogOpen(true) : setBillingAddressId(event.target.value))} disabled={optionsLoading} validationMessage={!optionsLoading && !billingAddresses.length ? "No billing addresses yet. Choose “Add new billing address”." : undefined}>
                 <option value="" disabled>Select billing address</option>
                 {billingAddresses.map((entry) => <option key={entry._id} value={entry._id}>{`${entry.label} — ${entry.address}`}</option>)}
                 <option value={NEW_OPTION}>+ Add new billing address</option>

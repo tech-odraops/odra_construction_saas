@@ -159,7 +159,7 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal(indent.items[0].approvedQuantity, 4);
     assert.equal(indent.fulfilmentStatus, "partially_fulfilled");
 
-    for (const body of [line(11, 50), line(0, 50), line(4, ""), line(4, 50, { discountPercent: 50 }), { items: [{ materialId: String(new mongoose.Types.ObjectId()), orderedQuantity: 4, unitPrice: 50 }] }]) {
+    for (const body of [line(11, 50), line(0, 50), line(4, ""), line(4, 50, { gstRate: 7 }), { items: [{ materialId: String(new mongoose.Types.ObjectId()), orderedQuantity: 4, unitPrice: 50 }] }]) {
       assert.equal((await editOrder(body)).statusCode, 400, JSON.stringify(body));
     }
     indent = await InventoryIndent.findById(indentId);
@@ -176,6 +176,36 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     indent = await InventoryIndent.findById(indentId);
     assert.equal(indent.items[0].allocatedQuantity, 10);
     assert.equal(indent.fulfilmentStatus, "fulfilled");
+  });
+
+  await t.test("discount, GST, addresses, charges and number of an open PO can change", async () => {
+    const billing = await Organization.findByIdAndUpdate(organization._id, { $push: { billingAddresses: { label: "Branch", address: "2 Side Road", gstin: "" } } }, { new: true });
+    const original = await InventoryPurchaseOrder.findById(purchaseOrderId);
+    await call("markPurchaseOrderSent", { params: { purchaseOrderId } });
+    const res = await editOrder({
+      items: JSON.stringify([{ materialId: String(material._id), orderedQuantity: 10, unitPrice: 100, discountPercent: 0, gstRate: 5 }]),
+      additionalDiscount: "50.5", roundOff: "true", deliveryAddress: "Gate 2", billingAddressId: String(billing.billingAddresses[1]._id), poNumber: "MY-PO-1"
+    });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    const order = res.body.purchaseOrder;
+    assert.equal(order.totalAmount, 1000); // 1050 - 50.5 = 999.5
+    assert.equal(order.deliveryAddress, "Gate 2");
+    assert.equal(order.billingAddress.address, "2 Side Road");
+    assert.equal(order.poNumber, "MY-PO-1");
+    assert.equal(order.vendorStatus, "not_sent");
+
+    const other = await InventoryPurchaseOrder.create({ organizationId: organization._id, poNumber: "TAKEN", financialYear: original.financialYear, locationId: site._id, createdBy: founder._id });
+    assert.equal((await editOrder({ poNumber: "TAKEN" })).statusCode, 409);
+    await other.deleteOne();
+    for (const body of [{ poNumber: " " }, { deliveryDate: "" }, { billingAddressId: "" }, { additionalDiscount: 5000 }]) {
+      assert.equal((await editOrder(body)).statusCode, 400, JSON.stringify(body));
+    }
+    // Dates and remarks alone don't ask for the PO to be sent again.
+    await call("markPurchaseOrderSent", { params: { purchaseOrderId } });
+    assert.equal((await editOrder({ notes: "Ring first" })).body.purchaseOrder.vendorStatus, "sent");
+
+    const back = await editOrder({ items: [{ materialId: String(material._id), orderedQuantity: 10, unitPrice: 100, discountPercent: 10, gstRate: 18 }], additionalDiscount: 0, roundOff: false });
+    assert.equal(back.body.purchaseOrder.totalAmount, 1062);
   });
 
   await t.test("two GRNs saved in parallel can't exceed the PO quantity", async () => {

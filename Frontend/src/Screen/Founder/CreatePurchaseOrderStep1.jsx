@@ -8,6 +8,7 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import { INDENT_STATUS_TONES } from "./indentStatus";
 import "./CreatePurchaseOrder.css";
 
+const GST_OPTIONS = [0, 5, 12, 18, 28].map((rate) => <option key={rate} value={String(rate)}>{rate.toFixed(1)}%</option>);
 const money = (value) => `₹${value.toFixed(2)}`;
 
 
@@ -46,16 +47,18 @@ export default function CreatePurchaseOrderStep1({ embedded = false, editing = f
             <div className="po-step__form po-step__form--divided">
               <Input size="free" required label={`Qty for delivery (${unit})`} type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} min={0} max={Number.isFinite(remainingQuantity) ? remainingQuantity : undefined} step="any" />
               <Input size="free" required label="Unit Price" type="number" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} min={0} step="0.01" />
-              <Input size="free" label="Discount (%)" disabled={editing} type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} min={0} max={100} />
-              <Input size="free" select label="SGST / CGST" disabled={editing} value={taxRate} onChange={(e) => setTaxRate(e.target.value)}><option value="0">0.0%</option><option value="5">5.0%</option><option value="12">12.0%</option><option value="18">18.0%</option><option value="28">28.0%</option></Input>
+              <Input size="free" label="Discount (%)" type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} min={0} max={100} />
+              <Input size="free" select label="SGST / CGST" value={taxRate} onChange={(e) => setTaxRate(e.target.value)}>{GST_OPTIONS}</Input>
             </div>
             {extraLines.map((line) => (
               <div className="po-step__form po-step__form--divided" key={line._id}>
                 <Input size="free" required label={`${line.materialName} qty (${line.unit})`} type="number" value={line.quantity} onChange={(e) => onExtraLineChange(line._id, { quantity: e.target.value })} min={0} max={Number.isFinite(line.maxQuantity) ? line.maxQuantity : undefined} step="any" />
                 <Input size="free" required label={`${line.materialName} unit price`} type="number" value={line.unitPrice} onChange={(e) => onExtraLineChange(line._id, { unitPrice: e.target.value })} min={0} step="0.01" />
+                <Input size="free" label={`${line.materialName} discount (%)`} type="number" value={line.discountPercent} onChange={(e) => onExtraLineChange(line._id, { discountPercent: e.target.value })} min={0} max={100} />
+                <Input size="free" select label={`${line.materialName} SGST / CGST`} value={line.gstRate} onChange={(e) => onExtraLineChange(line._id, { gstRate: e.target.value })}>{GST_OPTIONS}</Input>
               </div>
             ))}
-            <span className="po-step__muted">{editing ? "Discount and tax can't be changed after the purchase order is created." : "Taxes are calculated automatically based on the selected GST rate."}</span>
+            <span className="po-step__muted">Taxes are calculated automatically based on the selected GST rate.</span>
           </DetailSection>
 
           <DetailSection title="Financial Details">
@@ -66,13 +69,13 @@ export default function CreatePurchaseOrderStep1({ embedded = false, editing = f
                 <SummaryRow label="Total SGST" value={money(tax / 2)} />
               </div>
               <div className="po-step__rows">
-                <Input size="free" label="Additional Discount" disabled={editing} type="number" value={additionalDiscount} onChange={(e) => setAdditionalDiscount(e.target.value)} min={0} step="0.01" />
+                <Input size="free" label="Additional Discount" type="number" value={additionalDiscount} onChange={(e) => setAdditionalDiscount(e.target.value)} min={0} step="0.01" />
               </div>
               <div className="po-step__total">
                 <strong>Order Amount</strong>
                 <strong className="po-step__amount">{money(roundOff ? Math.round(orderAmount) : orderAmount)}</strong>
               </div>
-              <label className="po-step__check"><input type="checkbox" disabled={editing} checked={roundOff} onChange={(e) => setRoundOff(e.target.checked)} />Round off amount</label>
+              <label className="po-step__check"><input type="checkbox" checked={roundOff} onChange={(e) => setRoundOff(e.target.checked)} />Round off amount</label>
             </div>
           </DetailSection>
         </div>
