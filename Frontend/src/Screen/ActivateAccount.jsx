@@ -73,7 +73,7 @@ export default function ActivateAccount() {
       );
 
       window.setTimeout(() => {
-        navigate("/Login", { replace: true });
+        navigate("/", { replace: true });
       }, 1800);
     } catch (err) {
       setError(
