@@ -179,12 +179,14 @@ const purchaseOrderDeliveryStatus = (purchaseOrder) => {
 };
 
 // Material detail summary buckets from ledger sums keyed by movement type.
+// `received` is the part of `added` that came from another location (site transfer, or a site's issue to a holder).
 const summarizeMovementTotals = (totals) => {
   const get = (type, direction) => totals[`${type}:${direction}`] || 0;
   return {
     added:
       get("opening", "in") - get("opening", "out") + get("manual_add", "in") + get("grn_in", "in") +
       get("transfer_in", "in") + get("issue_in", "in") - get("return_to_vendor", "out"),
+    received: get("transfer_in", "in") + get("issue_in", "in"),
     used: get("used", "out"),
     transferred: get("transfer_out", "out") + get("return_to_project", "out"),
     issued: get("issued", "out") - get("issue_return", "in")
