@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axiosInstance from "../../utils/axiosInstance";
+import { notifyProjectsChanged } from "../../services/projectListService";
 import { Link, useNavigate } from "react-router-dom";
 import { Box, CircularProgress, Typography, Tabs, Tab } from "@mui/material";
 import Button from "../../Components/atoms/Button/Button";
@@ -46,6 +47,7 @@ export default function Project() {
     try {
       await axiosInstance.delete(`/projects/${projectId}`);
       toast.success("Project deleted");
+      notifyProjectsChanged();
       fetchProjects();
     } catch (err) {
       console.error(err);

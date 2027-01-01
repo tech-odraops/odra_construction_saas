@@ -388,6 +388,16 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Props: `items`, each `{ label, shortLabel?, path, Icon }` (`shortLabel` is shown when given). `AppLayout` leaves out items marked `comingSoon` or `hideInBottomNav`. The active tab follows the current route and gets `aria-current="page"`.
 - Height comes from `--bottom-nav-height` (`bottomNavHeight` in `themePrimitives.js`), plus the device's bottom safe area.
 
+### SidebarProjects (molecule)
+
+- Source: `Frontend/src/Components/molecules/SidebarProjects/SidebarProjects.jsx`
+- Styles: `Frontend/src/Components/molecules/SidebarProjects/SidebarProjects.css`
+- The sidebar's Projects item with the user's projects listed under it. `AppLayout` renders it for the menu item marked `showProjects`; screens don't render it themselves.
+- The list opens when the user enters Projects and closes when they leave; the chevron shows or hides it. The open project is highlighted and gets `aria-current="page"`. About six projects show before the list scrolls.
+- Props: `item` (the menu item: `label`, `path` of the project list, `Icon`) and `isSiteEngineer`.
+- The list comes from `fetchProjectList` in `services/projectListService.js`. After a screen adds, renames or deletes a project, call `notifyProjectsChanged()` from the same file so the list reloads.
+- Sizes come from the `sidebar*` tokens in `themePrimitives.js` (`--sidebar-item-*`, `--sidebar-projects-*`, `--font-sidebar-project-font-size`).
+
 ### FormStepHeader (molecule)
 
 - Source: `Frontend/src/Components/molecules/FormStepHeader/FormStepHeader.jsx`
