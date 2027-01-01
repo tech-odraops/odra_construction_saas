@@ -7,7 +7,8 @@ import {
   ToggleButtonGroup, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import RemoveCircleOutlineRoundedIcon from "@mui/icons-material/RemoveCircleOutlineRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import RemoveIcon from "@mui/icons-material/Remove";
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
@@ -400,7 +401,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
     return <IndentDetail
       embedded={embedded}
       item={selectedIndent}
-      currentLocationId={selectedLocationId}
       projectName={projectName}
       busy={indentActionBusy}
       onBack={() => setSelectedIndent(null)}
@@ -551,7 +551,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
   );
 }
 
-function IndentDetail({ embedded = false, item, currentLocationId, projectName, busy, onBack, onCreatePO, onMarkClosed, onDelete, onEdit, onChanged }) {
+function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCreatePO, onMarkClosed, onDelete, onEdit, onChanged }) {
   const { showPopup } = usePopup();
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const [detail, setDetail] = React.useState(null);
@@ -564,14 +564,12 @@ function IndentDetail({ embedded = false, item, currentLocationId, projectName, 
   const [availability, setAvailability] = React.useState([]);
   const [availabilityLoading, setAvailabilityLoading] = React.useState(false);
   const [sourceLocationId, setSourceLocationId] = React.useState("");
-  const [issueToLocations, setIssueToLocations] = React.useState([]);
   const [requesting, setRequesting] = React.useState(false);
   const [issueMaterialsOpen, setIssueMaterialsOpen] = React.useState(false);
   const [issueStep, setIssueStep] = React.useState(1);
   const [issueSearch, setIssueSearch] = React.useState("");
   const [issueSelected, setIssueSelected] = React.useState([]);
   const [issueQuantities, setIssueQuantities] = React.useState({});
-  const [issueTo, setIssueTo] = React.useState("");
   const [issueCheckedBy, setIssueCheckedBy] = React.useState("");
   const [issueRemarks, setIssueRemarks] = React.useState("");
 
@@ -585,18 +583,6 @@ function IndentDetail({ embedded = false, item, currentLocationId, projectName, 
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
   }, [item._id, reloadKey]);
-
-  React.useEffect(() => {
-    let active = true;
-    axios.get("/inventory/locations")
-      .then(({ data }) => {
-        if (active) setIssueToLocations((data.locations || []).filter((location) => location.type === "project_site" && location.isActive !== false));
-      })
-      .catch(() => {
-        if (active) setIssueToLocations([]);
-      });
-    return () => { active = false; };
-  }, []);
 
   const indent = detail?.indent ? toIndentRow(detail.indent) : item;
   const closed = indent.status !== "Open";
@@ -656,7 +642,6 @@ function IndentDetail({ embedded = false, item, currentLocationId, projectName, 
     location?.materials?.find((entry) => String(entry.materialId) === String(getId(line.materialId)))?.availableQuantity || 0;
 
   const selectedSource = availability.find((entry) => String(entry.location._id) === String(sourceLocationId));
-  const issueToOptions = issueToLocations.filter((location) => String(location._id) !== String(currentLocationId));
   const sourceEligibleLines = remainingLines.filter((line) => Number(materialQuantity(selectedSource, line)) > 0);
   if (issueMaterialsOpen) {
     return <IssueMaterialToSite
@@ -670,9 +655,6 @@ function IndentDetail({ embedded = false, item, currentLocationId, projectName, 
       step={issueStep}
       selected={issueSelected}
       quantities={issueQuantities}
-      issueTo={issueTo}
-      issueToOptions={issueToOptions}
-      onIssueToChange={setIssueTo}
       checkedBy={issueCheckedBy}
       onCheckedByChange={setIssueCheckedBy}
       remarks={issueRemarks}
@@ -828,24 +810,38 @@ function IndentDetail({ embedded = false, item, currentLocationId, projectName, 
 const DETAIL_LABEL_SIZE = { xs: "var(--font-detail-label-mobile-font-size)", md: "var(--font-caption-font-size)" };
 const DETAIL_VALUE_SIZE = { xs: "var(--font-detail-value-mobile-font-size)", md: "var(--font-body-font-size)" };
 
-function IssueMaterialToSite({ embedded, lines, source, destination, issueToOptions = [], materialQuantity, search, onSearchChange, step, selected, quantities, issueTo, onIssueToChange, checkedBy, onCheckedByChange, remarks, onRemarksChange, checkedByOptions, busy, onBack, onToggle, onQuantityChange, onContinue, onRequest }) {
+function IssueMaterialToSite({ embedded, lines, source, destination, materialQuantity, search, onSearchChange, step, selected, quantities, checkedBy, onCheckedByChange, remarks, onRemarksChange, checkedByOptions, busy, onBack, onToggle, onQuantityChange, onContinue, onRequest }) {
   const getKey = (line) => String(getId(line.materialId));
   const getName = (line) => line.materialName || line.materialId?.name || "Material";
   const getUnit = (line) => line.unit || line.materialId?.unit || "";
   const getRemaining = (line) => Math.max(0, Number(line.requestedQuantity || 0) - Number(line.allocatedQuantity || 0) - Number(line.deliveredQuantity || 0));
   const getStock = (line) => Number(materialQuantity(source, line) || 0);
+  const getMax = (line) => Math.min(getRemaining(line), getStock(line));
+  const formatQty = (value, line) => `${value.toLocaleString("en-IN")} ${getUnit(line)}`.trim();
+  const sourceName = source?.location?.name || "the sending site";
+  const destinationName = destination?.name || "the receiving site";
+  const getQuantityError = (line) => {
+    const quantity = Number(quantities[getKey(line)]);
+    if (!(quantity > 0)) return "Enter a quantity";
+    if (quantity <= getMax(line)) return "";
+    return getStock(line) < getRemaining(line)
+      ? `Only ${formatQty(getStock(line), line)} in stock at ${sourceName}`
+      : `Only ${formatQty(getRemaining(line), line)} still needed`;
+  };
+  // Steps by 1 and stays between 0 and the most that can be requested.
+  const stepQuantity = (line, change) => {
+    const next = Number(((Number(quantities[getKey(line)]) || 0) + change).toFixed(3));
+    onQuantityChange(getKey(line), String(Math.min(getMax(line), Math.max(0, next))));
+  };
   const term = search.trim().toLowerCase();
   const visibleLines = lines.filter((line) => !term || `${getName(line)} ${line.materialId?.brand || ""} ${line.materialId?.itemCode || ""}`.toLowerCase().includes(term));
   const selectedLines = lines.filter((line) => selected.includes(getKey(line)));
-  const canContinue = selectedLines.length > 0 && selectedLines.every((line) => {
-    const quantity = Number(quantities[getKey(line)]);
-    return Number.isFinite(quantity) && quantity > 0 && quantity <= Math.min(getRemaining(line), getStock(line));
-  });
+  const canContinue = selectedLines.length > 0 && selectedLines.every((line) => !getQuantityError(line));
 
   return <Box className={`issue-material-flow${embedded ? " issue-material-flow--embedded" : ""}`}>
     <div className={`issue-material-flow__panel${step === 2 ? " issue-material-flow__panel--quantity" : ""}`}>
       <FormStepHeader
-        card
+        card={step === 1}
         className="issue-material-flow__header"
         step={`step ${step} of 2`}
         title={step === 1 ? "Issue material to other site" : "Add Quantity"}
@@ -872,7 +868,7 @@ function IssueMaterialToSite({ embedded, lines, source, destination, issueToOpti
                   <span><strong>{getName(line)}</strong><small>{material.brand || material.category || "Material"}</small></span>
                 </span>
                 <span className="issue-material-flow__cell"><small>Item code: {material.itemCode || "—"}</small><small>UOM: {unit || "—"}</small></span>
-                <span className="issue-material-flow__cell"><small>Available to return</small><strong>{getRemaining(line).toLocaleString("en-IN")} {unit}</strong></span>
+                <span className="issue-material-flow__cell"><small>Still needed</small><strong>{getRemaining(line).toLocaleString("en-IN")} {unit}</strong></span>
                 <span className="issue-material-flow__cell"><small>In Stock</small><strong>{getStock(line).toLocaleString("en-IN")} {unit}</strong></span>
               </label>
             </li>;
@@ -880,49 +876,62 @@ function IssueMaterialToSite({ embedded, lines, source, destination, issueToOpti
           {!visibleLines.length && <li className="issue-material-flow__empty">No materials match your search.</li>}
         </ul>
       </> : <>
-        <div className="issue-material-flow__quantities">
+        <section className="issue-material-flow__quantities" aria-label="Materials to request">
           {selectedLines.map((line) => {
             const key = getKey(line);
+            const inputId = `issue-quantity-${key}`;
             const material = line.materialId && typeof line.materialId === "object" ? line.materialId : {};
+            const quantity = Number(quantities[key]) || 0;
+            const error = getQuantityError(line);
+            const left = Number((getRemaining(line) - quantity).toFixed(3));
             return <div className="issue-material-flow__quantity" key={key}>
-              <span className="issue-material-flow__avatar"><Icon variant="universal-material" size="md" gradient="primary" /></span>
-              <div className="issue-material-flow__quantity-copy">
-                <strong>{getName(line)}</strong>
-                {material.brand && <small>{material.brand}</small>}
-                {(material.color || material.itemCode || material.specifications?.itemCode) && <small>#{material.color || material.itemCode || material.specifications?.itemCode}</small>}
+              <div className="issue-material-flow__quantity-material">
+                <span className="issue-material-flow__avatar"><Icon variant="universal-material" size="md" gradient="primary" /></span>
+                <div className="issue-material-flow__quantity-copy">
+                  <strong>{getName(line)}</strong>
+                  {(material.brand || material.category) && <small>{material.brand || material.category}</small>}
+                </div>
               </div>
-              <div className="issue-material-flow__quantity-stock"><small>In stock</small><strong>{getStock(line).toLocaleString("en-IN")} {getUnit(line)}</strong></div>
-              <div className="issue-material-flow__quantity-stock"><small>Bal. Estimated Qty:</small><strong>{getRemaining(line).toLocaleString("en-IN")} {getUnit(line)}</strong></div>
-              <Input size="free" required type="number" min="0.01" step="any" max={Math.min(getRemaining(line), getStock(line))} aria-label={`Quantity of ${getName(line)}`} suffix={getUnit(line)} value={quantities[key] || ""} disabled={busy} onChange={(event) => onQuantityChange(key, event.target.value)} />
-              <Button className="issue-material-flow__remove" variant="outlined" border={false} iconOnly aria-label={`Remove ${getName(line)}`} disabled={busy} onClick={() => onToggle(key)}><RemoveCircleOutlineRoundedIcon /></Button>
+              <div className="issue-material-flow__quantity-stock"><small>Still needed</small><strong>{formatQty(getRemaining(line), line)}</strong></div>
+              <div className="issue-material-flow__quantity-stock"><small>In stock at {sourceName}</small><strong>{formatQty(getStock(line), line)}</strong></div>
+              <div className="issue-material-flow__quantity-field">
+                <label htmlFor={inputId}>Quantity to request</label>
+                <div className="issue-material-flow__stepper">
+                  <Button variant="neutral" iconOnly aria-label={`Reduce quantity of ${getName(line)}`} disabled={busy || quantity <= 0} onClick={() => stepQuantity(line, -1)}><RemoveIcon fontSize="small" /></Button>
+                  <Input size="free" id={inputId} required type="number" min="0.01" step="any" max={getMax(line)} aria-label={`Quantity of ${getName(line)} to request in ${getUnit(line)}`} suffix={getUnit(line)} value={quantities[key] || ""} disabled={busy} validationState={error ? "error" : undefined} validationMessage={error || undefined} onChange={(event) => onQuantityChange(key, event.target.value)} />
+                  <Button variant="neutral" iconOnly aria-label={`Increase quantity of ${getName(line)}`} disabled={busy || quantity >= getMax(line)} onClick={() => stepQuantity(line, 1)}><AddIcon fontSize="small" /></Button>
+                </div>
+                <div className="issue-material-flow__quantity-hint">
+                  <small>{!error && (left > 0 ? `${formatQty(left, line)} will still be needed` : "Covers the full need")}</small>
+                  <Button variant="outlined" border={false} size="small" className="issue-material-flow__max" aria-label={`Use the maximum quantity of ${getName(line)}`} disabled={busy || quantity === getMax(line)} onClick={() => onQuantityChange(key, String(getMax(line)))}>Use max</Button>
+                </div>
+              </div>
+              <Button className="issue-material-flow__remove" variant="outlined" border={false} iconOnly aria-label={`Remove ${getName(line)}`} disabled={busy} onClick={() => onToggle(key)}><DeleteOutlineRoundedIcon /></Button>
             </div>;
           })}
-        </div>
-        <div className="issue-material-flow__details">
-          <Input select size="free" label="Issue To" value={issueTo} onChange={(event) => onIssueToChange(event.target.value)} disabled={busy}>
-            <option value="">Select site</option>
-            {issueToOptions.map((location) => <option key={location._id} value={String(location._id)}>{location.name || location.projectId?.title || "Project site"}</option>)}
-          </Input>
-          <Input select size="free" label="Checked By" value={checkedBy} onChange={(event) => onCheckedByChange(event.target.value)} disabled={busy}>
-            <option value="">Select Person</option>
+          {!selectedLines.length && <p className="issue-material-flow__empty">No material selected. Go back to choose one.</p>}
+        </section>
+        <section className="issue-material-flow__details" aria-label="Request details">
+          <Input size="free" label="From" className="issue-material-flow__read-only" value={sourceName} readOnly />
+          <Input size="free" label="To" className="issue-material-flow__read-only" value={destinationName} readOnly />
+          <Input select size="free" label="Checked by (optional)" value={checkedBy} onChange={(event) => onCheckedByChange(event.target.value)} disabled={busy}>
+            <option value="">Select person</option>
             {checkedByOptions.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
           </Input>
-          <label className="issue-material-flow__photos">
-            <span>Photos</span>
-            <button type="button" disabled title="Photo attachments are not supported for transfer requests yet.">+</button>
-          </label>
-          <Input size="free" type="textarea" label="Remarks" placeholder="Enter remarks" value={remarks} disabled={busy} onChange={(event) => onRemarksChange(event.target.value)} />
-        </div>
+          <Input size="free" type="textarea" label="Remarks (optional)" placeholder={`Anything ${sourceName} should know`} value={remarks} disabled={busy} onChange={(event) => onRemarksChange(event.target.value)} />
+        </section>
       </>}
 
       <BottomActionBar className="issue-material-flow__actions" aria-label="Issue material actions">
-        {step === 1 && <strong>{selected.length} selected</strong>}
+        {step === 1
+          ? <strong>{selected.length} selected</strong>
+          : <strong>{selectedLines.length} {selectedLines.length === 1 ? "material" : "materials"}<span className="issue-material-flow__route"> from {sourceName} to {destinationName}</span></strong>}
         {step === 1
           ? <Button variant="contained" disabled={!selected.length || busy} onClick={onContinue}>Continue</Button>
           : <Button className="issue-material-flow__next" variant="contained" disabled={!canContinue || busy} state={busy ? "running" : undefined} onClick={() => onRequest(
             selectedLines.map((line) => ({ materialId: getId(line.materialId), quantity: quantities[getKey(line)] })),
             [checkedBy && `Checked by: ${checkedByOptions.find((person) => person.id === checkedBy)?.name || checkedBy}`, remarks.trim()].filter(Boolean).join("\n")
-          )}>Next</Button>}
+          )}>Send Request</Button>}
       </BottomActionBar>
     </div>
   </Box>;
