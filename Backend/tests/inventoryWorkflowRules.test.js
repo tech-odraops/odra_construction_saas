@@ -162,7 +162,15 @@ test("material summary buckets from ledger totals", () => {
     "issued:out": 6,
     "issue_return:in": 1
   });
-  assert.deepEqual(summary, { added: 36, used: 7, transferred: 4, issued: 5 });
+  assert.deepEqual(summary, { added: 36, received: 3, used: 7, transferred: 4, issued: 5 });
+});
+
+test("material summary counts only stock from other locations as received", () => {
+  const site = summarizeMovementTotals({ "manual_add:in": 50, "transfer_in:in": 20 });
+  assert.equal(site.received, 20);
+  assert.equal(site.added - site.received, 50);
+  assert.equal(summarizeMovementTotals({ "issue_in:in": 4 }).received, 4);
+  assert.equal(summarizeMovementTotals({ "grn_in:in": 8, "issue_return:in": 2 }).received, 0);
 });
 
 test("stock alert uses minStockLevel and is off when it isn't set", () => {

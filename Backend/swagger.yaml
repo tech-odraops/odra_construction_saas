@@ -437,7 +437,8 @@ components:
           type: object
           description: Quantities from the stock ledger.
           properties:
-            added: { type: number }
+            added: { type: number, description: "All stock that came in, including received." }
+            received: { type: number, description: "Part of added that came from another location." }
             used: { type: number }
             transferred: { type: number }
             issued: { type: number }
@@ -445,7 +446,8 @@ components:
           type: object
           description: The same buckets as summary, as ledger values (quantity x unit cost).
           properties:
-            added: { type: number }
+            added: { type: number, description: "All stock that came in, including received." }
+            received: { type: number, description: "Part of added that came from another location." }
             used: { type: number }
             transferred: { type: number }
             issued: { type: number }

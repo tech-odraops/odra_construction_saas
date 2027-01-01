@@ -106,10 +106,10 @@ export default function MaterialDetail({ item, location, reloadKey = 0, openActi
 
         <DetailSection title="Stock Summary">
           <div className="material-detail__summary">
-            <SummaryValue tone="added" label="Added" value={qty(summary.added)} />
+            <SummaryValue tone="added" label="Added" value={qty((summary.added || 0) - (summary.received || 0))} />
             <SummaryValue tone="used" label="Used" value={qty(summary.used)} />
             <SummaryValue tone="transferred" label="Transferred" value={qty(summary.transferred)} />
-            <SummaryValue tone="issued" label="Issued" value={qty(summary.issued)} />
+            <SummaryValue tone="received" label="Received" value={qty(summary.received)} />
           </div>
         </DetailSection>
 
