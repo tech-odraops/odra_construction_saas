@@ -147,7 +147,7 @@ export default function InventoryList({
     return matchesSearch && (filter === "all" || (filter === "low" && item.isLowStock));
   }), [filter, inventory, search]);
 
-  const tabLabels = ["Material List", "Transfer Order", "Transfer Requests"];
+  const tabLabels = ["Material List", "Incoming", "Outgoing"];
   const filters = tab === 0
     ? [["all", "All materials"], ["low", "Low stock"]]
     : [["all", "All statuses"], ...Array.from(new Set(transfers.map((entry) => entry.status)))
@@ -266,16 +266,6 @@ export default function InventoryList({
           >
             <FilterAltOutlinedIcon sx={{ color: "var(--color-organization-profile-text)" }} />
           </IconButton>
-          <ActionButton
-            variant="contained"
-            size="compact"
-            startIcon={<AddIcon />}
-            onClick={() => (tab === 1 ? onCreateIndent?.(selectedLocation) : setTab(1))}
-            disabled={!selectedLocation || locationsLoading}
-            style={{ flexShrink: 0, whiteSpace: "nowrap" }}
-          >
-            {tab === 1 ? "Issue Material" : "Transfer Order"}
-          </ActionButton>
         </Box>
         {errorMessage && <Alert severity="error" sx={{ mb: 1.25 }}>{errorMessage}</Alert>}
         <Box sx={{ display: "grid", gap: 1 }}>
@@ -292,7 +282,7 @@ export default function InventoryList({
           ))}
           {!loading && !errorMessage && getVisibleTransfers(transfers, tab, selectedLocationId, search, filter).length === 0 && (
             <Paper sx={{ ...surfaceSx, p: 3, textAlign: "center", color: "var(--color-dashboard-muted-text)" }}>
-              {tab === 2 ? "No transfer requests for this site yet." : "No transfer orders for this site yet."}
+              {tab === 1 ? "No incoming transfers for this site yet." : "No outgoing transfers for this site yet."}
             </Paper>
           )}
         </Box>
@@ -507,10 +497,8 @@ function getVisibleTransfers(transfers, tab, locationId, search, filter) {
   return transfers.filter((transfer) => {
     const sourceId = String(getId(transfer.sourceLocationId));
     const destinationId = String(getId(transfer.destinationLocationId));
-    const belongsToTab = tab === 1
-      ? (transfer.kind === "request" && destinationId === String(locationId))
-        || (transfer.kind === "order" && sourceId === String(locationId))
-      : transfer.kind === "request" && sourceId === String(locationId);
+    // Incoming (tab 1) is stock coming to this location; Outgoing is stock leaving it.
+    const belongsToTab = (tab === 1 ? destinationId : sourceId) === String(locationId);
     const matchesFilter = filter === "all" ? transfer.status !== "cancelled" : transfer.status === filter;
     const details = [
       transfer._id,
