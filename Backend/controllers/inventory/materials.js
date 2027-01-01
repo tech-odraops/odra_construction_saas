@@ -154,13 +154,21 @@ exports.searchCatalog = (req, res) => {
   return res.status(200).json({ success: true, items });
 };
 
+// Each location has its own material list (its stock rows), but a material itself is shared by the
+// organization so transfers and reports can match it. Adding a name and unit the organization already
+// has therefore adds that material to this location; its shared details are left as they are.
 exports.createMaterial = async (req, res) => {
   try {
     const fields = parseMaterialFields(req.body, { creating: true });
     const stock = parseOpeningStock(req.body.stock);
 
     const result = await runInTransaction(async (session) => {
-      const [material] = await InventoryMaterial.create([{
+      const existing = stock && await InventoryMaterial.findOne({
+        organizationId: req.user.organizationId,
+        normalizedName: fields.normalizedName,
+        normalizedUnit: fields.normalizedUnit
+      }).session(session);
+      const [material] = existing ? [existing] : await InventoryMaterial.create([{
         ...fields,
         organizationId: req.user.organizationId,
         createdBy: req.user.User_id
@@ -169,6 +177,15 @@ exports.createMaterial = async (req, res) => {
       if (!stock) return { material };
       const { location, project } = await requireLocation(stock.locationId, req.user, { session });
       assertProjectNotCompleted(project);
+      if (existing) {
+        if (!existing.isActive) fail(409, `${existing.name} is inactive in your company's materials, so it can't be added`);
+        const alreadyHere = await InventoryItem.exists({
+          organizationId: req.user.organizationId,
+          locationId: location._id,
+          materialId: existing._id
+        }).session(session);
+        if (alreadyHere) fail(409, `${existing.name} (${existing.unit}) is already in this inventory. Update its stock there instead.`);
+      }
       let row = await InventoryItem.findOneAndUpdate(
         { organizationId: req.user.organizationId, locationId: location._id, materialId: material._id },
         {
@@ -176,7 +193,7 @@ exports.createMaterial = async (req, res) => {
             projectId: location.type === "project_site" ? location.projectId : null,
             name: material.name,
             unit: material.unit,
-            pricePerUnit: 0,
+            pricePerUnit: stock.unitPrice,
             totalQuantity: 0,
             availableQuantity: 0,
             createdBy: req.user.User_id
@@ -198,11 +215,16 @@ exports.createMaterial = async (req, res) => {
           session
         });
       }
-      return { material, stockItem: row, location };
+      return { material, stockItem: row, location, existingMaterial: Boolean(existing) };
     });
 
     if (result.location) emitStockUpdate(req, result.location, [result.stockItem], { added: true });
-    return res.status(201).json({ success: true, material: result.material, stockItem: result.stockItem || null });
+    return res.status(201).json({
+      success: true,
+      material: result.material,
+      stockItem: result.stockItem || null,
+      existingMaterial: Boolean(result.existingMaterial)
+    });
   } catch (error) {
     return handleError(res, error);
   }

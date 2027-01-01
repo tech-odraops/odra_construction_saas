@@ -6,6 +6,7 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import Input from "../../Components/atoms/Input/Input";
 import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
+import usePopup from "../../contexts/usePopup";
 import axios from "../../utils/axiosInstance";
 import MaterialCatalogField from "./MaterialCatalogField";
 import "./CreatePurchaseOrder.css";
@@ -43,9 +44,10 @@ const toNumber = (value) => (value === "" ? undefined : Number(value));
 const isValidAmount = (value) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= 0);
 const pickFields = (source, fields) => Object.fromEntries(fields.map((name) => [name, source[name]]));
 
-// Adds a catalogue material (POST /inventory/materials) with a stock row at this location,
-// so it can be picked straight away in the indent.
+// Adds a material (POST /inventory/materials) with a stock row at this location, so it can be
+// picked straight away in the indent. A material the company already has is added to this location.
 export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
+  const { showPopup } = usePopup();
   const [form, setForm] = useState(emptyForm);
   // The standard material picked from the suggestions; its units and HSN codes become choices.
   const [picked, setPicked] = useState(null);
@@ -84,6 +86,24 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
       // The HSN code doubles as the item code.
       itemCode: item.hsnCodes[0] || current.itemCode,
       hsnCode: item.hsnCodes[0] || current.hsnCode,
+    }));
+  };
+
+  // A material another site already added: reuse its details, but not its stock or price.
+  const pickCompanyMaterial = (material) => {
+    setPicked(null);
+    setForm((current) => ({
+      ...current,
+      name: material.name,
+      unit: material.unit,
+      category: material.category || "",
+      itemCode: material.itemCode || "",
+      specNotes: material.specNotes || "",
+      hsnCode: material.hsnCode || "",
+      defaultGstRate: material.defaultGstRate == null ? "" : String(material.defaultGstRate),
+      brand: material.brand || "",
+      color: material.color || "",
+      ...Object.fromEntries(SPEC_FIELDS.map((name) => [name, String(material.specifications?.[name] ?? "")])),
     }));
   };
 
@@ -144,6 +164,13 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
           minStockLevel: toNumber(form.minStockLevel),
         },
       });
+      if (data.existingMaterial) {
+        showPopup({
+          variant: "success",
+          title: "Material added",
+          message: `Your company already uses ${data.material.name}. Its saved details were kept.`,
+        });
+      }
       onSaved({ material: data.material, stockItem: data.stockItem }, { createNew });
       if (createNew) {
         setForm(emptyForm());
@@ -181,7 +208,7 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
               save(false);
             }}
           >
-            <MaterialCatalogField value={form.name} onChange={changeName} onPick={pickMaterial} />
+            <MaterialCatalogField value={form.name} onChange={changeName} onPick={pickMaterial} onPickCompany={pickCompanyMaterial} />
             <Input size="free" label="Specifications" placeholder="Mention brand, color, size etc." maxLength={2000} {...field("specNotes")} />
             <div className="add-material__fields">
               {unitOptions ? (

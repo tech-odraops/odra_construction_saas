@@ -44,7 +44,10 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
   const InventoryStockMovement = require("../models/InventoryStockMovement");
   const InventoryVendor = require("../models/InventoryVendor");
   const { ensureProjectLocation } = require("../utils/inventoryWorkflow");
-  const controller = require("../controllers/inventoryWorkflowController");
+  const controller = {
+    ...require("../controllers/inventoryWorkflowController"),
+    ...require("../controllers/inventory/materialDeletion")
+  };
   await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
 
   const ownerId = new mongoose.Types.ObjectId();
@@ -192,6 +195,91 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     // A zero invoice amount means it isn't known yet, so it is no limit.
     assert.equal((await setTotal("0")).statusCode, 200);
     assert.equal((await pay({ amount: "500" })).statusCode, 201);
+  });
+
+  await t.test("each site has its own material list, sharing one material", async () => {
+    const otherProject = await Project.create({
+      title: "Tower B", description: "Test", status: "Ongoing", startDate: new Date(),
+      contractor: founder._id, organizationId: organization._id
+    });
+    const siteB = await ensureProjectLocation(otherProject, { userId: founder._id });
+    const add = (location, body) => call("createMaterial", {
+      body: { name: "Cement", unit: "bag", ...body, stock: { locationId: String(location._id), ...body.stock } }
+    });
+    const list = async (location) => (await call("getLocationInventory", {
+      params: { locationId: String(location._id) }, query: { stockedOnly: "true" }
+    })).body.items.filter((item) => item.materialId.name === "Cement");
+
+    const first = await add(site, { brand: "UltraTech", stock: { openingQuantity: 20, unitPrice: 400, minStockLevel: 5 } });
+    assert.equal(first.statusCode, 201, JSON.stringify(first.body));
+    assert.equal(first.body.existingMaterial, false);
+    assert.equal((await list(siteB)).length, 0);
+
+    const second = await add(siteB, { name: " cement", unit: "Bag", brand: "Other", stock: { openingQuantity: 3, unitPrice: 450, minStockLevel: 1 } });
+    assert.equal(second.statusCode, 201, JSON.stringify(second.body));
+    assert.equal(second.body.existingMaterial, true);
+    assert.equal(String(second.body.material._id), String(first.body.material._id));
+    assert.equal(second.body.material.brand, "UltraTech");
+
+    const pick = ([row]) => [row.availableQuantity, row.pricePerUnit, row.minStockLevel];
+    assert.deepEqual(pick(await list(site)), [20, 400, 5]);
+    assert.deepEqual(pick(await list(siteB)), [3, 450, 1]);
+
+    const repeat = await add(siteB, { stock: { openingQuantity: 9, unitPrice: 1 } });
+    assert.equal(repeat.statusCode, 409);
+    assert.match(repeat.body.message, /already in this inventory/);
+    assert.deepEqual(pick(await list(siteB)), [3, 450, 1]);
+
+    // Without a location this only adds to the company's materials, so a duplicate is still refused.
+    assert.equal((await call("createMaterial", { body: { name: "Cement", unit: "bag" } })).statusCode, 409);
+
+    // Deleting is per site: the other site keeps its stock and history.
+    const materialId = String(first.body.material._id);
+    const remove = (location) => call("deleteMaterial", { params: { materialId }, query: { locationId: String(location._id) } });
+    const movements = (location) => InventoryStockMovement.countDocuments({ locationId: location._id, materialId });
+    assert.equal((await call("deleteMaterial", { params: { materialId } })).statusCode, 400);
+    const engineer = await User.create({
+      name: "Engineer", email: "engineer@example.test", password: "test-only-password",
+      role: "Site Engineer", organizationId: organization._id
+    });
+    await Project.updateOne({ _id: project._id }, { $set: { siteEngineers: [engineer._id] } });
+    const requestDelete = (location) => call("requestMaterialDeletion", {
+      user: { ...user, User_id: String(engineer._id), role: "Site Engineer" },
+      params: { materialId }, body: { reason: "Added by mistake", locationId: String(location._id) }
+    });
+    assert.equal((await requestDelete(siteB)).statusCode, 403);
+    const requested = await requestDelete(site);
+    assert.equal(requested.statusCode, 200, JSON.stringify(requested.body));
+    assert.equal(String(requested.body.material.deletionRequest.locationId), String(site._id));
+    assert.equal((await remove(siteB)).statusCode, 200);
+    assert.equal((await list(siteB)).length, 0);
+    assert.equal(await movements(siteB), 0);
+    assert.deepEqual(pick(await list(site)), [20, 400, 5]);
+    assert.equal(await movements(site), 1);
+    // The other site's pending request is still waiting.
+    assert.ok((await InventoryMaterial.findById(materialId)).deletionRequest?.requestedAt);
+    assert.equal((await remove(siteB)).statusCode, 404);
+
+    // An indent at one site blocks deleting there, not at the other.
+    assert.equal((await add(siteB, { stock: {} })).statusCode, 201);
+    const indent = await call("createIndent", { body: { locationId: String(siteB._id), items: [{ materialId, quantity: 1 }] } });
+    assert.equal(indent.statusCode, 201, JSON.stringify(indent.body));
+    assert.equal((await remove(siteB)).statusCode, 409);
+    const approved = await call("approveMaterialDeletion", { params: { materialId } });
+    assert.equal(approved.statusCode, 200, JSON.stringify(approved.body));
+    assert.equal((await list(site)).length, 0);
+    assert.equal((await list(siteB)).length, 1);
+    assert.equal((await InventoryMaterial.findById(materialId)).deletionRequest?.requestedAt, undefined);
+
+    // The shared material goes once no site holds or uses it.
+    const mistake = await add(site, { name: "Cemnt", stock: {} });
+    const mistakeId = String(mistake.body.material._id);
+    assert.equal((await call("deleteMaterial", { params: { materialId: mistakeId }, query: { locationId: String(site._id) } })).statusCode, 200);
+    assert.equal(await InventoryMaterial.findById(mistakeId), null);
+
+    // Indents still offer materials the site has never held.
+    const all = await call("getLocationInventory", { params: { locationId: String(siteB._id) } });
+    assert.ok(all.body.items.some((item) => item.materialId.name === "Sand"));
   });
 
   await t.test("two parallel stock uses can't take more than is available", async () => {

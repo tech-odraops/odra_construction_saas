@@ -54,6 +54,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *   post:
  *     tags: [Inventory]
  *     summary: Create a material, optionally with opening stock at one location
+ *     description: With stock details, a name and unit the organization already has adds that material to the location instead of creating a second one. Its shared details (brand, item code and so on) are not changed.
  *     requestBody:
  *       required: true
  *       content:
@@ -73,7 +74,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *                       minStockLevel: { type: number, minimum: 0 }
  *                       estimatedQuantity: { type: number, minimum: 0 }
  *     responses:
- *       "201": { description: Material created; stockItem is set when stock details were sent. }
+ *       "201": { description: Material created or added to the location; stockItem is set when stock details were sent and existingMaterial is true when the organization already had the material. }
  *       "409": { description: A material with this name and unit already exists. }
  * /inventory/materials/categories:
  *   get:
@@ -109,9 +110,11 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *       "200": { description: Material updated. }
  *   delete:
  *     tags: [Inventory]
- *     summary: Delete a material (Founder)
- *     description: Deletes the material with its stock rows and stock history. Blocked with 409 when an indent or PO has been raised against it (the message names them), or when goods receipts, transfers or usage exist. A pending delete request is approved by this too.
- *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
+ *     summary: Delete a material from one site (Founder)
+ *     description: Deletes the material's stock rows and stock history from the site of locationId, including its team members' inventories. Other sites keep theirs; the material itself is deleted once no site holds it and nothing uses it. Blocked with 409 when an indent or PO of this site uses it (the message names them), or when the site has goods receipts, transfers or usage of it. A pending delete request for this site is approved by this too.
+ *     parameters:
+ *       - { $ref: "#/components/parameters/inventoryMaterialId" }
+ *       - { name: locationId, in: query, required: true, schema: { type: string } }
  *     responses:
  *       "200": { description: Material deleted. }
  *       "403": { description: Only the Founder can delete materials. }
@@ -119,8 +122,8 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  * /inventory/materials/{materialId}/deletion-request:
  *   post:
  *     tags: [Inventory]
- *     summary: Ask the Founder to delete a material (Site Engineer)
- *     description: Records the request with a reason and notifies the Founder. Rejected with 409 when the material is already in use or a request is waiting.
+ *     summary: Ask the Founder to delete a material from one site (Site Engineer)
+ *     description: Records the request with a reason and notifies the Founder. Rejected with 409 when the site already uses the material or a request is waiting.
  *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
  *     requestBody:
  *       required: true
@@ -128,10 +131,10 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *         application/json:
  *           schema:
  *             type: object
- *             required: [reason]
+ *             required: [reason, locationId]
  *             properties:
  *               reason: { type: string, maxLength: 500 }
- *               locationId: { type: string, description: "Optional. Inventory location the request was sent from; it must hold this material. It is saved on the request, and the notifications open that project's Material tab at this material." }
+ *               locationId: { type: string, description: "Inventory location to delete the material from; it must hold this material. It is saved on the request, and the notifications open that project's Material tab at this material." }
  *     responses:
  *       "200": { description: "Request sent; returns the material with deletionRequest { requestedBy, reason, requestedAt }." }
  *       "400": { description: Reason missing or too long. }
@@ -141,7 +144,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *   post:
  *     tags: [Inventory]
  *     summary: Approve a material delete request (Founder)
- *     description: Deletes the material (same rules as DELETE) and notifies the Site Engineer.
+ *     description: Deletes the material from the requested site (same rules as DELETE) and notifies the Site Engineer.
  *     parameters: [{ $ref: "#/components/parameters/inventoryMaterialId" }]
  *     responses:
  *       "200": { description: Material deleted. }
