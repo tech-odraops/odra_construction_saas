@@ -47,7 +47,7 @@ export default function AppLayout() {
     // Clears the HTTP-only cookie on the backend, then the local session
     // (the local session is cleared even if the request fails).
     await logoutUser();
-    navigate("/home");
+    navigate("/");
   };
 
   const sidebar = (

@@ -14,7 +14,6 @@ import { INBOX_EVENT } from "./services/notificationCenterService";
 import { notifyProjectsChanged } from "./services/projectListService";
 import { motion } from "./shared-theme/themePrimitives";
 
-const Home = lazy(() => import("./Screen/Home"));
 const Login = lazy(() => import("./Screen/Login"));
 
 const OrganizationProfile = lazy(() => import("./Screen/Founder/OrganizationProfile"));
@@ -248,10 +247,16 @@ function ProtectedRoleLayout() {
 
   if (!isLogin || role !== expectedRole) {
     const requestedPath = `${pathname}${search}${hash}`;
-    return <Navigate to={`/Login?redirect=${encodeURIComponent(requestedPath)}`} replace />;
+    return <Navigate to={`/?redirect=${encodeURIComponent(requestedPath)}`} replace />;
   }
 
   return <AppLayout />;
+}
+
+// Old /Login and /home links land on the login page at "/".
+function LoginRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={`/${search}`} replace />;
 }
 
 function App() {
@@ -267,10 +272,11 @@ function App() {
       <ErrorBoundary>
         <Suspense fallback={<FullScreenLoader />}>
           <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/home" element={<Home />} />
+            {/* The login page is the home page. */}
+            <Route path="/" element={<Login />} />
+            <Route path="/home" element={<LoginRedirect />} />
             {/* <Route path="/Signup" element={<Signup />} /> */}
-            <Route path="/Login" element={<Login />} />
+            <Route path="/Login" element={<LoginRedirect />} />
             <Route path="/reset-password" element={<Login />} />
             <Route element={<ProtectedRoleLayout />}>
               <Route path="/founder/home" element={<HomeDashboard />} />
