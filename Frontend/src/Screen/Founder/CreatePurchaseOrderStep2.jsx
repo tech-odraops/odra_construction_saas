@@ -25,7 +25,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, editing = f
   const [billingDialogOpen, setBillingDialogOpen] = React.useState(false);
   const [billingSaving, setBillingSaving] = React.useState(false);
   const [billingForm, setBillingForm] = React.useState(emptyBilling);
-  const canSubmit = !saving && deliveryDate && (editing || (!optionsLoading && poNumber.trim() && vendor && deliveryAddress.trim() && billingAddressId && agreed));
+  const canSubmit = !saving && !optionsLoading && vendor && deliveryDate && (editing || (poNumber.trim() && deliveryAddress.trim() && billingAddressId && agreed));
 
   // Every purchase order is delivered to the site, so changing the vendor never changes the address.
   const changeVendor = (vendorId) => setVendor(vendorId);
@@ -86,7 +86,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, editing = f
           <DetailSection title="Order & delivery details" className="po-step__card">
             <div className="po-step__form">
               <Input size="free" required label="Purchase Order ID" disabled={editing} value={poNumber} maxLength={40} placeholder={optionsLoading ? "Loading…" : "Enter purchase order ID"} onChange={(event) => setPoNumber(event.target.value)} />
-              <Input size="free" select required label="Vendor" value={vendor} onChange={(event) => (event.target.value === NEW_OPTION ? setVendorDialogOpen(true) : changeVendor(event.target.value))} disabled={optionsLoading || editing} validationMessage={optionsLoading ? "Loading registered vendors…" : !vendors.length ? "No vendors yet. Choose “Add new vendor”." : vendor ? undefined : "Choose a registered supplier for this order"}>
+              <Input size="free" select required label="Vendor" value={vendor} onChange={(event) => (event.target.value === NEW_OPTION ? setVendorDialogOpen(true) : changeVendor(event.target.value))} disabled={optionsLoading} validationMessage={optionsLoading ? "Loading registered vendors…" : !vendors.length ? "No vendors yet. Choose “Add new vendor”." : vendor ? undefined : "Choose a registered supplier for this order"}>
                 <option value="" disabled>Select vendor</option>
                 {vendors.map((entry) => <option key={entry._id} value={entry._id}>{entry.name}</option>)}
                 <option value={NEW_OPTION}>+ Add new vendor</option>

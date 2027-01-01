@@ -18,7 +18,7 @@ const indentOf = (order) => ({
 });
 
 // Pass `item` (an indent) to create a purchase order, or `order` (a loaded open PO) to edit one.
-// The server only lets an open PO change its dates, remarks and attachments, so the rest is read-only.
+// The server only lets an open PO change its vendor, dates, remarks and attachments, so the rest is read-only.
 export default function CreatePurchaseOrder({ embedded = false, item: indent, order = null, step, onStepChange, onBack, onCreated, onUpdated }) {
   const { showPopup } = usePopup();
   const editing = Boolean(order);
@@ -43,15 +43,28 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
   const [attachments, setAttachments] = React.useState(order?.attachments || []);
   const [vendors, setVendors] = React.useState(editing ? [{ _id: idOf(order.vendorId), name: order.vendorSnapshot?.name || order.vendorId?.name || "" }] : []);
   const [billingAddresses, setBillingAddresses] = React.useState(editing ? [{ ...order.billingAddress, _id: order.billingAddress?.billingAddressId }] : []);
-  const [optionsLoading, setOptionsLoading] = React.useState(!editing);
+  const [optionsLoading, setOptionsLoading] = React.useState(true);
   const [poNumberPreview, setPoNumberPreview] = React.useState("");
   const [poNumber, setPoNumber] = React.useState(order?.poNumber || "");
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
-    // The vendor, billing address and number of an existing PO are fixed.
-    if (editing) return undefined;
     let active = true;
+    // The billing address and number of an existing PO are fixed, so only the vendors are needed.
+    if (editing) {
+      axios.get("/inventory/vendors")
+        .then(({ data }) => {
+          if (!active) return;
+          // Keeps the PO's own vendor in the list even when it is no longer active.
+          setVendors((current) => [...current, ...(data.vendors || []).filter((entry) => !current.some((own) => own._id === entry._id))]
+            .sort((a, b) => a.name.localeCompare(b.name)));
+        })
+        .catch((error) => {
+          if (active) showPopup({ variant: "error", title: "Vendors could not be loaded", message: errorMessage(error) });
+        })
+        .finally(() => { if (active) setOptionsLoading(false); });
+      return () => { active = false; };
+    }
     Promise.allSettled([
       axios.get("/inventory/vendors"),
       axios.get("/inventory/billing-addresses"),
@@ -122,6 +135,7 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     const keptIds = attachments.filter((file) => file._id).map((file) => file._id);
     const removedIds = (order.attachments || []).map((file) => file._id).filter((id) => !keptIds.includes(id));
     const body = new FormData();
+    if (vendor !== idOf(order.vendorId)) body.append("vendorId", vendor);
     body.append("deliveryDate", deliveryDate);
     body.append("expectedPaymentDate", expectedPaymentDate);
     body.append("notes", remarks.trim());

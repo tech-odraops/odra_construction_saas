@@ -42,9 +42,10 @@ const {
 } = require("./shared");
 
 const OPEN_HEADER_FIELDS = ["termsAndConditions", "paymentTerms", "sitePOC", "officePOC", "notes", "deliveryDate", "expectedPaymentDate"];
+const OPEN_FIELDS = [...OPEN_HEADER_FIELDS, "vendorId"];
 const DRAFT_FIELDS = [
-  ...OPEN_HEADER_FIELDS,
-  "items", "vendorId", "deliverTo", "deliveryAddress", "billingAddressId",
+  ...OPEN_FIELDS,
+  "items", "deliverTo", "deliveryAddress", "billingAddressId",
   "shippingCost", "additionalDiscount", "roundOff", "poNumber"
 ];
 
@@ -219,6 +220,17 @@ const applyHeaderFields = async ({ purchaseOrder, body, user, project, session }
       purchaseOrder[field] = member._id;
     }
   }
+};
+
+// An open PO must keep a vendor. A new vendor hasn't received the PO yet, so it goes back to "not sent".
+const changeOpenVendor = async ({ purchaseOrder, vendorId, organizationId, session }) => {
+  if (vendorId === undefined || idOf(vendorId) === idOf(purchaseOrder.vendorId)) return;
+  const vendor = await resolveVendor(vendorId, organizationId, session);
+  purchaseOrder.vendorId = vendor._id;
+  purchaseOrder.vendorSnapshot = vendorSnapshot(vendor);
+  purchaseOrder.vendorStatus = "not_sent";
+  purchaseOrder.sentBy = undefined;
+  purchaseOrder.sentAt = undefined;
 };
 
 const assertReadyToIssue = (purchaseOrder) => {
@@ -490,14 +502,14 @@ exports.updatePurchaseOrder = async (req, res) => {
     const result = await runInTransaction(async (session) => {
       const { purchaseOrder, location, project } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user, session);
       if (!["draft", "open"].includes(purchaseOrder.status)) fail(400, "Only draft or open purchase orders can be edited");
-      const allowed = purchaseOrder.status === "draft" ? DRAFT_FIELDS : OPEN_HEADER_FIELDS;
+      const allowed = purchaseOrder.status === "draft" ? DRAFT_FIELDS : OPEN_FIELDS;
       const blocked = DRAFT_FIELDS.filter((field) => req.body[field] !== undefined && !allowed.includes(field));
       if (blocked.length) fail(400, `These fields can't change once the purchase order is created: ${blocked.join(", ")}`);
       if (req.body.locationId !== undefined || req.body.indentId !== undefined) {
         fail(400, "The project site and indent of a purchase order can't change");
       }
       // Once goods have arrived the PO is locked, even if a return reopened it. New attachments can still be added.
-      if (removeIds.length || OPEN_HEADER_FIELDS.some((field) => req.body[field] !== undefined)) {
+      if (removeIds.length || OPEN_FIELDS.some((field) => req.body[field] !== undefined)) {
         const hasReceipt = await InventoryGoodsReceipt.exists({
           organizationId: req.user.organizationId,
           purchaseOrderId: purchaseOrder._id
@@ -514,6 +526,7 @@ exports.updatePurchaseOrder = async (req, res) => {
         }
         await applyDraftFields({ purchaseOrder, body: req.body, indent, location, user: req.user, project, session });
       } else {
+        await changeOpenVendor({ purchaseOrder, vendorId: req.body.vendorId, organizationId: req.user.organizationId, session });
         await applyHeaderFields({ purchaseOrder, body: req.body, user: req.user, project, session });
       }
 

@@ -115,7 +115,7 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
 
   const editOrder = (body) => call("updatePurchaseOrder", { params: { purchaseOrderId }, body });
 
-  await t.test("an open PO without a GRN can change its dates and remarks, not its price or vendor", async () => {
+  await t.test("an open PO without a GRN can change its dates and remarks, not its price", async () => {
     const res = await editOrder({ deliveryDate: "2026-12-22", expectedPaymentDate: "2027-01-05", notes: "Call before delivery" });
     assert.equal(res.statusCode, 200, JSON.stringify(res.body));
     const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
@@ -124,7 +124,26 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal(order.notes, "Call before delivery");
     assert.equal(order.totalAmount, 1062);
     assert.equal((await editOrder({ items: [] })).statusCode, 400);
-    assert.equal((await editOrder({ vendorId: String(vendor._id) })).statusCode, 400);
+  });
+
+  await t.test("changing the vendor of an open PO marks it as not sent again", async () => {
+    const second = await InventoryVendor.create({ organizationId: organization._id, name: "Second Vendor", phone: "9000000000", createdBy: founder._id });
+    const outsider = await InventoryVendor.create({ organizationId: new mongoose.Types.ObjectId(), name: "Outsider", createdBy: founder._id });
+    assert.equal((await call("markPurchaseOrderSent", { params: { purchaseOrderId } })).statusCode, 200);
+
+    assert.equal((await editOrder({ vendorId: String(vendor._id) })).body.purchaseOrder.vendorStatus, "sent");
+    assert.equal((await editOrder({ vendorId: "" })).statusCode, 400);
+    assert.equal((await editOrder({ vendorId: String(outsider._id) })).statusCode, 404);
+
+    const res = await editOrder({ vendorId: String(second._id) });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
+    assert.equal(String(order.vendorId), String(second._id));
+    assert.equal(order.vendorSnapshot.name, "Second Vendor");
+    assert.equal(order.vendorSnapshot.phone, "9000000000");
+    assert.equal(order.vendorStatus, "not_sent");
+    assert.equal(order.sentAt, undefined);
+    assert.equal(order.totalAmount, 1062);
   });
 
   await t.test("two GRNs saved in parallel can't exceed the PO quantity", async () => {
@@ -152,6 +171,7 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
   await t.test("an open PO with a GRN can't be edited, but files can still be added", async () => {
     assert.equal((await InventoryPurchaseOrder.findById(purchaseOrderId)).status, "open");
     assert.equal((await editOrder({ notes: "Too late" })).statusCode, 409);
+    assert.equal((await editOrder({ vendorId: String(vendor._id) })).statusCode, 409);
     assert.equal((await editOrder({ removeAttachmentIds: [String(new mongoose.Types.ObjectId())] })).statusCode, 409);
     assert.equal((await editOrder({})).statusCode, 200);
   });
