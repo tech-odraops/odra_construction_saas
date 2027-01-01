@@ -162,6 +162,8 @@ export default function Gallery() {
   const showFolders = tab === 2 && !openFolder;
   const folderId = tab === 2 ? openFolder?.folderId : undefined;
   const assetType = tab === 0 ? "image" : "file";
+  // Uploads from the Files tab go in no folder, so only the Folders tab offers one.
+  const canPickFolder = tab === 2;
   // The Files tab lists only files that are in no folder.
   const listFolderId = assetType === "file" ? folderId || "none" : undefined;
   const role = useSelector(selectRole);
@@ -338,7 +340,7 @@ export default function Gallery() {
     setUploadError("");
     setUploadFolderId(folderId || "");
     setUploadOpen(true);
-    if (assetType === "file") {
+    if (canPickFolder) {
       getFolders()
         .then(setUploadFolders)
         .catch((error) => notify("Unable to load folders", getErrorMessage(error, "Could not load folders.")));
@@ -372,7 +374,7 @@ export default function Gallery() {
       return;
     }
 
-    const folderName = assetType === "file" && [openFolder, ...uploadFolders].find((folder) => folder && folder.folderId === uploadFolderId)?.name;
+    const folderName = canPickFolder && [openFolder, ...uploadFolders].find((folder) => folder && folder.folderId === uploadFolderId)?.name;
     setUploadError("");
     setUploading(true);
     let uploaded = 0;
@@ -380,7 +382,7 @@ export default function Gallery() {
     for (const [index, file] of selectedFiles.entries()) {
       setUploadProgress(`Uploading ${index + 1} of ${selectedFiles.length}...`);
       try {
-        await uploadAsset({ file, projectId: uploadProjectId, tags, assetType, folderId: assetType === "file" ? uploadFolderId : "" });
+        await uploadAsset({ file, projectId: uploadProjectId, tags, assetType, folderId: canPickFolder ? uploadFolderId : "" });
         uploaded += 1;
       } catch (error) {
         failure = error;
@@ -852,7 +854,7 @@ export default function Gallery() {
             ))}
           </Input>
 
-          {assetType === "file" && (
+          {canPickFolder && (
             <Input
               size="free"
               label="Folder"
