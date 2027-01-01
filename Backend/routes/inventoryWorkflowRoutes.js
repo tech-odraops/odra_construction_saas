@@ -54,6 +54,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *   post:
  *     tags: [Inventory]
  *     summary: Create a material, optionally with opening stock at one location
+ *     description: With stock details, a name and unit the organization already has adds that material to the location instead of creating a second one. Its shared details (brand, item code and so on) are not changed.
  *     requestBody:
  *       required: true
  *       content:
@@ -73,7 +74,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *                       minStockLevel: { type: number, minimum: 0 }
  *                       estimatedQuantity: { type: number, minimum: 0 }
  *     responses:
- *       "201": { description: Material created; stockItem is set when stock details were sent. }
+ *       "201": { description: Material created or added to the location; stockItem is set when stock details were sent and existingMaterial is true when the organization already had the material. }
  *       "409": { description: A material with this name and unit already exists. }
  * /inventory/materials/categories:
  *   get:

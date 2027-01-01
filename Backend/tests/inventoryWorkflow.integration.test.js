@@ -194,6 +194,47 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal((await pay({ amount: "500" })).statusCode, 201);
   });
 
+  await t.test("each site has its own material list, sharing one material", async () => {
+    const otherProject = await Project.create({
+      title: "Tower B", description: "Test", status: "Ongoing", startDate: new Date(),
+      contractor: founder._id, organizationId: organization._id
+    });
+    const siteB = await ensureProjectLocation(otherProject, { userId: founder._id });
+    const add = (location, body) => call("createMaterial", {
+      body: { name: "Cement", unit: "bag", ...body, stock: { locationId: String(location._id), ...body.stock } }
+    });
+    const list = async (location) => (await call("getLocationInventory", {
+      params: { locationId: String(location._id) }, query: { stockedOnly: "true" }
+    })).body.items.filter((item) => item.materialId.name === "Cement");
+
+    const first = await add(site, { brand: "UltraTech", stock: { openingQuantity: 20, unitPrice: 400, minStockLevel: 5 } });
+    assert.equal(first.statusCode, 201, JSON.stringify(first.body));
+    assert.equal(first.body.existingMaterial, false);
+    assert.equal((await list(siteB)).length, 0);
+
+    const second = await add(siteB, { name: " cement", unit: "Bag", brand: "Other", stock: { openingQuantity: 3, unitPrice: 450, minStockLevel: 1 } });
+    assert.equal(second.statusCode, 201, JSON.stringify(second.body));
+    assert.equal(second.body.existingMaterial, true);
+    assert.equal(String(second.body.material._id), String(first.body.material._id));
+    assert.equal(second.body.material.brand, "UltraTech");
+
+    const pick = ([row]) => [row.availableQuantity, row.pricePerUnit, row.minStockLevel];
+    assert.deepEqual(pick(await list(site)), [20, 400, 5]);
+    assert.deepEqual(pick(await list(siteB)), [3, 450, 1]);
+
+    const repeat = await add(siteB, { stock: { openingQuantity: 9, unitPrice: 1 } });
+    assert.equal(repeat.statusCode, 409);
+    assert.match(repeat.body.message, /already in this inventory/);
+    assert.deepEqual(pick(await list(siteB)), [3, 450, 1]);
+
+    // Without a location this only adds to the company's materials, so a duplicate is still refused.
+    assert.equal((await call("createMaterial", { body: { name: "Cement", unit: "bag" } })).statusCode, 409);
+
+    // Indents still offer materials the site has never held.
+    const all = await call("getLocationInventory", { params: { locationId: String(siteB._id) } });
+    assert.ok(all.body.items.some((item) => item.materialId.name === "Sand"));
+  });
+
   await t.test("two parallel stock uses can't take more than is available", async () => {
     const use = () => call("useStock", {
       params: { locationId: String(site._id) },

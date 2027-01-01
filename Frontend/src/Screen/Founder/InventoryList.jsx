@@ -97,7 +97,8 @@ export default function InventoryList({
 
   const loadInventory = useCallback(async (locationId) => {
     const [inventoryResponse, transferResponse] = await Promise.all([
-      axios.get(`/inventory/locations/${locationId}/inventory`),
+      // Only materials added, delivered or transferred here; each site keeps its own list.
+      axios.get(`/inventory/locations/${locationId}/inventory?stockedOnly=true`),
       axios.get(`/inventory/transfers?locationId=${encodeURIComponent(locationId)}`)
     ]);
     setInventory((inventoryResponse.data.items || []).map(stockRowView));
