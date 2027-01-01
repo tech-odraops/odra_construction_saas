@@ -88,7 +88,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
     required
   />
   ```
-- `suggestions`: draws the select chevron on a text input whose screen shows its own suggestion list, such as Labour type (`LabourTypeField.jsx`). It only adds the arrow; the screen renders the list and the combobox attributes.
+- `suggestions`: draws the select chevron on a text input whose screen shows its own suggestion list, such as Labour type and material Category (`SuggestionField.jsx`). It only adds the arrow; the screen renders the list and the combobox attributes.
 - `suffix`: short text shown inside the field after the value, such as a unit (`suffix="set"`). It is decorative (`aria-hidden`), so put the unit in the label or `aria-label` too. Not shown on textareas.
 
 ### Icon
