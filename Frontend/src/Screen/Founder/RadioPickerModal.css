@@ -1,6 +1,16 @@
-/* Smaller than the default dialog title so "Select Mode of Payment" stays on one line. */
-.radio-picker-modal .dialog-modal__title {
-  font-size: var(--font-h6-font-size);
+/* Long lists scroll between the title and the buttons, so Confirm stays visible on short screens. */
+.radio-picker-dialog[open] {
+  display: flex;
+}
+
+.radio-picker-dialog .dialog-atom__panel {
+  flex: 1;
+  min-width: 0;
+}
+
+.radio-picker-dialog .dialog-atom__body {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .radio-picker {

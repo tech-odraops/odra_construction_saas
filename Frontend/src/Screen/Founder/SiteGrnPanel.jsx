@@ -290,7 +290,7 @@ export default function SiteGrnPanel({ locationId, createTrigger = 0, onDetailOp
       </DetailSection>
       <RadioPickerModal
         open={paymentPickerOpen}
-        title="Select"
+        title="Record payment"
         options={PAYMENT_OPTIONS}
         onClose={() => setPaymentPickerOpen(false)}
         onConfirm={(kind) => { setPaymentPickerOpen(false); setRecordingKind(kind); }}
