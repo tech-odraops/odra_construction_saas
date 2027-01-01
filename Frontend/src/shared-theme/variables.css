@@ -104,9 +104,9 @@
   --font-list-item-card-value-line-height: 1.35rem;
   --font-list-item-card-value-mobile-font-size: 0.8125rem;
   --font-list-item-card-value-mobile-line-height: 1.15rem;
-  --font-login-text-font-size: 1rem;
+  --font-login-text-font-size: 0.83rem;
   --font-login-text-line-height: 1.5;
-  --font-login-title-font-size: 2.125rem;
+  --font-login-title-font-size: 1.28rem;
   --font-login-title-letter-spacing: -0.02em;
   --font-login-title-line-height: 1.15;
   --font-navbar-avatar-mobile-font-size: 1rem;
@@ -268,8 +268,8 @@
   --login-form-column-width: 46%;
   --login-form-max-width: 26.25rem;
   --login-label-center: 0.46875rem;
-  --login-logo-width: 10.5rem;
-  --login-mobile-logo-width: 8.25rem;
+  --login-logo-width: 7rem;
+  --login-mobile-logo-width: 6.25rem;
   --login-mobile-padding-block: 1.25rem;
   --login-mobile-padding-inline: 1.5rem;
   --login-mobile-sketch-height: 11.875rem;

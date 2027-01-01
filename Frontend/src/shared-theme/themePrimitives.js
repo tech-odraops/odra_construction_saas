@@ -164,10 +164,10 @@ export const fontSizing = {
   detailLabelMobileFontSize: "0.6875rem",
   formStepHeaderTitleMobileFontSize: "1.3rem",
   navbarAvatarMobileFontSize: "1rem",
-  loginTitleFontSize: "2.125rem",
+  loginTitleFontSize: "1.28rem",
   loginTitleLineHeight: "1.15",
   loginTitleLetterSpacing: "-0.02em",
-  loginTextFontSize: "1rem",
+  loginTextFontSize: "0.83rem",
   loginTextLineHeight: "1.5",
 };
 
@@ -480,8 +480,8 @@ export const sizing = {
   loginSectionGap: "1.75rem",
   loginFieldGap: "1.25rem",
   loginTitleGap: "0.5rem",
-  loginLogoWidth: "10.5rem",
-  loginMobileLogoWidth: "8.25rem",
+  loginLogoWidth: "7rem",
+  loginMobileLogoWidth: "6.25rem",
   loginMobileSketchHeight: "11.875rem",
   loginSketchPosition: "50% 56%",
   loginBadgeSize: "4rem",
