@@ -52,6 +52,7 @@ const INDENT_EVENT_MESSAGES = {
   deleted: "An indent was deleted.",
   purchase_order_created: "A purchase order was created for an indent.",
   purchase_order_cancelled: "A purchase order for an indent was cancelled.",
+  purchase_order_updated: "A purchase order for an indent was changed.",
   purchase_order_closed: "A purchase order for an indent was closed.",
   transfer_requested: "A transfer was requested for an indent.",
   transfer_ordered: "A transfer order was created for an indent.",

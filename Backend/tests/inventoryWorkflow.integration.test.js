@@ -113,6 +113,101 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
   const purchaseOrderId = String(poRes.body.purchaseOrder._id);
   assert.equal(poRes.body.purchaseOrder.totalAmount, 1062);
 
+  const editOrder = (body) => call("updatePurchaseOrder", { params: { purchaseOrderId }, body });
+
+  await t.test("an open PO without a GRN can change its dates and remarks", async () => {
+    const res = await editOrder({ deliveryDate: "2026-12-22", expectedPaymentDate: "2027-01-05", notes: "Call before delivery" });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
+    assert.equal(order.deliveryDate.toISOString().slice(0, 10), "2026-12-22");
+    assert.equal(order.expectedPaymentDate.toISOString().slice(0, 10), "2027-01-05");
+    assert.equal(order.notes, "Call before delivery");
+    assert.equal(order.totalAmount, 1062);
+    assert.equal((await editOrder({ items: [] })).statusCode, 400);
+  });
+
+  await t.test("changing the vendor of an open PO marks it as not sent again", async () => {
+    const second = await InventoryVendor.create({ organizationId: organization._id, name: "Second Vendor", phone: "9000000000", createdBy: founder._id });
+    const outsider = await InventoryVendor.create({ organizationId: new mongoose.Types.ObjectId(), name: "Outsider", createdBy: founder._id });
+    assert.equal((await call("markPurchaseOrderSent", { params: { purchaseOrderId } })).statusCode, 200);
+
+    assert.equal((await editOrder({ vendorId: String(vendor._id) })).body.purchaseOrder.vendorStatus, "sent");
+    assert.equal((await editOrder({ vendorId: "" })).statusCode, 400);
+    assert.equal((await editOrder({ vendorId: String(outsider._id) })).statusCode, 404);
+
+    const res = await editOrder({ vendorId: String(second._id) });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
+    assert.equal(String(order.vendorId), String(second._id));
+    assert.equal(order.vendorSnapshot.name, "Second Vendor");
+    assert.equal(order.vendorSnapshot.phone, "9000000000");
+    assert.equal(order.vendorStatus, "not_sent");
+    assert.equal(order.sentAt, undefined);
+    assert.equal(order.totalAmount, 1062);
+  });
+
+  await t.test("quantity and price of an open PO can change within what the indent needs", async () => {
+    const line = (orderedQuantity, unitPrice, more = {}) => ({ items: [{ materialId: String(material._id), orderedQuantity, unitPrice, ...more }] });
+    await call("markPurchaseOrderSent", { params: { purchaseOrderId } });
+
+    const res = await editOrder(line(4, 50));
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    assert.equal(res.body.purchaseOrder.totalAmount, 212.4);
+    assert.equal(res.body.purchaseOrder.vendorStatus, "not_sent");
+    let indent = await InventoryIndent.findById(indentId);
+    assert.equal(indent.items[0].allocatedQuantity, 4);
+    assert.equal(indent.items[0].approvedQuantity, 4);
+    assert.equal(indent.fulfilmentStatus, "partially_fulfilled");
+
+    for (const body of [line(11, 50), line(0, 50), line(4, ""), line(4, 50, { gstRate: 7 }), { items: [{ materialId: String(new mongoose.Types.ObjectId()), orderedQuantity: 4, unitPrice: 50 }] }]) {
+      assert.equal((await editOrder(body)).statusCode, 400, JSON.stringify(body));
+    }
+    indent = await InventoryIndent.findById(indentId);
+    assert.equal(indent.items[0].allocatedQuantity, 4);
+
+    await InventoryIndent.updateOne({ _id: indentId }, { status: "closed", closeReason: "manual" });
+    assert.equal((await editOrder(line(5, 50))).statusCode, 400);
+    await InventoryIndent.updateOne({ _id: indentId }, { status: "open", closeReason: null });
+
+    // As multipart text, and back to the full quantity.
+    const back = await editOrder({ items: JSON.stringify(line(10, 100).items) });
+    assert.equal(back.statusCode, 200, JSON.stringify(back.body));
+    assert.equal(back.body.purchaseOrder.totalAmount, 1062);
+    indent = await InventoryIndent.findById(indentId);
+    assert.equal(indent.items[0].allocatedQuantity, 10);
+    assert.equal(indent.fulfilmentStatus, "fulfilled");
+  });
+
+  await t.test("discount, GST, addresses, charges and number of an open PO can change", async () => {
+    const billing = await Organization.findByIdAndUpdate(organization._id, { $push: { billingAddresses: { label: "Branch", address: "2 Side Road", gstin: "" } } }, { new: true });
+    const original = await InventoryPurchaseOrder.findById(purchaseOrderId);
+    await call("markPurchaseOrderSent", { params: { purchaseOrderId } });
+    const res = await editOrder({
+      items: JSON.stringify([{ materialId: String(material._id), orderedQuantity: 10, unitPrice: 100, discountPercent: 0, gstRate: 5 }]),
+      additionalDiscount: "50.5", roundOff: "true", deliveryAddress: "Gate 2", billingAddressId: String(billing.billingAddresses[1]._id), poNumber: "MY-PO-1"
+    });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    const order = res.body.purchaseOrder;
+    assert.equal(order.totalAmount, 1000); // 1050 - 50.5 = 999.5
+    assert.equal(order.deliveryAddress, "Gate 2");
+    assert.equal(order.billingAddress.address, "2 Side Road");
+    assert.equal(order.poNumber, "MY-PO-1");
+    assert.equal(order.vendorStatus, "not_sent");
+
+    const other = await InventoryPurchaseOrder.create({ organizationId: organization._id, poNumber: "TAKEN", financialYear: original.financialYear, locationId: site._id, createdBy: founder._id });
+    assert.equal((await editOrder({ poNumber: "TAKEN" })).statusCode, 409);
+    await other.deleteOne();
+    for (const body of [{ poNumber: " " }, { deliveryDate: "" }, { billingAddressId: "" }, { additionalDiscount: 5000 }]) {
+      assert.equal((await editOrder(body)).statusCode, 400, JSON.stringify(body));
+    }
+    // Dates and remarks alone don't ask for the PO to be sent again.
+    await call("markPurchaseOrderSent", { params: { purchaseOrderId } });
+    assert.equal((await editOrder({ notes: "Ring first" })).body.purchaseOrder.vendorStatus, "sent");
+
+    const back = await editOrder({ items: [{ materialId: String(material._id), orderedQuantity: 10, unitPrice: 100, discountPercent: 10, gstRate: 18 }], additionalDiscount: 0, roundOff: false });
+    assert.equal(back.body.purchaseOrder.totalAmount, 1062);
+  });
+
   await t.test("two GRNs saved in parallel can't exceed the PO quantity", async () => {
     const grn = () => call("createGoodsReceipt", {
       body: {
@@ -135,6 +230,15 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal(movements.length, 1);
   });
 
+  await t.test("an open PO with a GRN can't be edited, but files can still be added", async () => {
+    assert.equal((await InventoryPurchaseOrder.findById(purchaseOrderId)).status, "open");
+    assert.equal((await editOrder({ notes: "Too late" })).statusCode, 409);
+    assert.equal((await editOrder({ vendorId: String(vendor._id) })).statusCode, 409);
+    assert.equal((await editOrder({ items: [{ materialId: String(material._id), orderedQuantity: 8, unitPrice: 1 }] })).statusCode, 409);
+    assert.equal((await editOrder({ removeAttachmentIds: [String(new mongoose.Types.ObjectId())] })).statusCode, 409);
+    assert.equal((await editOrder({})).statusCode, 200);
+  });
+
   await t.test("the last GRN closes the PO and the indent", async () => {
     const res = await call("createGoodsReceipt", {
       body: { purchaseOrderId, receivedDate: "2026-12-05", items: [{ materialId: String(material._id), receivedQuantity: 4 }] }
@@ -142,6 +246,7 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal(res.statusCode, 201, JSON.stringify(res.body));
     const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
     assert.equal(order.status, "closed");
+    assert.equal((await editOrder({ notes: "Too late" })).statusCode, 400);
     const indent = await InventoryIndent.findById(indentId);
     assert.equal(indent.status, "closed");
     assert.equal(indent.items[0].deliveredQuantity, 10);
@@ -159,6 +264,7 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
     assert.equal(order.status, "open");
     assert.equal(order.items[0].receivedQuantity, 8);
+    assert.equal((await editOrder({ notes: "Too late" })).statusCode, 409);
     const indent = await InventoryIndent.findById(indentId);
     assert.equal(indent.status, "open");
     assert.equal(indent.items[0].deliveredQuantity, 8);
