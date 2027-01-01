@@ -118,7 +118,7 @@ export default function TransferDetail({ embedded = false, transferId, selectedL
   return <Box className={`transfer-detail${embedded ? " transfer-detail--embedded" : ""}`}>
     <div className="transfer-detail__inner">
       <div className="transfer-detail__header">
-        <RoundIconButton icon="arrow-back" aria-label="Back to transfer requests" disabled={saving} onClick={onBack} />
+        <RoundIconButton icon="arrow-back" aria-label="Back to transfers" disabled={saving} onClick={onBack} />
         <Typography className="transfer-detail__code">ST ID : {transferCode}</Typography>
         <Box sx={{ flex: 1 }} />
         {transfer && <Chip
