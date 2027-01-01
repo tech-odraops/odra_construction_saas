@@ -282,6 +282,48 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.ok(all.body.items.some((item) => item.materialId.name === "Sand"));
   });
 
+  await t.test("transfer actions return the site and people names", async () => {
+    const sender = await Project.create({
+      title: "Tower C",
+      description: "Test",
+      status: "Ongoing",
+      startDate: new Date(),
+      contractor: founder._id,
+      organizationId: organization._id
+    });
+    const source = await ensureProjectLocation(sender, { userId: founder._id });
+    const added = await call("createMaterial", {
+      body: { name: "Bricks", unit: "nos", stock: { locationId: String(source._id), openingQuantity: 20, unitPrice: 8 } }
+    });
+    assert.equal(added.statusCode, 201, JSON.stringify(added.body));
+    const items = [{ materialId: String(added.body.material._id), quantity: 5 }];
+    const request = async () => {
+      const res = await call("createTransfer", {
+        body: { kind: "request", sourceLocationId: String(source._id), destinationLocationId: String(site._id), items }
+      });
+      assert.equal(res.statusCode, 201, JSON.stringify(res.body));
+      return String(res.body.transfer._id);
+    };
+    const run = async (action, transferId, body = {}) => {
+      const res = await call(action, { params: { transferId }, body });
+      assert.equal(res.statusCode, 200, `${action}: ${JSON.stringify(res.body)}`);
+      const transfer = JSON.parse(JSON.stringify(res.body.transfer));
+      assert.equal(transfer.sourceLocationId.name, source.name, action);
+      assert.equal(transfer.destinationLocationId.name, site.name, action);
+      assert.equal(transfer.requestedBy.name, "Founder", action);
+      return transfer;
+    };
+
+    const transferId = await request();
+    assert.equal((await run("approveTransfer", transferId)).status, "approved");
+    assert.equal((await run("dispatchTransfer", transferId)).status, "in_transit");
+    const received = await run("receiveTransfer", transferId, { items });
+    assert.equal(received.status, "received");
+    assert.equal(received.receivedBy.name, "Founder");
+    assert.equal((await run("rejectTransfer", await request())).status, "rejected");
+    assert.equal((await run("cancelTransfer", await request())).status, "cancelled");
+  });
+
   await t.test("two parallel stock uses can't take more than is available", async () => {
     const use = () => call("useStock", {
       params: { locationId: String(site._id) },

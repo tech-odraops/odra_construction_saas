@@ -182,6 +182,14 @@ const loadTransferIndent = (transfer, user, session) => {
 const transferLines = (transfer) =>
   transfer.items.map((item) => ({ materialId: item.materialId, quantity: item.requestedQuantity }));
 
+// Site and people names for the transfer screen. Call it last: it replaces the ids on the document.
+const populateTransfer = (transfer) => transfer.populate([
+  { path: "sourceLocationId", select: "name type projectId" },
+  { path: "destinationLocationId", select: "name type projectId" },
+  { path: "requestedBy approvedBy rejectedBy cancelledBy dispatchedBy receivedBy", select: "name" },
+  { path: "indentId", select: "indentNumber status" }
+]);
+
 const emitTransferIndent = async (req, transfer, indent, action) => {
   if (!indent) return;
   const destination = await InventoryLocation.findOne({
@@ -281,12 +289,7 @@ exports.getTransfer = async (req, res) => {
     if (sourceAccess.error && destinationAccess.error) {
       return sendError(res, 403, "You are not authorized to access this transfer");
     }
-    await transfer.populate([
-      { path: "sourceLocationId", select: "name type projectId" },
-      { path: "destinationLocationId", select: "name type projectId" },
-      { path: "requestedBy approvedBy rejectedBy cancelledBy dispatchedBy receivedBy", select: "name" },
-      { path: "indentId", select: "indentNumber status" }
-    ]);
+    await populateTransfer(transfer);
     return res.status(200).json({
       success: true,
       transfer,
@@ -316,6 +319,7 @@ exports.approveTransfer = async (req, res) => {
       return { transfer: current, indent: linkedIndent };
     });
     await emitTransferIndent(req, transfer, indent, "transfer_approved");
+    await populateTransfer(transfer);
     return res.status(200).json({ success: true, transfer });
   } catch (error) {
     return handleError(res, error);
@@ -340,6 +344,7 @@ exports.rejectTransfer = async (req, res) => {
       return { transfer: current, indent: linkedIndent };
     });
     await emitTransferIndent(req, transfer, indent, "transfer_rejected");
+    await populateTransfer(transfer);
     return res.status(200).json({ success: true, transfer });
   } catch (error) {
     return handleError(res, error);
@@ -377,6 +382,7 @@ exports.cancelTransfer = async (req, res) => {
       return { transfer: current, indent: linkedIndent };
     });
     await emitTransferIndent(req, transfer, indent, "transfer_cancelled");
+    await populateTransfer(transfer);
     return res.status(200).json({ success: true, transfer });
   } catch (error) {
     return handleError(res, error);
@@ -470,6 +476,7 @@ exports.dispatchTransfer = async (req, res) => {
       return { transfer, location: source.location, rows };
     });
     emitStockUpdate(req, result.location, result.rows);
+    await populateTransfer(result.transfer);
     return res.status(200).json({ success: true, transfer: result.transfer });
   } catch (error) {
     return handleError(res, error);
@@ -535,6 +542,7 @@ exports.receiveTransfer = async (req, res) => {
     });
     if (result.indent) emitIndentUpdate(req, result.location, result.indent, "transfer_received");
     emitStockUpdate(req, result.location, result.rows, { added: true });
+    await populateTransfer(result.transfer);
     return res.status(200).json({ success: true, transfer: result.transfer });
   } catch (error) {
     return handleError(res, error);
