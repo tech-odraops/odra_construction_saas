@@ -496,6 +496,14 @@ exports.updatePurchaseOrder = async (req, res) => {
       if (req.body.locationId !== undefined || req.body.indentId !== undefined) {
         fail(400, "The project site and indent of a purchase order can't change");
       }
+      // Once goods have arrived the PO is locked, even if a return reopened it. New attachments can still be added.
+      if (removeIds.length || OPEN_HEADER_FIELDS.some((field) => req.body[field] !== undefined)) {
+        const hasReceipt = await InventoryGoodsReceipt.exists({
+          organizationId: req.user.organizationId,
+          purchaseOrderId: purchaseOrder._id
+        }).session(session);
+        if (hasReceipt) fail(409, "This purchase order has a GRN, so it can't be edited");
+      }
 
       if (purchaseOrder.status === "draft") {
         const indent = await loadLinkedIndent(purchaseOrder, req.user, session);

@@ -7,34 +7,50 @@ import CreatePurchaseOrderStep2 from "./CreatePurchaseOrderStep2";
 const idOf = (value) => (value && typeof value === "object" ? value._id : value);
 const errorMessage = (error) => error?.response?.data?.message || error?.message || "Please try again.";
 
-export default function CreatePurchaseOrder({ embedded = false, item, step, onStepChange, onBack, onCreated }) {
+const dateInput = (value) => (value ? String(value).slice(0, 10) : "");
+const capitalize = (value) => (value ? value[0].toUpperCase() + value.slice(1) : "");
+
+// The form header shows the indent; when editing, it comes from the purchase order.
+const indentOf = (order) => ({
+  id: order.indentId?.indentNumber || "Not linked",
+  status: capitalize(order.indentId?.status),
+  locationId: order.locationId
+});
+
+// Pass `item` (an indent) to create a purchase order, or `order` (a loaded open PO) to edit one.
+// The server only lets an open PO change its dates, remarks and attachments, so the rest is read-only.
+export default function CreatePurchaseOrder({ embedded = false, item: indent, order = null, step, onStepChange, onBack, onCreated, onUpdated }) {
   const { showPopup } = usePopup();
-  const firstItem = item.items?.[0];
-  const remainingQuantity = firstItem
+  const editing = Boolean(order);
+  const item = editing ? indentOf(order) : indent;
+  const firstItem = editing ? order.items?.[0] : item.items?.[0];
+  const remainingQuantity = firstItem && !editing
     ? Math.max(0, firstItem.requestedQuantity - (firstItem.allocatedQuantity || 0) - (firstItem.deliveredQuantity || 0))
     : 0;
-  const [quantity, setQuantity] = React.useState(String(remainingQuantity));
-  const [unitPrice, setUnitPrice] = React.useState("");
-  const [discount, setDiscount] = React.useState("");
-  const [taxRate, setTaxRate] = React.useState("0");
-  const [additionalDiscount, setAdditionalDiscount] = React.useState("0");
-  const [roundOff, setRoundOff] = React.useState(false);
-  const [vendor, setVendor] = React.useState("");
-  const [deliveryDate, setDeliveryDate] = React.useState("");
-  const [expectedPaymentDate, setExpectedPaymentDate] = React.useState("");
-  const [deliveryAddress, setDeliveryAddress] = React.useState(item.locationId?.address || "");
-  const [billingAddressId, setBillingAddressId] = React.useState("");
-  const [remarks, setRemarks] = React.useState("");
-  const [agreed, setAgreed] = React.useState(false);
-  const [attachments, setAttachments] = React.useState([]);
-  const [vendors, setVendors] = React.useState([]);
-  const [billingAddresses, setBillingAddresses] = React.useState([]);
-  const [optionsLoading, setOptionsLoading] = React.useState(true);
+  const [quantity, setQuantity] = React.useState(String(editing ? firstItem?.orderedQuantity ?? "" : remainingQuantity));
+  const [unitPrice, setUnitPrice] = React.useState(String(order?.items?.[0]?.unitPrice ?? ""));
+  const [discount, setDiscount] = React.useState(String(order?.items?.[0]?.discountPercent ?? ""));
+  const [taxRate, setTaxRate] = React.useState(String(order?.items?.[0]?.gstRate ?? 0));
+  const [additionalDiscount, setAdditionalDiscount] = React.useState(String(order?.additionalDiscount ?? 0));
+  const [roundOff, setRoundOff] = React.useState(Boolean(order?.roundOff));
+  const [vendor, setVendor] = React.useState(idOf(order?.vendorId) || "");
+  const [deliveryDate, setDeliveryDate] = React.useState(dateInput(order?.deliveryDate));
+  const [expectedPaymentDate, setExpectedPaymentDate] = React.useState(dateInput(order?.expectedPaymentDate));
+  const [deliveryAddress, setDeliveryAddress] = React.useState(editing ? order.deliveryAddress || "" : item.locationId?.address || "");
+  const [billingAddressId, setBillingAddressId] = React.useState(order?.billingAddress?.billingAddressId || "");
+  const [remarks, setRemarks] = React.useState(order?.notes || "");
+  const [agreed, setAgreed] = React.useState(editing);
+  const [attachments, setAttachments] = React.useState(order?.attachments || []);
+  const [vendors, setVendors] = React.useState(editing ? [{ _id: idOf(order.vendorId), name: order.vendorSnapshot?.name || order.vendorId?.name || "" }] : []);
+  const [billingAddresses, setBillingAddresses] = React.useState(editing ? [{ ...order.billingAddress, _id: order.billingAddress?.billingAddressId }] : []);
+  const [optionsLoading, setOptionsLoading] = React.useState(!editing);
   const [poNumberPreview, setPoNumberPreview] = React.useState("");
-  const [poNumber, setPoNumber] = React.useState("");
+  const [poNumber, setPoNumber] = React.useState(order?.poNumber || "");
   const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
+    // The vendor, billing address and number of an existing PO are fixed.
+    if (editing) return undefined;
     let active = true;
     Promise.allSettled([
       axios.get("/inventory/vendors"),
@@ -59,15 +75,23 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
       setOptionsLoading(false);
     });
     return () => { active = false; };
-  }, [showPopup]);
+  }, [editing, showPopup]);
 
+  // An existing PO shows the totals the server saved.
+  const totals = editing ? {
+    subtotal: order.subtotal,
+    taxable: order.totalTaxableValue,
+    tax: order.taxAmount,
+    discount: order.totalDiscount + order.additionalDiscount,
+    amount: order.totalAmount
+  } : null;
   const qty = Number(quantity) || 0;
   const price = Number(unitPrice) || 0;
   const discountPct = Math.min(100, Math.max(0, Number(discount) || 0));
   const taxable = Math.max(0, qty * price * (1 - discountPct / 100));
   const tax = taxable * (Number(taxRate) || 0) / 100;
   const orderAmount = Math.max(0, taxable + tax - (Number(additionalDiscount) || 0));
-  const lineValid = Boolean(firstItem) && qty > 0 && qty <= remainingQuantity && unitPrice !== "" && Number(unitPrice) >= 0;
+  const lineValid = editing || Boolean(firstItem) && qty > 0 && qty <= remainingQuantity && unitPrice !== "" && Number(unitPrice) >= 0;
 
   const createVendor = async (vendorDetails) => {
     try {
@@ -90,6 +114,29 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
     } catch (error) {
       showPopup({ variant: "error", title: "Billing address could not be added", message: errorMessage(error) });
       return null;
+    }
+  };
+
+  const saveChanges = async () => {
+    if (saving) return;
+    const keptIds = attachments.filter((file) => file._id).map((file) => file._id);
+    const removedIds = (order.attachments || []).map((file) => file._id).filter((id) => !keptIds.includes(id));
+    const body = new FormData();
+    body.append("deliveryDate", deliveryDate);
+    body.append("expectedPaymentDate", expectedPaymentDate);
+    body.append("notes", remarks.trim());
+    if (removedIds.length) body.append("removeAttachmentIds", JSON.stringify(removedIds));
+    attachments.filter((file) => !file._id).forEach((file) => body.append("attachments", file));
+
+    setSaving(true);
+    try {
+      await axios.patch(`/inventory/purchase-orders/${encodeURIComponent(order._id)}`, body);
+      showPopup({ variant: "success", title: "Purchase order updated", message: `Your changes to ${order.poNumber} are saved.` });
+      await onUpdated?.();
+    } catch (error) {
+      showPopup({ variant: "error", title: "Purchase order could not be updated", message: errorMessage(error) });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -154,13 +201,13 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
   if (step === 2) {
     return <CreatePurchaseOrderStep2
       embedded={embedded}
+      editing={editing}
       item={item}
-      firstItem={firstItem}
-      quantity={qty}
-      orderAmount={roundOff ? Math.round(orderAmount) : orderAmount}
-      tax={tax}
-      discountAmount={qty * price * discountPct / 100 + (Number(additionalDiscount) || 0)}
-      subtotal={qty * price}
+      lines={editing ? order.items : [{ ...firstItem, orderedQuantity: qty }]}
+      orderAmount={totals?.amount ?? (roundOff ? Math.round(orderAmount) : orderAmount)}
+      tax={totals?.tax ?? tax}
+      discountAmount={totals?.discount ?? qty * price * discountPct / 100 + (Number(additionalDiscount) || 0)}
+      subtotal={totals?.subtotal ?? qty * price}
       poNumber={poNumber}
       setPoNumber={setPoNumber}
       vendor={vendor}
@@ -185,10 +232,10 @@ export default function CreatePurchaseOrder({ embedded = false, item, step, onSt
       setAgreed={setAgreed}
       attachments={attachments}
       setAttachments={setAttachments}
-      onSubmit={submitPurchaseOrder}
+      onSubmit={editing ? saveChanges : submitPurchaseOrder}
       onBack={onBack}
     />;
   }
 
-  return <CreatePurchaseOrderStep1 embedded={embedded} item={item} firstItem={firstItem} remainingQuantity={remainingQuantity} canContinue={lineValid} quantity={quantity} setQuantity={setQuantity} unitPrice={unitPrice} setUnitPrice={setUnitPrice} discount={discount} setDiscount={setDiscount} taxRate={taxRate} setTaxRate={setTaxRate} additionalDiscount={additionalDiscount} setAdditionalDiscount={setAdditionalDiscount} roundOff={roundOff} setRoundOff={setRoundOff} taxable={taxable} tax={tax} orderAmount={orderAmount} onBack={onBack} onNext={() => onStepChange(2)} />;
+  return <CreatePurchaseOrderStep1 embedded={embedded} editing={editing} extraLines={editing ? order.items.slice(1) : []} item={item} firstItem={firstItem} remainingQuantity={remainingQuantity} canContinue={lineValid} quantity={quantity} setQuantity={setQuantity} unitPrice={unitPrice} setUnitPrice={setUnitPrice} discount={discount} setDiscount={setDiscount} taxRate={taxRate} setTaxRate={setTaxRate} additionalDiscount={additionalDiscount} setAdditionalDiscount={setAdditionalDiscount} roundOff={roundOff} setRoundOff={setRoundOff} taxable={totals?.taxable ?? taxable} tax={totals?.tax ?? tax} orderAmount={totals?.amount ?? orderAmount} onBack={onBack} onNext={() => onStepChange(2)} />;
 }

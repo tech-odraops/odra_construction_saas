@@ -683,7 +683,7 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *       "200": { description: "Purchase order, goodsReceipts and the organization's brandColor (hex or null)." }
  *   patch:
  *     tags: [Inventory]
- *     summary: Edit a draft, or only header text fields of an open PO
+ *     summary: Edit a draft, or only header text fields of an open PO that has no GRN (attachments can still be added after a GRN)
  *     description: "Open POs accept termsAndConditions, paymentTerms, sitePOC, officePOC, notes, deliveryDate and expectedPaymentDate, plus attachment changes."
  *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
  *     requestBody:

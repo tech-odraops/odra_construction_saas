@@ -16,7 +16,7 @@ const ATTACHMENT_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,
 const emptyVendor = { name: "", contactName: "", email: "", phone: "", address: "" };
 const emptyBilling = { label: "", address: "", gstin: "" };
 
-export default function CreatePurchaseOrderStep2({ embedded = false, item, firstItem, quantity, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
+export default function CreatePurchaseOrderStep2({ embedded = false, editing = false, item, lines, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
   const fileInputRef = React.useRef(null);
   const selectedVendor = vendors.find((entry) => entry._id === vendor);
   const [vendorDialogOpen, setVendorDialogOpen] = React.useState(false);
@@ -25,7 +25,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
   const [billingDialogOpen, setBillingDialogOpen] = React.useState(false);
   const [billingSaving, setBillingSaving] = React.useState(false);
   const [billingForm, setBillingForm] = React.useState(emptyBilling);
-  const canSubmit = !saving && !optionsLoading && poNumber.trim() && vendor && deliveryDate && deliveryAddress.trim() && billingAddressId && agreed;
+  const canSubmit = !saving && deliveryDate && (editing || (!optionsLoading && poNumber.trim() && vendor && deliveryAddress.trim() && billingAddressId && agreed));
 
   // Every purchase order is delivered to the site, so changing the vendor never changes the address.
   const changeVendor = (vendorId) => setVendor(vendorId);
@@ -73,7 +73,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
   return (
     <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
       <div className="po-step__inner">
-        <FormStepHeader step="step 2 of 2" title="Add details of Order" backLabel="Back to purchase order details" backDisabled={saving} onBack={onBack} />
+        <FormStepHeader step="step 2 of 2" title={editing ? "Edit details of Order" : "Add details of Order"} backLabel="Back to purchase order details" backDisabled={saving} onBack={onBack} />
 
         <div className="po-step__indent-bar">
           <span className="po-step__muted">Linked Indent</span>
@@ -85,8 +85,8 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
         <div className="po-step__grid">
           <DetailSection title="Order & delivery details" className="po-step__card">
             <div className="po-step__form">
-              <Input size="free" required label="Purchase Order ID" value={poNumber} maxLength={40} placeholder={optionsLoading ? "Loading…" : "Enter purchase order ID"} onChange={(event) => setPoNumber(event.target.value)} />
-              <Input size="free" select required label="Vendor" value={vendor} onChange={(event) => (event.target.value === NEW_OPTION ? setVendorDialogOpen(true) : changeVendor(event.target.value))} disabled={optionsLoading} validationMessage={optionsLoading ? "Loading registered vendors…" : !vendors.length ? "No vendors yet. Choose “Add new vendor”." : vendor ? undefined : "Choose a registered supplier for this order"}>
+              <Input size="free" required label="Purchase Order ID" disabled={editing} value={poNumber} maxLength={40} placeholder={optionsLoading ? "Loading…" : "Enter purchase order ID"} onChange={(event) => setPoNumber(event.target.value)} />
+              <Input size="free" select required label="Vendor" value={vendor} onChange={(event) => (event.target.value === NEW_OPTION ? setVendorDialogOpen(true) : changeVendor(event.target.value))} disabled={optionsLoading || editing} validationMessage={optionsLoading ? "Loading registered vendors…" : !vendors.length ? "No vendors yet. Choose “Add new vendor”." : vendor ? undefined : "Choose a registered supplier for this order"}>
                 <option value="" disabled>Select vendor</option>
                 {vendors.map((entry) => <option key={entry._id} value={entry._id}>{entry.name}</option>)}
                 <option value={NEW_OPTION}>+ Add new vendor</option>
@@ -94,9 +94,9 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
 
               <Input size="free" type="date" required label="Expected Delivery" value={deliveryDate} onChange={(event) => setDeliveryDate(event.target.value)} />
               <Input size="free" type="date" label="Expected payment date" value={expectedPaymentDate} onChange={(event) => setExpectedPaymentDate(event.target.value)} validationMessage="The Founder gets a reminder 3 days before." />
-              <Input size="free" required label="Delivery Address" placeholder="Enter site delivery address" value={deliveryAddress} maxLength={1000} onChange={(event) => setDeliveryAddress(event.target.value)} />
+              <Input size="free" required label="Delivery Address" disabled={editing} placeholder="Enter site delivery address" value={deliveryAddress} maxLength={1000} onChange={(event) => setDeliveryAddress(event.target.value)} />
 
-              <Input size="free" select required label="Billing Address" value={billingAddressId} onChange={(event) => (event.target.value === NEW_OPTION ? setBillingDialogOpen(true) : setBillingAddressId(event.target.value))} disabled={optionsLoading} validationMessage={!optionsLoading && !billingAddresses.length ? "No billing addresses yet. Choose “Add new billing address”." : undefined}>
+              <Input size="free" select required label="Billing Address" value={billingAddressId} onChange={(event) => (event.target.value === NEW_OPTION ? setBillingDialogOpen(true) : setBillingAddressId(event.target.value))} disabled={optionsLoading || editing} validationMessage={!optionsLoading && !billingAddresses.length ? "No billing addresses yet. Choose “Add new billing address”." : undefined}>
                 <option value="" disabled>Select billing address</option>
                 {billingAddresses.map((entry) => <option key={entry._id} value={entry._id}>{`${entry.label} — ${entry.address}`}</option>)}
                 <option value={NEW_OPTION}>+ Add new billing address</option>
@@ -109,7 +109,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
                 <Button variant="outlined" fullWidth border={false} bgColor="var(--gray-100)" aria-describedby="po-step-attachments-label" disabled={saving || attachments.length >= MAX_ATTACHMENTS} onClick={() => fileInputRef.current?.click()}>+ Add quotation</Button>
                 {attachments.length > 0 && <ul className="po-step__files">
                   {attachments.map((file, index) => (
-                    <li key={`${file.name}-${index}`}>
+                    <li key={file._id || `${file.name}-${index}`}>
                       <span>{file.name}</span>
                       <Button variant="outlined" border={false} iconOnly icon="multiply" aria-label={`Remove ${file.name}`} disabled={saving} onClick={() => setAttachments((current) => current.filter((_, fileIndex) => fileIndex !== index))} />
                     </li>
@@ -127,7 +127,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
               </div>
               <div className="po-step__summary-block">
                 <span className="po-step__muted">Requested material</span>
-                <strong className="po-step__summary-value">{firstItem ? `${firstItem.materialName} · ${quantity} ${firstItem.unit}` : "—"}</strong>
+                {lines.map((line, index) => <strong className="po-step__summary-value" key={line._id || index}>{line.materialName ? `${line.materialName} · ${line.orderedQuantity} ${line.unit}` : "—"}</strong>)}
               </div>
               <div className="po-step__rows">
                 <SummaryRow label="Subtotal" value={money(subtotal)} />
@@ -138,14 +138,14 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
                 <strong>Order amount</strong>
                 <strong className="po-step__amount">{money(orderAmount)}</strong>
               </div>
-              <label className="po-step__agree"><Checkbox checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I agree to the terms &amp; conditions</label>
-              <span className="po-step__muted">Add or review vendor terms before creating the PO.</span>
+              <label className="po-step__agree"><Checkbox disabled={editing} checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I agree to the terms &amp; conditions</label>
+              {!editing && <span className="po-step__muted">Add or review vendor terms before creating the PO.</span>}
             </div>
           </DetailSection>
         </div>
 
         <BottomActionBar aria-label="Purchase order actions">
-          <Button variant="contained" size="compact" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
+          <Button variant="contained" size="compact" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>{editing ? "Save Changes" : "Create Purchase Order"}</Button>
         </BottomActionBar>
       </div>
 

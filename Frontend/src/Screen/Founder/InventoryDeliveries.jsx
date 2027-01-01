@@ -18,6 +18,7 @@ import { downloadPurchaseOrderPdf, sharePurchaseOrderPdf } from "../../utils/pur
 import { PO_FOLDER_NAME, savePurchaseOrderFile } from "../../services/purchaseOrderFiles";
 import { selectOrganizationName } from "../../redux/slices/authSlice";
 import IndentActionsModal from "./IndentActionsModal";
+import CreatePurchaseOrder from "./CreatePurchaseOrder";
 import CreateGoodsReceipt from "./CreateGoodsReceipt";
 import { EMPTY_DELIVERY_FILTERS, matchesDeliveryFilters } from "./deliveryFilters";
 import "./InventoryDeliveries.css";
@@ -66,6 +67,9 @@ const vendorOf = (order) => {
 };
 // A PO can be fulfilled before its PDF is shared, so closed ones count too.
 const canMarkSent = (order) => ["open", "closed"].includes(order?.status) && order.vendorStatus !== "sent";
+// A returned GRN reopens its PO, so the status alone doesn't show that goods were received.
+const hasGrn = (order) => (order?.items || []).some((line) => line.receivedQuantity > 0 || line.returnedQuantity > 0);
+const canEditOrder = (order) => order?.status === "open" && !hasGrn(order);
 const pendingLinesOf = (order) => (order?.items || [])
   .map((line) => ({ ...line, pending: roundQuantity(line.orderedQuantity - line.receivedQuantity) }))
   .filter((line) => line.pending > 0);
@@ -84,6 +88,8 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
   const [detailError, setDetailError] = useState("");
   const [detailReloadKey, setDetailReloadKey] = useState(0);
   const [creatingGrn, setCreatingGrn] = useState(false);
+  const [editingOrder, setEditingOrder] = useState(null);
+  const [editStep, setEditStep] = useState(1);
   const [actionsOrder, setActionsOrder] = useState(null);
   const [documentOpen, setDocumentOpen] = useState(false);
   // The PO to ask about when the browser can't confirm that it was sent.
@@ -114,9 +120,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
   }, [locationId]);
 
   useEffect(() => { loadPurchaseOrders(); }, [loadPurchaseOrders]);
-  useEffect(() => { setSelectedId(""); }, [locationId]);
+  useEffect(() => { setSelectedId(""); setEditingOrder(null); }, [locationId]);
   useEffect(() => { setCreatingGrn(false); setDocumentOpen(false); setSentPromptOrder(null); }, [selectedId]);
-  useEffect(() => { onDetailOpenChange?.(Boolean(selectedId)); }, [onDetailOpenChange, selectedId]);
+  const detailOpen = Boolean(selectedId || editingOrder);
+  useEffect(() => { onDetailOpenChange?.(detailOpen); }, [onDetailOpenChange, detailOpen]);
   useEffect(() => () => onDetailOpenChange?.(false), [onDetailOpenChange]);
 
   useEffect(() => {
@@ -147,6 +154,38 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
 
   const handleGrnCreated = async () => {
     setCreatingGrn(false);
+    setDetailReloadKey((key) => key + 1);
+    await loadPurchaseOrders();
+  };
+
+  // Loads the full PO first: list rows have no attachments, and a GRN may have been added since.
+  const openEdit = async (purchaseOrder) => {
+    if (!purchaseOrder || actionBusy) return;
+    setActionBusy(true);
+    try {
+      const { data } = await axios.get(`/inventory/purchase-orders/${encodeURIComponent(purchaseOrder._id)}`);
+      setActionsOrder(null);
+      if (canEditOrder(data.purchaseOrder)) {
+        setEditStep(1);
+        setEditingOrder(data.purchaseOrder);
+      } else {
+        showPopup({ variant: "error", title: "Purchase order can't be edited", message: "Only open purchase orders without a GRN can be edited." });
+        setDetailReloadKey((key) => key + 1);
+        await loadPurchaseOrders();
+      }
+    } catch (requestError) {
+      showPopup({
+        variant: "error",
+        title: "Purchase order could not be opened",
+        message: requestError.response?.data?.message || "Please try again."
+      });
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleOrderUpdated = async () => {
+    setEditingOrder(null);
     setDetailReloadKey((key) => key + 1);
     await loadPurchaseOrders();
   };
@@ -296,12 +335,13 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
       title="Purchase Order Actions"
       busy={actionBusy}
       canMarkClosed={actionsOrder?.status === "open"}
-      canEdit={["draft", "open"].includes(actionsOrder?.status)}
-      editDisabledReason="Under development"
+      canEdit={canEditOrder(actionsOrder)}
+      editLabel="Edit"
       canDelete={actionsOrder?.status === "draft"}
       onClose={() => !actionBusy && setActionsOrder(null)}
       onMarkClosed={() => runOrderAction(actionsOrder, "close")}
       onShare={() => shareOrder(actionsOrder)}
+      onEdit={() => openEdit(actionsOrder)}
       onDelete={() => runOrderAction(actionsOrder, "delete")}
     />
     <Dialog
@@ -320,6 +360,17 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
 
   if (!locationId && !locationsLoading) {
     return <Alert severity="info">Select a project site to view its deliveries.</Alert>;
+  }
+
+  if (editingOrder) {
+    return <CreatePurchaseOrder
+      embedded
+      order={editingOrder}
+      step={editStep}
+      onStepChange={setEditStep}
+      onBack={() => (editStep === 2 ? setEditStep(1) : setEditingOrder(null))}
+      onUpdated={handleOrderUpdated}
+    />;
   }
 
   if (selectedId && creatingGrn && detail) {

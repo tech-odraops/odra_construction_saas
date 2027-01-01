@@ -113,6 +113,20 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
   const purchaseOrderId = String(poRes.body.purchaseOrder._id);
   assert.equal(poRes.body.purchaseOrder.totalAmount, 1062);
 
+  const editOrder = (body) => call("updatePurchaseOrder", { params: { purchaseOrderId }, body });
+
+  await t.test("an open PO without a GRN can change its dates and remarks, not its price or vendor", async () => {
+    const res = await editOrder({ deliveryDate: "2026-12-22", expectedPaymentDate: "2027-01-05", notes: "Call before delivery" });
+    assert.equal(res.statusCode, 200, JSON.stringify(res.body));
+    const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
+    assert.equal(order.deliveryDate.toISOString().slice(0, 10), "2026-12-22");
+    assert.equal(order.expectedPaymentDate.toISOString().slice(0, 10), "2027-01-05");
+    assert.equal(order.notes, "Call before delivery");
+    assert.equal(order.totalAmount, 1062);
+    assert.equal((await editOrder({ items: [] })).statusCode, 400);
+    assert.equal((await editOrder({ vendorId: String(vendor._id) })).statusCode, 400);
+  });
+
   await t.test("two GRNs saved in parallel can't exceed the PO quantity", async () => {
     const grn = () => call("createGoodsReceipt", {
       body: {
@@ -135,6 +149,13 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal(movements.length, 1);
   });
 
+  await t.test("an open PO with a GRN can't be edited, but files can still be added", async () => {
+    assert.equal((await InventoryPurchaseOrder.findById(purchaseOrderId)).status, "open");
+    assert.equal((await editOrder({ notes: "Too late" })).statusCode, 409);
+    assert.equal((await editOrder({ removeAttachmentIds: [String(new mongoose.Types.ObjectId())] })).statusCode, 409);
+    assert.equal((await editOrder({})).statusCode, 200);
+  });
+
   await t.test("the last GRN closes the PO and the indent", async () => {
     const res = await call("createGoodsReceipt", {
       body: { purchaseOrderId, receivedDate: "2026-12-05", items: [{ materialId: String(material._id), receivedQuantity: 4 }] }
@@ -142,6 +163,7 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal(res.statusCode, 201, JSON.stringify(res.body));
     const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
     assert.equal(order.status, "closed");
+    assert.equal((await editOrder({ notes: "Too late" })).statusCode, 400);
     const indent = await InventoryIndent.findById(indentId);
     assert.equal(indent.status, "closed");
     assert.equal(indent.items[0].deliveredQuantity, 10);
@@ -159,6 +181,7 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     const order = await InventoryPurchaseOrder.findById(purchaseOrderId);
     assert.equal(order.status, "open");
     assert.equal(order.items[0].receivedQuantity, 8);
+    assert.equal((await editOrder({ notes: "Too late" })).statusCode, 409);
     const indent = await InventoryIndent.findById(indentId);
     assert.equal(indent.status, "open");
     assert.equal(indent.items[0].deliveredQuantity, 8);

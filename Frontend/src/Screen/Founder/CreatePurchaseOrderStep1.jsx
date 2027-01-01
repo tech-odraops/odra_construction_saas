@@ -19,12 +19,12 @@ function SummaryRow({ label, value }) {
   return <div className="po-step__row"><span className="po-step__muted">{label}</span><span>{value}</span></div>;
 }
 
-export default function CreatePurchaseOrderStep1({ embedded = false, item, firstItem, remainingQuantity, canContinue, quantity, setQuantity, unitPrice, setUnitPrice, discount, setDiscount, taxRate, setTaxRate, additionalDiscount, setAdditionalDiscount, roundOff, setRoundOff, taxable, tax, orderAmount, onBack, onNext }) {
+export default function CreatePurchaseOrderStep1({ embedded = false, editing = false, extraLines = [], item, firstItem, remainingQuantity, canContinue, quantity, setQuantity, unitPrice, setUnitPrice, discount, setDiscount, taxRate, setTaxRate, additionalDiscount, setAdditionalDiscount, roundOff, setRoundOff, taxable, tax, orderAmount, onBack, onNext }) {
   const unit = firstItem?.unit || "";
   return (
     <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
       <div className="po-step__inner">
-        <FormStepHeader step="step 1 of 2" title="Add Quantity & financial details" backLabel="Back to indent" onBack={onBack} />
+        <FormStepHeader step="step 1 of 2" title={editing ? "Quantity & financial details" : "Add Quantity & financial details"} backLabel={editing ? "Back to purchase order" : "Back to indent"} onBack={onBack} />
 
         <div className="po-step__indent-bar">
           <span className="po-step__muted">Linked Indent</span>
@@ -40,16 +40,22 @@ export default function CreatePurchaseOrderStep1({ embedded = false, item, first
               <div className="po-step__material-text">
                 <strong>{firstItem?.materialName || item.material}</strong>
                 <span className="po-step__muted">UOM: {unit}</span>
-                <span className="po-step__muted">Remaining on indent <b>{remainingQuantity} {unit}</b></span>
+                {!editing && <span className="po-step__muted">Remaining on indent <b>{remainingQuantity} {unit}</b></span>}
               </div>
             </div>
             <div className="po-step__form po-step__form--divided">
-              <Input size="free" required label={`Qty for delivery (${unit})`} type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} min={0} max={remainingQuantity} step="any" />
-              <Input size="free" required label="Unit Price" type="number" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} min={0} step="0.01" />
-              <Input size="free" label="Discount (%)" type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} min={0} max={100} />
-              <Input size="free" select label="SGST / CGST" value={taxRate} onChange={(e) => setTaxRate(e.target.value)}><option value="0">0.0%</option><option value="5">5.0%</option><option value="12">12.0%</option><option value="18">18.0%</option><option value="28">28.0%</option></Input>
+              <Input size="free" required label={`Qty for delivery (${unit})`} disabled={editing} type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} min={0} max={editing ? undefined : remainingQuantity} step="any" />
+              <Input size="free" required label="Unit Price" disabled={editing} type="number" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} min={0} step="0.01" />
+              <Input size="free" label="Discount (%)" disabled={editing} type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} min={0} max={100} />
+              <Input size="free" select label="SGST / CGST" disabled={editing} value={taxRate} onChange={(e) => setTaxRate(e.target.value)}><option value="0">0.0%</option><option value="5">5.0%</option><option value="12">12.0%</option><option value="18">18.0%</option><option value="28">28.0%</option></Input>
             </div>
-            <span className="po-step__muted">Taxes are calculated automatically based on the selected GST rate.</span>
+            {extraLines.map((line) => (
+              <div className="po-step__row po-step__form--divided" key={line._id}>
+                <span>{line.materialName} · {line.orderedQuantity} {line.unit}</span>
+                <span>{money(line.lineTotal)}</span>
+              </div>
+            ))}
+            <span className="po-step__muted">{editing ? "Quantity, price and tax can't be changed after the purchase order is created." : "Taxes are calculated automatically based on the selected GST rate."}</span>
           </DetailSection>
 
           <DetailSection title="Financial Details">
@@ -60,13 +66,13 @@ export default function CreatePurchaseOrderStep1({ embedded = false, item, first
                 <SummaryRow label="Total SGST" value={money(tax / 2)} />
               </div>
               <div className="po-step__rows">
-                <Input size="free" label="Additional Discount" type="number" value={additionalDiscount} onChange={(e) => setAdditionalDiscount(e.target.value)} min={0} step="0.01" />
+                <Input size="free" label="Additional Discount" disabled={editing} type="number" value={additionalDiscount} onChange={(e) => setAdditionalDiscount(e.target.value)} min={0} step="0.01" />
               </div>
               <div className="po-step__total">
                 <strong>Order Amount</strong>
                 <strong className="po-step__amount">{money(roundOff ? Math.round(orderAmount) : orderAmount)}</strong>
               </div>
-              <label className="po-step__check"><input type="checkbox" checked={roundOff} onChange={(e) => setRoundOff(e.target.checked)} />Round off amount</label>
+              <label className="po-step__check"><input type="checkbox" disabled={editing} checked={roundOff} onChange={(e) => setRoundOff(e.target.checked)} />Round off amount</label>
             </div>
           </DetailSection>
         </div>
