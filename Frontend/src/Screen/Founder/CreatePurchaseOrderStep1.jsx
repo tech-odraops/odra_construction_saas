@@ -19,7 +19,7 @@ function SummaryRow({ label, value }) {
   return <div className="po-step__row"><span className="po-step__muted">{label}</span><span>{value}</span></div>;
 }
 
-export default function CreatePurchaseOrderStep1({ embedded = false, editing = false, extraLines = [], item, firstItem, remainingQuantity, canContinue, quantity, setQuantity, unitPrice, setUnitPrice, discount, setDiscount, taxRate, setTaxRate, additionalDiscount, setAdditionalDiscount, roundOff, setRoundOff, taxable, tax, orderAmount, onBack, onNext }) {
+export default function CreatePurchaseOrderStep1({ embedded = false, editing = false, extraLines = [], onExtraLineChange, item, firstItem, remainingQuantity, canContinue, quantity, setQuantity, unitPrice, setUnitPrice, discount, setDiscount, taxRate, setTaxRate, additionalDiscount, setAdditionalDiscount, roundOff, setRoundOff, taxable, tax, orderAmount, onBack, onNext }) {
   const unit = firstItem?.unit || "";
   return (
     <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
@@ -40,22 +40,22 @@ export default function CreatePurchaseOrderStep1({ embedded = false, editing = f
               <div className="po-step__material-text">
                 <strong>{firstItem?.materialName || item.material}</strong>
                 <span className="po-step__muted">UOM: {unit}</span>
-                {!editing && <span className="po-step__muted">Remaining on indent <b>{remainingQuantity} {unit}</b></span>}
+                {Number.isFinite(remainingQuantity) && <span className="po-step__muted">{editing ? "Maximum the indent allows" : "Remaining on indent"} <b>{remainingQuantity} {unit}</b></span>}
               </div>
             </div>
             <div className="po-step__form po-step__form--divided">
-              <Input size="free" required label={`Qty for delivery (${unit})`} disabled={editing} type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} min={0} max={editing ? undefined : remainingQuantity} step="any" />
-              <Input size="free" required label="Unit Price" disabled={editing} type="number" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} min={0} step="0.01" />
+              <Input size="free" required label={`Qty for delivery (${unit})`} type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} min={0} max={Number.isFinite(remainingQuantity) ? remainingQuantity : undefined} step="any" />
+              <Input size="free" required label="Unit Price" type="number" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} min={0} step="0.01" />
               <Input size="free" label="Discount (%)" disabled={editing} type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} min={0} max={100} />
               <Input size="free" select label="SGST / CGST" disabled={editing} value={taxRate} onChange={(e) => setTaxRate(e.target.value)}><option value="0">0.0%</option><option value="5">5.0%</option><option value="12">12.0%</option><option value="18">18.0%</option><option value="28">28.0%</option></Input>
             </div>
             {extraLines.map((line) => (
-              <div className="po-step__row po-step__form--divided" key={line._id}>
-                <span>{line.materialName} · {line.orderedQuantity} {line.unit}</span>
-                <span>{money(line.lineTotal)}</span>
+              <div className="po-step__form po-step__form--divided" key={line._id}>
+                <Input size="free" required label={`${line.materialName} qty (${line.unit})`} type="number" value={line.quantity} onChange={(e) => onExtraLineChange(line._id, { quantity: e.target.value })} min={0} max={Number.isFinite(line.maxQuantity) ? line.maxQuantity : undefined} step="any" />
+                <Input size="free" required label={`${line.materialName} unit price`} type="number" value={line.unitPrice} onChange={(e) => onExtraLineChange(line._id, { unitPrice: e.target.value })} min={0} step="0.01" />
               </div>
             ))}
-            <span className="po-step__muted">{editing ? "Quantity, price and tax can't be changed after the purchase order is created." : "Taxes are calculated automatically based on the selected GST rate."}</span>
+            <span className="po-step__muted">{editing ? "Discount and tax can't be changed after the purchase order is created." : "Taxes are calculated automatically based on the selected GST rate."}</span>
           </DetailSection>
 
           <DetailSection title="Financial Details">

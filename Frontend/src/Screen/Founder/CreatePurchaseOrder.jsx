@@ -17,18 +17,60 @@ const indentOf = (order) => ({
   locationId: order.locationId
 });
 
+const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+// Same line maths as the server, which has the final say.
+const lineTotals = ({ quantity, unitPrice, discountPercent, gstRate }) => {
+  const gross = (Number(quantity) || 0) * (Number(unitPrice) || 0);
+  const discount = round2(gross * (Number(discountPercent) || 0) / 100);
+  const taxable = round2(gross - discount);
+  const tax = 2 * round2(taxable * (Number(gstRate) || 0) / 200);
+  return { gross: round2(gross), discount, taxable, tax };
+};
+
+const orderTotals = (order, lines) => {
+  const totals = lines.map(lineTotals);
+  const sum = (field) => round2(totals.reduce((total, line) => total + line[field], 0));
+  const amount = round2(sum("taxable") + sum("tax") - (order.additionalDiscount || 0) + (order.shippingCost || 0));
+  return {
+    subtotal: sum("gross"),
+    taxable: sum("taxable"),
+    tax: sum("tax"),
+    discount: sum("discount") + (order.additionalDiscount || 0),
+    amount: Math.max(0, order.roundOff ? Math.round(amount) : amount)
+  };
+};
+
+// The most a PO line can order: its own quantity plus what the indent still needs. No limit without an indent.
+const maxQuantityOf = (order, line) => {
+  if (!order.indentId) return Infinity;
+  const needed = order.indentId.status === "open"
+    ? order.indentId.items?.find((entry) => String(entry.materialId) === String(idOf(line.materialId)))
+    : null;
+  if (!needed) return line.orderedQuantity;
+  const remaining = needed.requestedQuantity - (needed.allocatedQuantity || 0) - (needed.deliveredQuantity || 0);
+  return line.orderedQuantity + Math.max(0, remaining);
+};
+
 // Pass `item` (an indent) to create a purchase order, or `order` (a loaded open PO) to edit one.
-// The server only lets an open PO change its vendor, dates, remarks and attachments, so the rest is read-only.
+// The server only lets an open PO change its vendor, quantities, prices, dates, remarks and attachments, so the rest is read-only.
 export default function CreatePurchaseOrder({ embedded = false, item: indent, order = null, step, onStepChange, onBack, onCreated, onUpdated }) {
   const { showPopup } = usePopup();
   const editing = Boolean(order);
   const item = editing ? indentOf(order) : indent;
   const firstItem = editing ? order.items?.[0] : item.items?.[0];
-  const remainingQuantity = firstItem && !editing
-    ? Math.max(0, firstItem.requestedQuantity - (firstItem.allocatedQuantity || 0) - (firstItem.deliveredQuantity || 0))
-    : 0;
+  const remainingQuantity = !firstItem ? 0 : editing
+    ? maxQuantityOf(order, firstItem)
+    : Math.max(0, firstItem.requestedQuantity - (firstItem.allocatedQuantity || 0) - (firstItem.deliveredQuantity || 0));
   const [quantity, setQuantity] = React.useState(String(editing ? firstItem?.orderedQuantity ?? "" : remainingQuantity));
   const [unitPrice, setUnitPrice] = React.useState(String(order?.items?.[0]?.unitPrice ?? ""));
+  // The create form orders one material; an older PO can have more lines.
+  const [extraLines, setExtraLines] = React.useState(() => (order?.items || []).slice(1).map((line) => ({
+    ...line,
+    quantity: String(line.orderedQuantity),
+    unitPrice: String(line.unitPrice ?? ""),
+    maxQuantity: maxQuantityOf(order, line)
+  })));
   const [discount, setDiscount] = React.useState(String(order?.items?.[0]?.discountPercent ?? ""));
   const [taxRate, setTaxRate] = React.useState(String(order?.items?.[0]?.gstRate ?? 0));
   const [additionalDiscount, setAdditionalDiscount] = React.useState(String(order?.additionalDiscount ?? 0));
@@ -90,21 +132,19 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     return () => { active = false; };
   }, [editing, showPopup]);
 
-  // An existing PO shows the totals the server saved.
-  const totals = editing ? {
-    subtotal: order.subtotal,
-    taxable: order.totalTaxableValue,
-    tax: order.taxAmount,
-    discount: order.totalDiscount + order.additionalDiscount,
-    amount: order.totalAmount
-  } : null;
+  const editedLines = editing ? [{ ...firstItem, quantity, unitPrice, maxQuantity: remainingQuantity }, ...extraLines] : [];
+  const totals = editing ? orderTotals(order, editedLines) : null;
   const qty = Number(quantity) || 0;
   const price = Number(unitPrice) || 0;
   const discountPct = Math.min(100, Math.max(0, Number(discount) || 0));
   const taxable = Math.max(0, qty * price * (1 - discountPct / 100));
   const tax = taxable * (Number(taxRate) || 0) / 100;
   const orderAmount = Math.max(0, taxable + tax - (Number(additionalDiscount) || 0));
-  const lineValid = editing || Boolean(firstItem) && qty > 0 && qty <= remainingQuantity && unitPrice !== "" && Number(unitPrice) >= 0;
+  const isLineValid = (line) => Number(line.quantity) > 0 && Number(line.quantity) <= line.maxQuantity && line.unitPrice !== "" && Number(line.unitPrice) >= 0;
+  const lineValid = editing
+    ? editedLines.every(isLineValid)
+    : Boolean(firstItem) && isLineValid({ quantity, unitPrice, maxQuantity: remainingQuantity });
+  const changeExtraLine = (lineId, changes) => setExtraLines((current) => current.map((line) => (line._id === lineId ? { ...line, ...changes } : line)));
 
   const createVendor = async (vendorDetails) => {
     try {
@@ -135,6 +175,16 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     const keptIds = attachments.filter((file) => file._id).map((file) => file._id);
     const removedIds = (order.attachments || []).map((file) => file._id).filter((id) => !keptIds.includes(id));
     const body = new FormData();
+    const linesChanged = editedLines.some((line, index) => (
+      Number(line.quantity) !== order.items[index].orderedQuantity || Number(line.unitPrice) !== order.items[index].unitPrice
+    ));
+    if (linesChanged) {
+      body.append("items", JSON.stringify(editedLines.map((line) => ({
+        materialId: idOf(line.materialId),
+        orderedQuantity: Number(line.quantity),
+        unitPrice: Number(line.unitPrice)
+      }))));
+    }
     if (vendor !== idOf(order.vendorId)) body.append("vendorId", vendor);
     body.append("deliveryDate", deliveryDate);
     body.append("expectedPaymentDate", expectedPaymentDate);
@@ -217,7 +267,7 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
       embedded={embedded}
       editing={editing}
       item={item}
-      lines={editing ? order.items : [{ ...firstItem, orderedQuantity: qty }]}
+      lines={editing ? editedLines.map((line) => ({ ...line, orderedQuantity: Number(line.quantity) })) : [{ ...firstItem, orderedQuantity: qty }]}
       orderAmount={totals?.amount ?? (roundOff ? Math.round(orderAmount) : orderAmount)}
       tax={totals?.tax ?? tax}
       discountAmount={totals?.discount ?? qty * price * discountPct / 100 + (Number(additionalDiscount) || 0)}
@@ -251,5 +301,5 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     />;
   }
 
-  return <CreatePurchaseOrderStep1 embedded={embedded} editing={editing} extraLines={editing ? order.items.slice(1) : []} item={item} firstItem={firstItem} remainingQuantity={remainingQuantity} canContinue={lineValid} quantity={quantity} setQuantity={setQuantity} unitPrice={unitPrice} setUnitPrice={setUnitPrice} discount={discount} setDiscount={setDiscount} taxRate={taxRate} setTaxRate={setTaxRate} additionalDiscount={additionalDiscount} setAdditionalDiscount={setAdditionalDiscount} roundOff={roundOff} setRoundOff={setRoundOff} taxable={totals?.taxable ?? taxable} tax={totals?.tax ?? tax} orderAmount={totals?.amount ?? orderAmount} onBack={onBack} onNext={() => onStepChange(2)} />;
+  return <CreatePurchaseOrderStep1 embedded={embedded} editing={editing} extraLines={extraLines} onExtraLineChange={changeExtraLine} item={item} firstItem={firstItem} remainingQuantity={remainingQuantity} canContinue={lineValid} quantity={quantity} setQuantity={setQuantity} unitPrice={unitPrice} setUnitPrice={setUnitPrice} discount={discount} setDiscount={setDiscount} taxRate={taxRate} setTaxRate={setTaxRate} additionalDiscount={additionalDiscount} setAdditionalDiscount={setAdditionalDiscount} roundOff={roundOff} setRoundOff={setRoundOff} taxable={totals?.taxable ?? taxable} tax={totals?.tax ?? tax} orderAmount={totals?.amount ?? orderAmount} onBack={onBack} onNext={() => onStepChange(2)} />;
 }

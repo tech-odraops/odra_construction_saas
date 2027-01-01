@@ -42,10 +42,10 @@ const {
 } = require("./shared");
 
 const OPEN_HEADER_FIELDS = ["termsAndConditions", "paymentTerms", "sitePOC", "officePOC", "notes", "deliveryDate", "expectedPaymentDate"];
-const OPEN_FIELDS = [...OPEN_HEADER_FIELDS, "vendorId"];
+const OPEN_FIELDS = [...OPEN_HEADER_FIELDS, "vendorId", "items"];
 const DRAFT_FIELDS = [
   ...OPEN_FIELDS,
-  "items", "deliverTo", "deliveryAddress", "billingAddressId",
+  "deliverTo", "deliveryAddress", "billingAddressId",
   "shippingCost", "additionalDiscount", "roundOff", "poNumber"
 ];
 
@@ -222,15 +222,65 @@ const applyHeaderFields = async ({ purchaseOrder, body, user, project, session }
   }
 };
 
-// An open PO must keep a vendor. A new vendor hasn't received the PO yet, so it goes back to "not sent".
+// After a change to the vendor, quantity or price, the vendor hasn't received the current PO.
+const markNotSent = (purchaseOrder) => {
+  purchaseOrder.vendorStatus = "not_sent";
+  purchaseOrder.sentBy = undefined;
+  purchaseOrder.sentAt = undefined;
+};
+
+/*
+ * Changes only the quantity and unit price of an open PO's lines; the materials, discount and GST stay.
+ * The indent already reserves the old quantity, so only the difference is applied to it.
+ * Returns true when the indent changed; the caller saves it.
+ */
+const changeOpenLines = ({ purchaseOrder, items, indent, project, userId }) => {
+  if (items === undefined) return false;
+  if (project?.status === "Completed") fail(400, "Inventory is locked for completed projects");
+  const rawLines = parseJsonField(items, "items");
+  const lines = parseLines(rawLines);
+  const byMaterial = new Map(lines.map((line) => [idOf(line.materialId), line]));
+  if (lines.length !== purchaseOrder.items.length || purchaseOrder.items.some((item) => !byMaterial.has(idOf(item.materialId)))) {
+    fail(400, "The materials of a purchase order can't change once it is created");
+  }
+  if (rawLines.some((line) => line.discountPercent !== undefined || line.gstRate !== undefined)) {
+    fail(400, "Discount and GST can't change once the purchase order is created");
+  }
+
+  const indentChanges = [];
+  let changed = false;
+  for (const item of purchaseOrder.items) {
+    const { quantity, unitPrice } = byMaterial.get(idOf(item.materialId));
+    if (!Number.isFinite(quantity) || quantity <= EPSILON) fail(400, `${item.materialName}: enter a quantity above 0`);
+    if (unitPrice === null) fail(400, "Every line needs a unit price");
+    const difference = quantity - item.orderedQuantity;
+    if (purchaseOrder.indentId && Math.abs(difference) > EPSILON) {
+      const indentItem = indent?.items.find((candidate) => idOf(candidate.materialId) === idOf(item.materialId));
+      const spare = indentItem && indent.status === "open" ? Math.max(0, remainingIndentQuantity(indentItem)) : 0;
+      if (difference > spare + EPSILON) {
+        fail(400, `${item.materialName}: quantity can't be more than ${item.orderedQuantity + spare} ${item.unit}, which is what the indent still needs`);
+      }
+      indentChanges.push({ materialId: item.materialId, quantity: difference });
+    }
+    if (Math.abs(difference) > EPSILON || unitPrice !== item.unitPrice) changed = true;
+    item.orderedQuantity = quantity;
+    item.unitPrice = unitPrice;
+  }
+  if (!changed) return false;
+  applyTotals(purchaseOrder);
+  markNotSent(purchaseOrder);
+  if (!indent || !indentChanges.length) return false;
+  updateIndentProgress(indent, indentChanges, { allocated: 1, approved: 1 }, userId);
+  return true;
+};
+
+// An open PO must keep a vendor.
 const changeOpenVendor = async ({ purchaseOrder, vendorId, organizationId, session }) => {
   if (vendorId === undefined || idOf(vendorId) === idOf(purchaseOrder.vendorId)) return;
   const vendor = await resolveVendor(vendorId, organizationId, session);
   purchaseOrder.vendorId = vendor._id;
   purchaseOrder.vendorSnapshot = vendorSnapshot(vendor);
-  purchaseOrder.vendorStatus = "not_sent";
-  purchaseOrder.sentBy = undefined;
-  purchaseOrder.sentAt = undefined;
+  markNotSent(purchaseOrder);
 };
 
 const assertReadyToIssue = (purchaseOrder) => {
@@ -462,7 +512,7 @@ exports.getPurchaseOrder = async (req, res) => {
     await purchaseOrder.populate([
       { path: "locationId", select: "name type projectId address" },
       { path: "vendorId", select: "name contactName email phone taxId address" },
-      { path: "indentId", select: "indentNumber status deliveryStatus" },
+      { path: "indentId", select: "indentNumber status deliveryStatus items.materialId items.requestedQuantity items.allocatedQuantity items.deliveredQuantity" },
       { path: "createdBy issuedBy sentBy closedBy cancelledBy termsAcceptedBy", select: "name" },
       { path: "sitePOC officePOC", select: "name email phone role" },
       { path: "items.materialId", select: "name brand itemCode unit" }
@@ -517,6 +567,7 @@ exports.updatePurchaseOrder = async (req, res) => {
         if (hasReceipt) fail(409, "This purchase order has a GRN, so it can't be edited");
       }
 
+      let changedIndent = null;
       if (purchaseOrder.status === "draft") {
         const indent = await loadLinkedIndent(purchaseOrder, req.user, session);
         if (req.body.poNumber !== undefined && req.body.poNumber !== purchaseOrder.poNumber) {
@@ -526,6 +577,8 @@ exports.updatePurchaseOrder = async (req, res) => {
         }
         await applyDraftFields({ purchaseOrder, body: req.body, indent, location, user: req.user, project, session });
       } else {
+        const indent = req.body.items === undefined ? null : await loadLinkedIndent(purchaseOrder, req.user, session);
+        if (changeOpenLines({ purchaseOrder, items: req.body.items, indent, project, userId: req.user.User_id })) changedIndent = indent;
         await changeOpenVendor({ purchaseOrder, vendorId: req.body.vendorId, organizationId: req.user.organizationId, session });
         await applyHeaderFields({ purchaseOrder, body: req.body, user: req.user, project, session });
       }
@@ -535,10 +588,12 @@ exports.updatePurchaseOrder = async (req, res) => {
       if (keep.length + added.length > 10) fail(400, "Up to 10 attachments are allowed");
       purchaseOrder.attachments = [...keep, ...added];
       await purchaseOrder.save({ session });
-      return purchaseOrder;
+      if (changedIndent) await changedIndent.save({ session });
+      return { purchaseOrder, indent: changedIndent, location };
     });
     await removeAttachmentFiles(removedKeys);
-    return res.status(200).json({ success: true, purchaseOrder: result });
+    emitPurchaseOrderIndent(req, result.location, result.indent, "purchase_order_updated");
+    return res.status(200).json({ success: true, purchaseOrder: result.purchaseOrder });
   } catch (error) {
     await removeAttachmentFiles(added.map((item) => item.key));
     return handleError(res, error);
