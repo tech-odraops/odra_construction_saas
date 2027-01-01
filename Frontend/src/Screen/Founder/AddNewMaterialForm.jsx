@@ -9,6 +9,7 @@ import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomAc
 import usePopup from "../../contexts/usePopup";
 import axios from "../../utils/axiosInstance";
 import MaterialCatalogField from "./MaterialCatalogField";
+import SuggestionField from "./SuggestionField";
 import "./CreatePurchaseOrder.css";
 import "./AddNewMaterialForm.css";
 
@@ -60,7 +61,7 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
   useEffect(() => {
     let active = true;
     axios.get("/inventory/materials/categories")
-      .then(({ data }) => { if (active) setCategories(data.categories || []); })
+      .then(({ data }) => { if (active) setCategories((data.categories || []).map((name) => ({ name }))); })
       // The list only helps fill the field; typing a category still works without it.
       .catch(() => {});
     return () => { active = false; };
@@ -218,10 +219,14 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
               ) : (
                 <Input size="free" required label="UOM" placeholder="nos" maxLength={30} {...field("unit")} />
               )}
-              <Input size="free" label="Category" placeholder="Select category" list="add-material-categories" maxLength={100} {...field("category")} />
-              <datalist id="add-material-categories">
-                {categories.map((category) => <option key={category} value={category} />)}
-              </datalist>
+              <SuggestionField
+                label="Category"
+                listLabel="Categories"
+                maxLength={100}
+                options={categories}
+                value={form.category}
+                onChange={(category) => setField("category", category)}
+              />
             </div>
             {hsnOptions ? (
               <Input
