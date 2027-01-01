@@ -4,6 +4,7 @@ import Dialog from "../../Components/atoms/Dialog/Dialog";
 import Input from "../../Components/atoms/Input/Input";
 import usePopup from "../../contexts/usePopup";
 import axiosInstance from "../../utils/axiosInstance";
+import { notifyProjectsChanged } from "../../services/projectListService";
 import "./EditProjectDialog.css";
 
 // Local calendar day as YYYY-MM-DD, so the field shows the same day as the project card.
@@ -61,6 +62,7 @@ export default function EditProjectDialog({ project, projectId, onClose, onSaved
         startDate: data.project.startDate,
         endDate: data.project.endDate,
       });
+      notifyProjectsChanged();
       showPopup({ title: "Saved", message: "The project was updated.", variant: "success" });
       onClose();
     } catch (error) {

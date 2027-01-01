@@ -121,6 +121,7 @@
   --font-popup-title-font-size: 1rem;
   --font-popup-title-font-weight: 700;
   --font-popup-title-line-height: 1.25rem;
+  --font-sidebar-project-font-size: 0.8125rem;
   --font-status-chip-compact-font-size: 0.625rem;
   --font-status-chip-compact-font-weight: 500;
   --font-status-chip-compact-line-height: 0.75rem;
@@ -345,6 +346,17 @@
   --report-photo-min-width: 9rem;
   --round-icon-button-padding: 0.3125rem;
   --round-icon-button-radius: 50%;
+  --sidebar-item-active-border-width: 0.1875rem;
+  --sidebar-item-gap: 0.625rem;
+  --sidebar-item-margin: 0.375rem;
+  --sidebar-item-padding-block: 0.625rem;
+  --sidebar-item-padding-inline: 0.75rem;
+  --sidebar-item-radius: 0.75rem;
+  --sidebar-projects-gap: 0.125rem;
+  --sidebar-projects-indent: 1.5rem;
+  --sidebar-projects-item-height: 2.25rem;
+  --sidebar-projects-item-radius: 0.5rem;
+  --sidebar-projects-max-height: 15.25rem;
   --site-grn-badge-padding-block: 0.1875rem;
   --site-grn-badge-padding-inline: 0.625rem;
   --site-grn-heading-min-height: 3rem;

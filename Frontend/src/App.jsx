@@ -11,6 +11,7 @@ import Popup from "./Components/atoms/Popup/Popup";
 import usePopup from "./contexts/usePopup";
 import { createAuthenticatedSocket } from "./utils/socket";
 import { INBOX_EVENT } from "./services/notificationCenterService";
+import { notifyProjectsChanged } from "./services/projectListService";
 import { motion } from "./shared-theme/themePrimitives";
 
 const Home = lazy(() => import("./Screen/Home"));
@@ -65,6 +66,9 @@ function AttendanceTabRedirect({ projectPath }) {
   const { id } = useParams();
   return <Navigate to={`${projectPath}/${id}?tab=Attendance`} replace />;
 }
+
+// Sent to a Site Engineer when their project list changes.
+const PROJECT_LIST_EVENTS = ["project:assigned", "project:unassigned", "project:deleted", "project:titleUpdated"];
 
 function NotificationHandler() {
   const navigate = useNavigate();
@@ -135,10 +139,13 @@ function NotificationHandler() {
     socket.on("task:overdue", handleTaskOverdue);
     socket.on("notification:new", handleNotification);
     socket.on("inbox:new", handleInbox);
+    // Keeps the sidebar project list current.
+    PROJECT_LIST_EVENTS.forEach((event) => socket.on(event, notifyProjectsChanged));
     return () => {
       socket.off("task:overdue", handleTaskOverdue);
       socket.off("notification:new", handleNotification);
       socket.off("inbox:new", handleInbox);
+      PROJECT_LIST_EVENTS.forEach((event) => socket.off(event, notifyProjectsChanged));
       socket.disconnect();
     };
   }, [isLogin, role, navigate, showPopup, claimAlert]);

@@ -12,6 +12,7 @@ import AppNavbar from "./AppNavbar";
 import PageLoader from "./PageLoader";
 import BottomActionBarSlot from "./molecules/BottomActionBar/BottomActionBarSlot";
 import AppBottomNav from "./molecules/AppBottomNav/AppBottomNav";
+import SidebarProjects from "./molecules/SidebarProjects/SidebarProjects";
 import NavbarActionsSlotContext from "./molecules/NavbarActionsSlot/NavbarActionsSlotContext";
 import BottomActionBarSlotContext from "./molecules/BottomActionBar/BottomActionBarSlotContext";
 import { logoutUser } from "../services/authService";
@@ -19,7 +20,7 @@ import Tooltip from "./atoms/Tooltip/Tooltip";
 
 const contractorMenuItems = [
   { label: "Home", path: "/founder/home", Icon: HomeOutlinedIcon },
-  { label: "Projects", path: "/founder/project", Icon: FolderOpenOutlinedIcon },
+  { label: "Projects", path: "/founder/project", Icon: FolderOpenOutlinedIcon, showProjects: true },
   { label: "Add New Project", path: "/founder/add-project", Icon: AddCircleRoundedIcon, hideInBottomNav: true },
   { label: "Assets", path: "/founder/assets", Icon: PermMediaOutlinedIcon },
   { label: "Team", path: "/founder/workers", Icon: GroupsOutlinedIcon, comingSoon: true },
@@ -37,7 +38,7 @@ export default function AppLayout() {
   const menuItems = isSiteEngineer
     ? [
       { label: "Home", path: "/site-engineer/home", Icon: HomeOutlinedIcon },
-      { label: "Projects", path: "/site-engineer/projects", Icon: FolderOpenOutlinedIcon },
+      { label: "Projects", path: "/site-engineer/projects", Icon: FolderOpenOutlinedIcon, showProjects: true },
       { label: "Assets", path: "/site-engineer/assets", Icon: PermMediaOutlinedIcon },
     ]
     : contractorMenuItems;
@@ -58,7 +59,9 @@ export default function AppLayout() {
         <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{isSiteEngineer ? "Site Engineer" : "Founder"}</Typography>
       </Box>
       <Box component="nav" sx={{ flex: 1, minHeight: 0, overflowY: "auto", p: 1.5 }}>
-        {menuItems.map(({ label, path, Icon, comingSoon }) => {
+        {menuItems.map((item) => {
+          const { label, path, Icon, comingSoon, showProjects } = item;
+          if (showProjects) return <SidebarProjects key={path} item={item} isSiteEngineer={isSiteEngineer} />;
           const active = pathname === path || pathname.startsWith(`${path}/`);
           if (comingSoon) {
             return (
