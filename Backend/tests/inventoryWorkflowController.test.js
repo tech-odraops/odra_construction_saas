@@ -14,7 +14,10 @@ const InventoryPurchaseOrder = require("../models/InventoryPurchaseOrder");
 const InventoryStockMovement = require("../models/InventoryStockMovement");
 const InventoryTransfer = require("../models/InventoryTransfer");
 const InventoryVendor = require("../models/InventoryVendor");
-const controller = require("../controllers/inventoryWorkflowController");
+const controller = {
+  ...require("../controllers/inventoryWorkflowController"),
+  ...require("../controllers/inventory/materialDeletion")
+};
 
 const id = () => new mongoose.Types.ObjectId().toString();
 
@@ -209,6 +212,8 @@ const quantityLine = { materialId: foreign.material._id, quantity: 1 };
 const crossOrgCalls = [
   ["getMaterial", { params: { materialId: foreign.material._id } }],
   ["updateMaterial", { params: { materialId: foreign.material._id }, body: { name: "x" } }],
+  ["deleteMaterial", { params: { materialId: foreign.material._id }, query: { locationId: foreign.location._id } }],
+  ["requestMaterialDeletion", { params: { materialId: foreign.material._id }, body: { reason: "x", locationId: foreign.location._id } }],
   ["getPriceHistory", { params: { materialId: foreign.material._id } }, [200]],
   ["createMaterial", { body: { name: "Brick", stock: { locationId: foreign.location._id, openingQuantity: 1, unitPrice: 1 } } }],
   ["getLocation", { params: { locationId: foreign.location._id } }],

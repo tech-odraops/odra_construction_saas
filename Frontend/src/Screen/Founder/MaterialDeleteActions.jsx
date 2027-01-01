@@ -13,7 +13,8 @@ import "./MaterialDeleteActions.css";
 
 // More actions on a material: the Founder deletes it (or reviews a Site
 // Engineer's delete request); a Site Engineer requests the delete.
-// The server blocks deleting a material any indent or PO was raised against.
+// Deleting affects only this location's site. The server blocks deleting a
+// material that an indent or PO of the site was raised against.
 export default function MaterialDeleteActions({ materialId, materialName, locationId, openOnMount = false, onDeleted }) {
   const role = useSelector(selectRole);
   const isFounder = role === "Founder";
@@ -38,7 +39,9 @@ export default function MaterialDeleteActions({ materialId, materialName, locati
     return () => { active = false; };
   }, [open, materialId]);
 
-  const request = material?.deletionRequest?.requestedAt ? material.deletionRequest : null;
+  // The material is shared, so a pending request may be about another site.
+  const pending = material?.deletionRequest?.requestedAt ? material.deletionRequest : null;
+  const request = pending && (!pending.locationId || String(pending.locationId) === String(locationId)) ? pending : null;
   const close = () => { if (!busy) setOpen(false); };
 
   const run = async (action) => {
@@ -54,8 +57,8 @@ export default function MaterialDeleteActions({ materialId, materialName, locati
         return;
       }
       const { data } = action === "approve"
-        ? await axios.post(`${base}/deletion-request/approve`)
-        : await axios.delete(base);
+        ? await axios.post(`${base}/deletion-request/approve`, { locationId })
+        : await axios.delete(base, { params: { locationId } });
       showPopup({ variant: "success", title: "Material deleted", message: data?.message || `${materialName} was deleted.` });
       setOpen(false);
       onDeleted?.();
@@ -69,7 +72,7 @@ export default function MaterialDeleteActions({ materialId, materialName, locati
 
   const sendRequest = async (reason) => {
     try {
-      const { data } = await axios.post(`/inventory/materials/${encodeURIComponent(materialId)}/deletion-request`, { reason, ...(locationId ? { locationId } : {}) });
+      const { data } = await axios.post(`/inventory/materials/${encodeURIComponent(materialId)}/deletion-request`, { reason, locationId });
       setMaterial(data.material || null);
       showPopup({ variant: "success", title: "Delete request sent", message: "The Founder will review it." });
       return true;
@@ -109,7 +112,7 @@ export default function MaterialDeleteActions({ materialId, materialName, locati
       ) : material && (
         <p className="material-delete__hint">
           {isFounder
-            ? "Deleting removes the material and its stock history. It can't be deleted once an indent or PO uses it."
+            ? "Deleting removes the material and its stock history from this site only. It can't be deleted once an indent or PO of this site uses it."
             : "Added this by mistake? Ask the Founder to delete it."}
         </p>
       )}
