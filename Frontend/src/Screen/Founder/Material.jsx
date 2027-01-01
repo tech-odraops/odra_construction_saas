@@ -559,8 +559,6 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
   const [detailError, setDetailError] = React.useState("");
   const [reloadKey, setReloadKey] = React.useState(0);
   const [fulfillOpen, setFulfillOpen] = React.useState(false);
-  const [fulfillSource, setFulfillSource] = React.useState("");
-  const [fulfillStep, setFulfillStep] = React.useState(1);
   const [availability, setAvailability] = React.useState([]);
   const [availabilityLoading, setAvailabilityLoading] = React.useState(false);
   const [sourceLocationId, setSourceLocationId] = React.useState("");
@@ -592,25 +590,19 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
   const remarks = indent.notes;
   const attachments = detail?.indent?.attachments || [];
 
-  const openFulfil = () => {
-    setFulfillSource("");
-    setFulfillStep(1);
+  // Material is fulfilled from another site's stock, so the popup opens on the list of sites.
+  const openFulfil = async () => {
     setSourceLocationId("");
     setFulfillOpen(true);
-  };
-
-  const loadAvailability = async () => {
-    setFulfillStep(2);
-    setSourceLocationId("");
     setAvailabilityLoading(true);
     setAvailability([]);
     try {
       const materialIds = remainingLines.map((line) => getId(line.materialId)).join(",");
-      const { data } = await axios.get(`/inventory/availability?materialIds=${encodeURIComponent(materialIds)}&type=${fulfillSource === "warehouse" ? "warehouse" : "project_site"}&excludeLocationId=${encodeURIComponent(getId(indent.locationId))}`);
+      const { data } = await axios.get(`/inventory/availability?materialIds=${encodeURIComponent(materialIds)}&type=project_site&excludeLocationId=${encodeURIComponent(getId(indent.locationId))}`);
       setAvailability(data.availability || []);
     } catch (error) {
       showPopup({ variant: "error", title: "Stock could not be checked", message: error.response?.data?.message || error.message || "Please try again." });
-      setFulfillStep(1);
+      setFulfillOpen(false);
     } finally {
       setAvailabilityLoading(false);
     }
@@ -666,7 +658,7 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
       busy={requesting}
       onBack={() => {
         if (issueStep === 2) setIssueStep(1);
-        else { setIssueMaterialsOpen(false); setFulfillStep(2); setFulfillOpen(true); }
+        else { setIssueMaterialsOpen(false); setFulfillOpen(true); }
       }}
       onToggle={(key) => setIssueSelected((current) => current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key])}
       onQuantityChange={(key, value) => setIssueQuantities((current) => ({ ...current, [key]: value }))}
@@ -747,46 +739,29 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
         size="xs"
         className="fulfill-source-dialog"
         title="Fulfill From Stock"
-        subtitle={fulfillStep === 1 ? "Choose where the requested material should be fulfilled from." : "Pick the location to request the remaining quantities from."}
+        subtitle="Pick the site to request the remaining quantities from."
         closeLabel="Close fulfill from stock"
         closeDisabled={requesting}
         actions={<>
-          <Button variant="outlined" onClick={() => (fulfillStep === 2 ? setFulfillStep(1) : setFulfillOpen(false))} disabled={requesting}>{fulfillStep === 2 ? "Back" : "Cancel"}</Button>
-          {fulfillStep === 1
-            ? <Button variant="contained" disabled={!fulfillSource} onClick={loadAvailability}>Continue</Button>
-            : <Button variant="contained" disabled={!sourceLocationId || !sourceEligibleLines.length || requesting} onClick={() => {
-              const eligible = sourceEligibleLines;
-              if (fulfillSource === "warehouse") {
-                requestTransfer(eligible.map((line) => ({
-                  materialId: getId(line.materialId),
-                  quantity: Math.min(
-                    Number(line.requestedQuantity || 0) - Number(line.allocatedQuantity || 0) - Number(line.deliveredQuantity || 0),
-                    Number(materialQuantity(selectedSource, line))
-                  )
-                })));
-                return;
-              }
-              setIssueSelected(eligible.map((line) => String(getId(line.materialId))));
-              setIssueQuantities(Object.fromEntries(eligible.map((line) => {
-                const remaining = Number(line.requestedQuantity || 0) - Number(line.allocatedQuantity || 0) - Number(line.deliveredQuantity || 0);
-                return [String(getId(line.materialId)), String(Math.min(remaining, Number(materialQuantity(selectedSource, line))))];
-              })));
-              setIssueSearch("");
-              setIssueStep(1);
-              setFulfillOpen(false);
-              setIssueMaterialsOpen(true);
-            }}>{fulfillSource === "site" ? "Continue" : "Request"}</Button>}
+          <Button variant="outlined" onClick={() => setFulfillOpen(false)} disabled={requesting}>Cancel</Button>
+          <Button variant="contained" disabled={!sourceLocationId || !sourceEligibleLines.length || requesting} onClick={() => {
+            const eligible = sourceEligibleLines;
+            setIssueSelected(eligible.map((line) => String(getId(line.materialId))));
+            setIssueQuantities(Object.fromEntries(eligible.map((line) => {
+              const remaining = Number(line.requestedQuantity || 0) - Number(line.allocatedQuantity || 0) - Number(line.deliveredQuantity || 0);
+              return [String(getId(line.materialId)), String(Math.min(remaining, Number(materialQuantity(selectedSource, line))))];
+            })));
+            setIssueSearch("");
+            setIssueStep(1);
+            setFulfillOpen(false);
+            setIssueMaterialsOpen(true);
+          }}>Continue</Button>
         </>}
       >
-        {fulfillStep === 1 ? (
-          <div className="fulfill-source-options" role="radiogroup" aria-label="Fulfill from">
-            <FulfillSourceOption name="fulfill-source" value="site" selected={fulfillSource === "site"} onSelect={setFulfillSource} icon="package" title="Request from another Site" description="Ask another site to deliver from their available stock" />
-            <FulfillSourceOption name="fulfill-source" value="warehouse" selected={fulfillSource === "warehouse"} onSelect={setFulfillSource} icon="store" title="Request to Warehouse" description="Ask the warehouse to deliver from available stock" />
-          </div>
-        ) : availabilityLoading ? Array.from({ length: 2 }, (_, index) => <Skeleton key={index} variant="rounded" height="3.5rem" />) : availability.length === 0 ? (
-          <Alert severity="info">No {fulfillSource === "warehouse" ? "warehouses" : "other project sites"} are available.</Alert>
+        {availabilityLoading ? Array.from({ length: 2 }, (_, index) => <Skeleton key={index} variant="rounded" height="3.5rem" />) : availability.length === 0 ? (
+          <Alert severity="info">No other project sites are available.</Alert>
         ) : (
-          <div className="fulfill-source-options" role="radiogroup" aria-label="Source location">
+          <div className="fulfill-source-options" role="radiogroup" aria-label="Source site">
             {availability.map((entry) => (
               <FulfillSourceOption
                 key={entry.location._id}
@@ -795,7 +770,7 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
                 selected={sourceLocationId === entry.location._id}
                 disabled={requesting}
                 onSelect={setSourceLocationId}
-                icon={fulfillSource === "warehouse" ? "store" : "package"}
+                icon="package"
                 title={entry.location.name}
                 description={remainingLines.map((line) => `${line.materialName}: ${materialQuantity(entry, line)} ${line.unit} in stock`).join(" · ")}
               />
