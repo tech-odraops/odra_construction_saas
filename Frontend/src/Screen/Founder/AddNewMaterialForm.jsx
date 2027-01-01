@@ -168,7 +168,7 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
         showPopup({
           variant: "success",
           title: "Material added",
-          message: `Your company already uses ${data.material.name}, so its saved brand, item code and other details were kept.`,
+          message: `Your company already uses ${data.material.name}. Its saved details were kept.`,
         });
       }
       onSaved({ material: data.material, stockItem: data.stockItem }, { createNew });
