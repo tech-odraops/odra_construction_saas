@@ -3,6 +3,7 @@ const path = require("path");
 
 const Asset = require("../models/Asset");
 const AssetFolder = require("../models/AssetFolder");
+const { ensureOrganizationDefaultsSafely } = require("../utils/organizationDefaults");
 const Organization = require("../models/Organization");
 const Project = require("../models/project");
 const Task = require("../models/Task");
@@ -620,6 +621,7 @@ const toFolderResponse = (folder, { count = 0, sizeMB = 0 } = {}) => ({
     folderId: folder._id,
     name: folder.name,
     createdBy: folder.createdBy,
+    isDefault: Boolean(folder.isDefault),
     fileCount: count,
     totalSizeMB: sizeMB
 });
@@ -659,9 +661,10 @@ exports.listFolders = async (req, res) => {
         if (access.error) {
             return res.status(access.error.status).json({ success: false, message: access.error.message });
         }
+        await ensureOrganizationDefaultsSafely(req.user.organizationId);
         const projects = projectId ? [access.project] : access.projects;
         const [folders, counts] = await Promise.all([
-            AssetFolder.find({ organizationId: req.user.organizationId }).sort({ createdAt: 1 }),
+            AssetFolder.find({ organizationId: req.user.organizationId }).sort({ createdAt: 1, _id: 1 }),
             // aggregate() doesn't cast strings to ObjectIds.
             Asset.aggregate([
                 {
