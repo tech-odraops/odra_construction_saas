@@ -36,7 +36,7 @@ const {
   withAttachmentUrls
 } = require("./shared");
 const { createPurchaseOrderInternal, notifyPurchaseOrderCreated } = require("./purchaseOrders");
-const { OPEN_TRANSFER_STATUSES, createTransferInternal } = require("./transfers");
+const { OPEN_TRANSFER_STATUSES, createTransferInternal, notifyTransferCreated } = require("./transfers");
 
 const INDENT_COUNTER_KEY = "INDENT";
 const ORDERED_PO_STATUSES = ["open", "closed"];
@@ -431,6 +431,7 @@ exports.fulfillIndent = async (req, res) => {
       });
     });
     emitIndentUpdate(req, result.destinationLocation, result.indent, "transfer_requested");
+    notifyTransferCreated(req, result);
     return res.status(201).json({ success: true, transfer: result.transfer });
   } catch (error) {
     return handleError(res, error);
