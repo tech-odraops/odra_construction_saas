@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axiosInstance from "../../utils/axiosInstance";
+import { notifyProjectsChanged } from "../../services/projectListService";
 import { Link, useNavigate } from "react-router-dom";
 import { Box, CircularProgress, Typography, Tabs, Tab } from "@mui/material";
 import Button from "../../Components/atoms/Button/Button";
@@ -8,7 +9,6 @@ import { popupToast as toast } from "../../utils/popupToast.js";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteForeverRoundedIcon from "@mui/icons-material/DeleteForeverRounded";
 import { useTranslation } from "react-i18next";
-import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 function ProjectBuildingIcon() {
@@ -47,6 +47,7 @@ export default function Project() {
     try {
       await axiosInstance.delete(`/projects/${projectId}`);
       toast.success("Project deleted");
+      notifyProjectsChanged();
       fetchProjects();
     } catch (err) {
       console.error(err);
@@ -96,10 +97,6 @@ export default function Project() {
                 <div className="project-card-copy">
                   <Typography component="h2" title={project.title}>{project.title}</Typography>
                   <span className="project-card-date">{formattedDate(project)}</span>
-                  <StatusChips
-                    label={project.status || t("project.ongoing")}
-                    status={project.status || "ongoing"}
-                  />
                 </div>
                 <div className="project-card-actions" onClick={(event) => event.stopPropagation()}>
                   <Tooltip title={t("project.open_project")}>

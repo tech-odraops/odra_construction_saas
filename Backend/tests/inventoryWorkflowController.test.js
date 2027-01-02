@@ -14,7 +14,10 @@ const InventoryPurchaseOrder = require("../models/InventoryPurchaseOrder");
 const InventoryStockMovement = require("../models/InventoryStockMovement");
 const InventoryTransfer = require("../models/InventoryTransfer");
 const InventoryVendor = require("../models/InventoryVendor");
-const controller = require("../controllers/inventoryWorkflowController");
+const controller = {
+  ...require("../controllers/inventoryWorkflowController"),
+  ...require("../controllers/inventory/materialDeletion")
+};
 
 const id = () => new mongoose.Types.ObjectId().toString();
 
@@ -209,6 +212,8 @@ const quantityLine = { materialId: foreign.material._id, quantity: 1 };
 const crossOrgCalls = [
   ["getMaterial", { params: { materialId: foreign.material._id } }],
   ["updateMaterial", { params: { materialId: foreign.material._id }, body: { name: "x" } }],
+  ["deleteMaterial", { params: { materialId: foreign.material._id }, query: { locationId: foreign.location._id } }],
+  ["requestMaterialDeletion", { params: { materialId: foreign.material._id }, body: { reason: "x", locationId: foreign.location._id } }],
   ["getPriceHistory", { params: { materialId: foreign.material._id } }, [200]],
   ["createMaterial", { body: { name: "Brick", stock: { locationId: foreign.location._id, openingQuantity: 1, unitPrice: 1 } } }],
   ["getLocation", { params: { locationId: foreign.location._id } }],
@@ -249,6 +254,9 @@ const crossOrgCalls = [
   ["getPurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
   ["updatePurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id }, body: { notes: "x" } }],
   ["deletePurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
+  ["requestPurchaseOrderDeletion", { params: { purchaseOrderId: foreign.purchaseOrder._id }, body: { reason: "x" } }],
+  ["approvePurchaseOrderDeletion", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
+  ["rejectPurchaseOrderDeletion", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
   ["issuePurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id }, body: { termsAccepted: true } }],
   ["markPurchaseOrderSent", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
   ["cancelPurchaseOrder", { params: { purchaseOrderId: foreign.purchaseOrder._id } }],
@@ -257,7 +265,8 @@ const crossOrgCalls = [
   ["listGoodsReceipts", { query: { locationId: foreign.location._id } }],
   ["getGoodsReceipt", { params: { receiptId: foreign.receipt._id } }],
   ["updateGoodsReceipt", { params: { receiptId: foreign.receipt._id }, body: { invoiceNumber: "1" } }],
-  ["returnGoodsReceipt", { params: { receiptId: foreign.receipt._id }, body: { items: [quantityLine] } }]
+  ["returnGoodsReceipt", { params: { receiptId: foreign.receipt._id }, body: { items: [quantityLine] } }],
+  ["addGoodsReceiptAdvance", { params: { receiptId: foreign.receipt._id }, body: { amount: "1", mode: "cash", paidBy: founder.User_id, paidOn: "2026-01-01" } }]
 ];
 
 for (const [name, input, allowed = [400, 403, 404]] of crossOrgCalls) {

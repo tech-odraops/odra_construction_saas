@@ -20,11 +20,13 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 
 - Common props:
   - `variant`: usually `primary`, `outlined`, or `contained`
-  - `size`: `default`, `compact`, or `wide`
+  - `size`: `default`, `compact`, `wide`, or `small` (a low button with a thin border for choices and tools inside a list or toolbar, such as Present / Half Day / Absent and the filter on the Attendance tab; it gets taller on touch screens). Sizes come from `--button-small-*`.
   - `icon`: icon name rendered through the Icon atom
   - `startIcon` and `endIcon`: custom React nodes
   - `iconOnly`, `fullWidth`, `disabled`, `state`, and `type`
 - With `variant="contained"`, the `icon` is drawn white so it shows on the filled background.
+- `variant="neutral"` is a quiet white button with a gray border and dark text; hover only tints it light gray (no primary color). Use it for a row of choices where the picked one switches to `contained` (for example Present / Half Day / Absent on the Attendance tab).
+- `variant="soft-green"`, `"soft-orange"` and `"soft-red"` give a tinted fill, border and text in the compact StatusChips colors (`--color-status-chip-compact-<tone>-*`). Use them for a picked status choice, such as Present (green), Half Day (orange) and Absent (red) on the Attendance tab.
 - Use `state="running"` for a busy action when the existing state behavior is appropriate. The atom supplies the busy icon and `aria-busy`.
 - Prefer an accessible text label. Use `iconOnly` only when an accessible `aria-label` is provided.
 
@@ -86,6 +88,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
     required
   />
   ```
+- `suggestions`: draws the select chevron on a text input whose screen shows its own suggestion list, such as Labour type and material Category (`SuggestionField.jsx`). It only adds the arrow; the screen renders the list and the combobox attributes.
 - `suffix`: short text shown inside the field after the value, such as a unit (`suffix="set"`). It is decorative (`aria-hidden`), so put the unit in the label or `aria-label` too. Not shown on textareas.
 
 ### Icon
@@ -99,7 +102,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   import { Icon } from "../../Components/atoms/Icon/Icon";
   ```
 
-- Use a name from `ICON_NAMES`. Available names include `add-user-male`, `building`, `calendar`, `check-mark`, `close`, `done`, `file`, `lock`, `multiply`, `pencil`, `plus-math`, `spinner`, `tower-crane`, `user`, and `worker`.
+- Use a name from `ICON_NAMES`. Available names include `add-user-male`, `building`, `calendar`, `check-mark`, `close`, `done`, `file`, `folder-open` (two-tone folder in its own colors; use `gradient={null}`), `google` (own colors; use `gradient={null}`), `link-off`, `lock`, `mail`, `multiply`, `package`, `pencil`, `plus-math`, `spinner`, `store`, `tower-crane`, `user`, and `worker`.
 - `size` supports `xs`, `sm`, `md`, `lg`, `xl`, `xxl`, and `button`.
 - `gradient` supports `primary`, `inverted`, `disabled`, and `success`; pass `gradient={null}` when the SVG sprite should be used without the gradient background.
 - Decorative icons are `aria-hidden` by default. Supply `label` when the icon itself conveys information.
@@ -248,11 +251,12 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Use it for every modal form or confirmation instead of the MUI Dialog. It uses the native `<dialog>` with `showModal()`, so focus moves into it, the page behind is inert, and Escape asks to close.
-- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeIcon` (icon name for that button, default `multiply`; `close` is a thin × that takes the text color), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `sm` or `md`), `closeOnBackdrop`, `className` and `bodyClassName`.
+- Props: `open`, `onClose` (called for Escape, backdrop click and nothing else; the parent decides, for example `() => !saving && setOpen(false)`), `title` (rendered as the labelled heading), `subtitle` (muted line under the title), `closeLabel` (shows a × button with that accessible label; it calls `onClose`), `closeIcon` (icon name for that button, default `multiply`; `close` is a thin × that takes the text color), `closeDisabled`, `actions` (buttons in the footer), `size` (`xs`, `xsm`, `sm` or `md`; `xsm` is 25rem, for a small form such as Add Paid Amount), `closeOnBackdrop`, `className` and `bodyClassName`.
 - MUI pickers or menus inside it must not portal to `body` (the dialog sits in the top layer), for example `SelectProps={{ MenuProps: { disablePortal: true } }}`.
+- A file input inside it is safe: cancelling the file picker does not close the dialog. Show form errors inside the dialog, because a Popup sits dimmed behind the backdrop while it is open.
 - Children render only while open. The body is a grid with `--dialog-gap` between items.
 - The title and the × are centred on one row. A `subtitle` goes in a row of its own underneath, so the × stays level with the title line, not the middle of title plus subtitle. The × keeps its large tap area, but a negative margin stops it from making the header taller than the title.
-- In an `xs` dialog the footer buttons always share one row, each taking an equal width (for example Cancel and Save revision side by side).
+- In an `xs` or `xsm` dialog the footer buttons always share one row, each taking an equal width (for example Cancel and Save revision side by side).
 - Below 900px it opens as a bottom sheet: full width, rounded top corners, sliding up, with the footer buttons sharing the width. MUI dialogs get the same bottom-sheet layout from the theme (`customizations/feedback.jsx`), except `fullScreen` ones.
 
   ```jsx
@@ -332,7 +336,7 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 
 - Source: `Frontend/src/Components/molecules/ComingSoon/ComingSoon.jsx`
 - Styles: `Frontend/src/Components/molecules/ComingSoon/ComingSoon.css`
-- Placeholder card for a section that is not built yet (project Report and Misc Expenses tabs, Inventory transfer tabs). Optional `title` and `message` props; defaults read "This page will come soon".
+- Placeholder card for a section that is not built yet (project Misc Expenses tab, Inventory transfer tabs). Optional `title` and `message` props; defaults read "This page will come soon".
 
   ```jsx
   <ComingSoon />
@@ -384,6 +388,16 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
 - Props: `items`, each `{ label, shortLabel?, path, Icon }` (`shortLabel` is shown when given). `AppLayout` leaves out items marked `comingSoon` or `hideInBottomNav`. The active tab follows the current route and gets `aria-current="page"`.
 - Height comes from `--bottom-nav-height` (`bottomNavHeight` in `themePrimitives.js`), plus the device's bottom safe area.
 
+### SidebarProjects (molecule)
+
+- Source: `Frontend/src/Components/molecules/SidebarProjects/SidebarProjects.jsx`
+- Styles: `Frontend/src/Components/molecules/SidebarProjects/SidebarProjects.css`
+- The sidebar's Projects item with the user's projects listed under it. `AppLayout` renders it for the menu item marked `showProjects`; screens don't render it themselves.
+- The list opens when the user enters Projects and closes when they leave; the chevron shows or hides it. The open project is highlighted and gets `aria-current="page"`. About six projects show before the list scrolls.
+- Props: `item` (the menu item: `label`, `path` of the project list, `Icon`) and `isSiteEngineer`.
+- The list comes from `fetchProjectList` in `services/projectListService.js`. After a screen adds, renames or deletes a project, call `notifyProjectsChanged()` from the same file so the list reloads.
+- Sizes come from the `sidebar*` tokens in `themePrimitives.js` (`--sidebar-item-*`, `--sidebar-projects-*`, `--font-sidebar-project-font-size`).
+
 ### FormStepHeader (molecule)
 
 - Source: `Frontend/src/Components/molecules/FormStepHeader/FormStepHeader.jsx`
@@ -395,8 +409,8 @@ Use an existing atom before using MUI. Use MUI only when no existing atom suppor
   ```
 
 - Shared header for full-page step forms (Create PO, Create Indent, Create GRN, Return Material, Add New Material): round back button and an `h1` title, followed by the step in small lowercase orange (`--palette-primary-main`) text in brackets, e.g. "Select Material (step 1 of 3)". There is no eyebrow line. Use it instead of hand-built `<header>` markup in a step form.
-- Props: `title`, `step` (optional, e.g. "step 1 of 3"; the brackets are added for you, omit it on single-step forms), `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `className`.
-- The title is `--font-h4-font-size` and drops to `--font-form-step-header-title-mobile-font-size` (1.3rem) below 600px.
+- Props: `title`, `step` (optional, e.g. "step 1 of 3"; the brackets are added for you, omit it on single-step forms), `onBack` (omit to hide the back button), `backLabel` (aria-label, default "Back"), `backDisabled`, `card` (boxes the header on the light detail-header surface with a border and radius, as on Create New Labour), `className`.
+- The title is `--font-h4-font-size` and drops to `--font-form-step-header-title-mobile-font-size` (1.3rem) below 600px. With `card` it is `--font-h6-font-size` semibold on every screen size, the same as the Labour Details header.
 
   ```jsx
   <FormStepHeader step={`step ${step} of 3`} title="Select Material" backLabel="Back to materials" backDisabled={saving} onBack={goBack} />

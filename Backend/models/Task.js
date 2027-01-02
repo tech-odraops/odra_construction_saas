@@ -4,7 +4,7 @@ const { Schema } = mongoose;
 
 const taskSchema = new Schema(
     {
-        // Unique task identifier, e.g. TSK000001
+        // Unique task identifier, e.g. TSK001
         taskNumber: {
             type: String,
             required: true,

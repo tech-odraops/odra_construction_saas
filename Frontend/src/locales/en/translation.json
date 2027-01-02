@@ -54,8 +54,8 @@
     "add_worker": "Add Worker"
   },
   "auth": {
-    "welcome_back": "Welcome Back",
-    "sign_in_continue": "Sign in to continue",
+    "welcome_back": "Welcome back",
+    "sign_in_continue": "Sign in to see what’s happening on your sites.",
     "create_account": "Create Account",
     "signup_start": "Sign up to get started",
     "full_name": "Full Name",
@@ -65,10 +65,10 @@
     "choose_role": "Choose role",
     "site_engineer": "Site Engineer",
     "manager": "Manager",
-    "sign_in": "Sign In",
+    "sign_in": "Sign in",
     "sign_up": "Sign Up",
     "email_placeholder": "you@example.com",
-    "password_placeholder": "Enter password",
+    "password_placeholder": "Enter your password",
     "min_password_placeholder": "Min 6 characters",
     "name_placeholder": "Jane Doe",
     "login_success": "Logged in successfully!",

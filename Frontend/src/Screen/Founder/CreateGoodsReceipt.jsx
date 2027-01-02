@@ -78,6 +78,7 @@ export default function CreateGoodsReceipt({ order: orderProp, receipt, material
   const [receivedDate, setReceivedDate] = useState(() => (editing ? dateOnly(receipt.receivedDate) : localToday()));
   const [invoiceNumber, setInvoiceNumber] = useState(receipt?.invoiceNumber || "");
   const [invoiceDate, setInvoiceDate] = useState(dateOnly(receipt?.invoiceDate));
+  const [invoiceAmount, setInvoiceAmount] = useState(receipt?.totalInvoiceAmount == null ? "" : String(receipt.totalInvoiceAmount));
   const [remarks, setRemarks] = useState(receipt?.notes || "");
   const [attachments, setAttachments] = useState([]);
   const [savedAttachments, setSavedAttachments] = useState(receipt?.attachments || []);
@@ -154,6 +155,7 @@ export default function CreateGoodsReceipt({ order: orderProp, receipt, material
     if (!receivedBy) next.receivedBy = "Select who received the goods.";
     if (!receivedDate) next.receivedDate = "Received date is required.";
     if (invoiceDate && receivedDate && invoiceDate > receivedDate) next.invoiceDate = "Invoice date can't be after the received date.";
+    if (invoiceAmount !== "" && !(Number(invoiceAmount) >= 0)) next.invoiceAmount = "Enter an amount of zero or more.";
     setErrors(next);
     if (Object.keys(next).length || !validateItems()) return;
 
@@ -169,6 +171,7 @@ export default function CreateGoodsReceipt({ order: orderProp, receipt, material
     body.append("items", JSON.stringify(activeLines.map((line) => ({ materialId: line.key, receivedQuantity: Number(quantities[line.key]) }))));
     if (invoiceNumber.trim()) body.append("invoiceNumber", invoiceNumber.trim());
     if (invoiceDate) body.append("invoiceDate", invoiceDate);
+    if (invoiceAmount !== "") body.append("totalInvoiceAmount", invoiceAmount);
     if (remarks.trim()) body.append("notes", remarks.trim());
     attachments.forEach((file) => body.append("attachments", file));
 
@@ -195,6 +198,7 @@ export default function CreateGoodsReceipt({ order: orderProp, receipt, material
     // Empty values clear the saved field.
     body.append("invoiceNumber", invoiceNumber.trim());
     body.append("invoiceDate", invoiceDate);
+    body.append("totalInvoiceAmount", invoiceAmount);
     body.append("notes", remarks.trim());
     if (removedAttachmentIds.length) body.append("removeAttachmentIds", JSON.stringify(removedAttachmentIds));
     attachments.forEach((file) => body.append("attachments", file));
@@ -359,10 +363,20 @@ export default function CreateGoodsReceipt({ order: orderProp, receipt, material
                   validationState={errors.invoiceDate ? "error" : undefined}
                   validationMessage={errors.invoiceDate}
                 />
+                <Input
+                  size="free"
+                  type="number"
+                  label="Total invoice amount (incl. GST)"
+                  placeholder="Enter amount"
+                  min={0}
+                  step="any"
+                  value={invoiceAmount}
+                  disabled={saving}
+                  onChange={(event) => { setInvoiceAmount(event.target.value); clearError("invoiceAmount"); }}
+                  validationState={errors.invoiceAmount ? "error" : undefined}
+                  validationMessage={errors.invoiceAmount}
+                />
                 <div className="create-grn__upcoming">
-                  <Tooltip title="Upcoming feature">
-                    <Button variant="outlined" border={false} size="compact" startIcon={<AddIcon fontSize="inherit" />} className="create-grn__upcoming-button" aria-disabled="true" onClick={(event) => event.preventDefault()}>Add invoice amount details (Upcoming feature)</Button>
-                  </Tooltip>
                   <Tooltip title="Upcoming feature">
                     <Button variant="outlined" border={false} size="compact" startIcon={<AddIcon fontSize="inherit" />} className="create-grn__upcoming-button" aria-disabled="true" onClick={(event) => event.preventDefault()}>Add delivery challan number (Upcoming feature)</Button>
                   </Tooltip>

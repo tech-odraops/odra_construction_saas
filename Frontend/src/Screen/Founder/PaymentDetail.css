@@ -1,0 +1,89 @@
+.payment-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dashboard-gap);
+  color: var(--color-organization-profile-text);
+}
+
+.payment-detail__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--input-padding-block) var(--dashboard-gap);
+  min-height: var(--site-grn-heading-min-height);
+  padding: 0 var(--dashboard-gap);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  background: var(--color-detail-header-surface);
+}
+
+.payment-detail__heading h1 {
+  margin: 0;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-bold);
+}
+
+.payment-detail__heading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--input-padding-block);
+  margin-left: auto;
+}
+
+.payment-detail__card {
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  background: var(--palette-background-paper);
+}
+
+.payment-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--dashboard-gap);
+  margin: 0;
+  padding: var(--dashboard-gap);
+}
+
+.payment-detail__summary {
+  border-bottom: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.payment-detail__section-title {
+  margin: 0;
+  padding: var(--dashboard-gap) var(--dashboard-gap) 0;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+}
+
+.payment-detail__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.payment-detail__value dt {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-regular);
+}
+
+.payment-detail__value dd {
+  margin: var(--site-grn-value-gap) 0 0;
+  font-size: var(--font-body-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.payment-detail__summary dd {
+  font-size: var(--font-h5-font-size);
+}
+
+.payment-detail__file {
+  display: block;
+}
+
+@media (max-width: 520px) {
+  .payment-detail__grid:not(.payment-detail__summary) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

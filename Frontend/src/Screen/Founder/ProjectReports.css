@@ -1,0 +1,28 @@
+.project-reports {
+  display: grid;
+  gap: var(--dashboard-gap);
+}
+
+.project-reports__items {
+  display: grid;
+  gap: var(--dashboard-surface-margin);
+}
+
+.project-reports__state {
+  display: grid;
+  justify-items: center;
+  gap: var(--dashboard-surface-margin);
+  padding: var(--coming-soon-padding);
+  border: var(--dashboard-border-width) dashed var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+  color: var(--color-dashboard-muted-text);
+  text-align: center;
+}
+
+.project-reports__state p {
+  margin: 0;
+}
+
+.project-reports__more {
+  justify-self: center;
+}

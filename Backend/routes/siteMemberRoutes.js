@@ -169,7 +169,7 @@ router.post(
  *       Founder only. Removes the Site Engineer from the project and from its
  *       tasks. Allowed only if they have created nothing in the project (task,
  *       issue, progress update, indent, PO, GRN, transfer, material stock entry,
- *       report, attendance record or file) and own no open indent or open issue
+ *       report, labour record, attendance record, labour payment or file) and own no open indent or open issue
  *       there. Otherwise the response is 409 with a message that lists what
  *       they created, for example "Can't remove Ravi: they have created
  *       3 indents and 2 issues in this project."

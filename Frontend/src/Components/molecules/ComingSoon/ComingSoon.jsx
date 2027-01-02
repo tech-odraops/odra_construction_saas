@@ -1,6 +1,6 @@
 import "./ComingSoon.css";
 
-// Placeholder for a section that is not built yet (Report, Misc Expenses, transfers).
+// Placeholder for a section that is not built yet (Misc Expenses, transfers).
 export default function ComingSoon({ title = "This page will come soon", message = "We’re preparing this section for you." }) {
   return (
     <section className="coming-soon" aria-label={title}>

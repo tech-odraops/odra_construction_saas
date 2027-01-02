@@ -1,0 +1,153 @@
+/* Avatar, name and tab styles come from ProjectAttendance.css. */
+.labour-detail {
+  display: grid;
+  gap: var(--attendance-gap);
+  color: var(--palette-text-primary);
+}
+
+.labour-detail__header {
+  display: flex;
+  align-items: center;
+  gap: var(--detail-section-padding);
+  padding: var(--detail-section-padding);
+  background: var(--color-detail-header-surface);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.labour-detail__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-h6-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.labour-detail__title span {
+  color: var(--palette-primary-main);
+}
+
+.labour-detail__cards {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: var(--attendance-gap);
+}
+
+.labour-detail__card {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: var(--attendance-row-padding);
+  background: var(--palette-background-paper);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.labour-detail__card dt {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+  font-weight: var(--font-weight-regular);
+}
+
+.labour-detail__card dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.labour-detail__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--attendance-gap);
+}
+
+.labour-detail__edit {
+  margin-left: auto;
+}
+
+.labour-detail__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--attendance-gap);
+  margin: var(--attendance-gap) 0 0;
+}
+
+.labour-detail__records {
+  background: var(--palette-background-paper);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.labour-detail__tabs {
+  padding: var(--attendance-compact-gap) var(--attendance-row-padding) 0;
+  border-bottom: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.labour-detail__duration {
+  width: var(--input-width);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--attendance-row-padding) 0 0 var(--attendance-row-padding);
+}
+
+.labour-detail__history {
+  margin: 0;
+  padding: var(--attendance-compact-gap) var(--attendance-row-padding);
+  list-style: none;
+}
+
+.labour-detail__entry {
+  display: flex;
+  align-items: center;
+  gap: var(--attendance-gap);
+  padding: var(--attendance-compact-gap) 0;
+  font-size: var(--font-body-font-size);
+}
+
+.labour-detail__entry + .labour-detail__entry {
+  border-top: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.labour-detail__entry > :first-child {
+  margin-right: auto;
+}
+
+.labour-detail__entry-text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.labour-detail__entry-text small {
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-caption-font-size);
+}
+
+.labour-detail__state {
+  display: grid;
+  justify-items: center;
+  gap: var(--attendance-compact-gap);
+  padding: var(--coming-soon-padding);
+  text-align: center;
+}
+
+.labour-detail__state p {
+  margin: 0;
+  color: var(--color-dashboard-muted-text);
+  font-size: var(--font-body-font-size);
+}
+
+.labour-detail__confirm {
+  margin: 0;
+}
+
+@media (max-width: 899.98px) {
+  .labour-detail__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .labour-detail__card:first-child {
+    grid-column: 1 / -1;
+  }
+}

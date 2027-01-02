@@ -1,0 +1,137 @@
+.sidebar-projects {
+  margin-bottom: var(--sidebar-item-margin);
+}
+
+.sidebar-projects__header {
+  display: flex;
+  align-items: center;
+  border-left: var(--sidebar-item-active-border-width) solid transparent;
+  border-radius: var(--sidebar-item-radius);
+  color: var(--color-organization-profile-nav-item-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.sidebar-projects__header:hover,
+.sidebar-projects__header--highlighted {
+  background: var(--color-dashboard-nav-active);
+}
+
+.sidebar-projects__header--active {
+  color: var(--color-dashboard-nav-active-border);
+  font-weight: var(--font-weight-bold);
+}
+
+.sidebar-projects__header--highlighted {
+  border-left-color: var(--color-dashboard-nav-active-border);
+}
+
+.sidebar-projects__link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sidebar-item-gap);
+  min-width: 0;
+  padding: var(--sidebar-item-padding-block) 0 var(--sidebar-item-padding-block) var(--sidebar-item-padding-inline);
+  border-radius: var(--sidebar-item-radius);
+  color: inherit;
+  font-size: var(--font-body-font-size);
+  text-decoration: none;
+}
+
+.sidebar-projects__icon.MuiSvgIcon-root {
+  font-size: var(--icon-md);
+}
+
+/* The chevron takes the color of the Projects item it belongs to. */
+.sidebar-projects__header .sidebar-projects__toggle {
+  width: var(--sidebar-projects-item-height);
+  height: var(--sidebar-projects-item-height);
+  color: inherit;
+}
+
+.sidebar-projects__toggle .icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+  transition: transform var(--motion-fast-duration) var(--motion-easing);
+}
+
+/* The collapse icon points up, so it turns down while the list is closed. */
+.sidebar-projects__toggle[aria-expanded="false"] .icon {
+  transform: rotate(180deg);
+}
+
+.sidebar-projects__panel {
+  margin: var(--sidebar-item-margin) 0 0 var(--sidebar-projects-indent);
+  padding-left: var(--sidebar-item-gap);
+  border-left: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+/* About six projects show before the list scrolls. */
+.sidebar-projects__list {
+  max-height: var(--sidebar-projects-max-height);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sidebar-projects__list li + li {
+  margin-top: var(--sidebar-projects-gap);
+}
+
+.sidebar-projects__project,
+.sidebar-projects__loading {
+  height: var(--sidebar-projects-item-height);
+  padding-inline: var(--sidebar-item-gap);
+  line-height: var(--sidebar-projects-item-height);
+}
+
+.sidebar-projects__project {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--sidebar-projects-item-radius);
+  color: var(--color-organization-profile-nav-item-text);
+  font-size: var(--font-sidebar-project-font-size);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-projects__project:hover,
+.sidebar-projects__project--current {
+  background: var(--color-dashboard-nav-active);
+}
+
+.sidebar-projects__project--current {
+  color: var(--color-dashboard-nav-active-border);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Drawn inside the link, because the list clips anything outside it. */
+.sidebar-projects__link:focus-visible,
+.sidebar-projects__project:focus-visible {
+  outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
+  outline-offset: calc(var(--control-focus-outline-width) * -1);
+}
+
+.sidebar-projects__loading {
+  display: flex;
+  align-items: center;
+}
+
+.sidebar-projects__message {
+  display: grid;
+  justify-items: start;
+  gap: var(--sidebar-item-gap);
+  margin: 0;
+  padding: var(--sidebar-item-gap);
+  color: var(--color-organization-profile-nav-item-text);
+  font-size: var(--font-sidebar-project-font-size);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-projects__toggle .icon {
+    transition: none;
+  }
+}

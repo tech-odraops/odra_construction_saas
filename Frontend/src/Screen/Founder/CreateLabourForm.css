@@ -1,0 +1,40 @@
+/* Page frame comes from CreatePurchaseOrder.css (po-step). */
+.create-labour__layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--dashboard-gap);
+}
+
+.create-labour__card {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--dashboard-gap);
+  padding: var(--dashboard-gap);
+  background: var(--palette-background-paper);
+  border: var(--dashboard-border-width) solid var(--color-dashboard-border);
+  border-radius: var(--dashboard-container-radius);
+}
+
+.create-labour__card-title {
+  margin: 0;
+  color: var(--palette-text-primary);
+  font-size: var(--font-h6-font-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.create-labour__fields {
+  display: grid;
+  gap: var(--dashboard-gap);
+}
+
+.create-labour__fields--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 899.98px) {
+  .create-labour__layout,
+  .create-labour__fields--pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

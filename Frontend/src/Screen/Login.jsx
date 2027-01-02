@@ -1,21 +1,22 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import axiosInstance from "../utils/axiosInstance";
-import { Box, Divider, Paper, Typography } from "@mui/material";
-import LinkOffOutlinedIcon from "@mui/icons-material/LinkOffOutlined";
 import GoogleLoginButton from "../Components/GoogleLoginButton";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useDispatch } from "react-redux";
-import { loginSuccess } from "../redux/slices/authSlice";
+import { useDispatch, useSelector } from "react-redux";
+import { loginSuccess, selectIsLogin, selectRole } from "../redux/slices/authSlice";
 import { logoutUser, SKIP_SESSION_EXPIRED } from "../services/authService";
 import { getFCMToken } from "../services/notificationService";
+import Button from "../Components/atoms/Button/Button";
 import Input from "../Components/atoms/Input/Input";
 import {
   emailValidator,
   minLengthValidator,
   requiredValidator,
 } from "../utils/validation";
-import signInBg from "../assets/Sign in bg.png";
+import { getRoleHome } from "../utils/roleHome";
+import logo from "../assets/odraops-logo.png";
+import loginSketch from "../assets/login-sketch.jpg";
 import usePopup from "../contexts/usePopup";
 import { Icon } from "../Components/atoms/Icon/Icon";
 import "./Login.css";
@@ -31,7 +32,7 @@ export default function Login() {
     email: "",
     password: "",
   });
-  const [validated, setValidated] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { showPopup, dismissPopup } = usePopup();
   const [validationStates, setValidationStates] = useState({});
   const [validationMessages, setValidationMessages] = useState({});
@@ -43,6 +44,14 @@ export default function Login() {
     password: "",
     confirmPassword: "",
   });
+
+  // This is the home page, so someone already signed in when it opens goes to
+  // their dashboard. Read once: a fresh sign-in navigates from handleSubmit.
+  const isLogin = useSelector(selectIsLogin);
+  const role = useSelector(selectRole);
+  const [signedInHome] = useState(() =>
+    isLogin && !initialResetToken ? getRoleHome(role) : undefined,
+  );
 
   useEffect(() => {
     const currentToken = searchParams.get("token") || "";
@@ -79,63 +88,51 @@ export default function Login() {
     };
   }, [searchParams]);
 
+  function setFieldError(name, message) {
+    setValidationStates((prev) => ({ ...prev, [name]: message ? "error" : undefined }));
+    setValidationMessages((prev) => ({ ...prev, [name]: message }));
+  }
+
+  function getFieldError(name, value) {
+    if (!requiredValidator(value)) return t("validation.required");
+    if (name === "email" && !emailValidator(value)) return t("validation.invalid_email");
+    if (name === "password" && !minLengthValidator(value, 5)) {
+      return "Password must be at least 5 characters.";
+    }
+    return undefined;
+  }
+
   function handleChange(event) {
     const { name, value } = event.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    setValidationStates((prev) => ({
-      ...prev,
-      [name]: validateLoginField(name, value) ? "success" : "error",
-    }));
+    setFieldError(name, undefined);
   }
 
+  // Leaving an empty field is not an error yet; submitting checks it.
   function handleBlur(event) {
-    const { name } = event.target;
-    setValidationStates((prev) => ({
-      ...prev,
-      [name]: validateLoginField(name, event.target.value)
-        ? "success"
-        : "error",
-    }));
+    const { name, value } = event.target;
+    if (value) setFieldError(name, getFieldError(name, value));
   }
 
-  function validateLoginField(name, value) {
-    if (name === "email") {
-      let required = requiredValidator(value);
-      setValidationMessages((prev) => ({
-        ...prev,
-        [name]: required ? undefined : t("validation.required"),
-      }));
-      if (!required) return required;
-      let emailValid = emailValidator(value);
-      setValidationMessages((prev) => ({
-        ...prev,
-        [name]: emailValid ? undefined : t("validation.invalid_email"),
-      }));
-      if (!emailValid) return emailValid;
-      return required && emailValid;
-    }
-    if (name === "password") {
-      return requiredValidator(value) && minLengthValidator(value, 5);
-    }
-    if (name === "role") return requiredValidator(value);
-    return true;
+  function handlePasswordChange(event) {
+    const { name, value } = event.target;
+    setPasswordData((prev) => ({ ...prev, [name]: value }));
+    setFieldError(name === "password" ? "newPassword" : name, undefined);
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
-    const nextValidationStates = {
-      email: validateLoginField("email", formData.email) ? "success" : "error",
-      password: validateLoginField("password", formData.password)
-      ? "success"
-      : "error",
-    };
-    setValidationStates(nextValidationStates);
-    if (Object.values(nextValidationStates).includes("error")) {
-      setValidated(true);
-      event.stopPropagation();
-      return;
-    }
+    if (isSubmitting) return;
 
+    const emailError = getFieldError("email", formData.email);
+    const passwordError = getFieldError("password", formData.password);
+    setFieldError("email", emailError);
+    setFieldError("password", passwordError);
+    if (emailError || passwordError) return;
+
+    setIsSubmitting(true);
+    // Stays busy after a successful sign-in until the dashboard opens.
+    let isLeaving = false;
     try {
       const { email, password } = formData;
       const response = await axiosInstance.post(
@@ -164,12 +161,7 @@ export default function Login() {
           });
         }
 
-        const roleDestinations = {
-          Founder: "/founder/home",
-          "Site Engineer": "/site-engineer/home",
-        };
-
-        const destination = roleDestinations[response.data.role];
+        const destination = getRoleHome(response.data.role);
 
         if (!destination) {
           // Also clears the auth cookie the backend just set.
@@ -194,6 +186,7 @@ export default function Login() {
             ? requestedPath.startsWith("/founder/")
             : requestedPath.startsWith("/site-engineer/"));
 
+        isLeaving = true;
         window.setTimeout(
           () => navigate(canReturnToRequestedPath ? requestedPath : destination, { replace: true }),
           1200,
@@ -202,12 +195,16 @@ export default function Login() {
     } catch (e) {
       const status = e.response?.status;
       const data = e.response?.data;
-      console.log(e);
+
+      if (status === 401) {
+        setFieldError("password", data?.error || "Invalid email or password.");
+        return;
+      }
 
       const message =
         status === 422
           ? data?.error?.[0]?.msg
-          : status === 404 || status === 401
+          : status === 403 || status === 404
             ? data?.error
             : "Something went wrong. Please try again.";
       showPopup({
@@ -215,27 +212,24 @@ export default function Login() {
         title: "Login failed",
         message: message || "Please check your details and try again.",
       });
-      console.log(e)
-
-      console.log(e); 
+    } finally {
+      if (!isLeaving) setIsSubmitting(false);
     }
-
-    setValidated(true);
   }
 
   function beginPasswordRecovery() {
     dismissPopup();
     setRecoveryStep("email");
     setValidationStates({});
-    setValidated(false);
+    setValidationMessages({});
   }
 
   function returnToSignIn() {
-    navigate("/Login", { replace: true });
+    navigate("/", { replace: true });
     setRecoveryStep("signin");
     dismissPopup();
     setValidationStates({});
-    setValidated(false);
+    setValidationMessages({});
   }
 
   function showRecoveryError(error, fallbackMessage) {
@@ -248,17 +242,13 @@ export default function Login() {
 
   async function sendResetLink(event) {
     event.preventDefault();
-    if (!requiredValidator(formData.email) || !emailValidator(formData.email)) {
-      setValidationStates((current) => ({ ...current, email: "error" }));
-      setValidationMessages((current) => ({
-        ...current,
-        email: !requiredValidator(formData.email)
-          ? t("validation.required")
-          : t("validation.invalid_email"),
-      }));
-      return;
-    }
+    if (isSubmitting) return;
 
+    const emailError = getFieldError("email", formData.email);
+    setFieldError("email", emailError);
+    if (emailError) return;
+
+    setIsSubmitting(true);
     try {
       await axiosInstance.post("/auth/forgot-password", {
         email: formData.email,
@@ -267,35 +257,31 @@ export default function Login() {
       dismissPopup();
     } catch (error) {
       showRecoveryError(error, "Unable to send a reset link. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   async function resetPassword(event) {
     event.preventDefault();
+    if (isSubmitting) return;
+
     const { password, confirmPassword } = passwordData;
     const validPassword =
       /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&^()_\-+=.]{8,}$/.test(
         password,
       );
 
-    if (!validPassword) {
-      showPopup({
-        variant: "error",
-        title: "Invalid password",
-        message:
-          "Use at least 8 characters with at least one letter and one number. Spaces are not allowed.",
-      });
-      return;
-    }
-    if (password !== confirmPassword) {
-      showPopup({
-        variant: "error",
-        title: "Passwords do not match",
-        message: "Enter the same password in both fields.",
-      });
-      return;
-    }
+    const newPasswordError = validPassword
+      ? undefined
+      : "Use at least 8 characters with a letter and a number. Spaces are not allowed.";
+    const confirmError =
+      password === confirmPassword ? undefined : "Passwords do not match.";
+    setFieldError("newPassword", newPasswordError);
+    setFieldError("confirmPassword", confirmError);
+    if (newPasswordError || confirmError) return;
 
+    setIsSubmitting(true);
     try {
       await axiosInstance.post("/auth/reset-password", {
         token: resetToken,
@@ -305,277 +291,186 @@ export default function Login() {
       setRecoveryStep("success");
     } catch (error) {
       showRecoveryError(error, "Unable to reset your password. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
-  const recoveryHeaders = {
+  const headings = {
     signin: [t("auth.welcome_back"), t("auth.sign_in_continue")],
-    verifying: ["Checking reset link", "Please wait while we verify your password reset link."],
-    email: ["Forgot password?", "Enter your email address to receive a reset link."],
+    verifying: ["Checking your link", "Please wait while we check your password reset link."],
+    email: ["Forgot password?", "Enter your email and we’ll send you a reset link."],
     emailSent: [
       "Check your email",
-      `If an account exists for ${formData.email}, a password reset link has been sent.`,
+      `If an account exists for ${formData.email}, we’ve sent a reset link. Open it to choose a new password.`,
     ],
-    password: ["Create new password", "Choose a new password for your account."],
-    expired: ["Link Expired", "This password reset link has expired. Please request a new link to reset your password."],
-    success: ["Password reset successfully", "Your password has been updated."],
+    password: ["Create a new password", "Use at least 8 characters, with a letter and a number."],
+    expired: ["This link has expired", "Reset links only work for a short time. Request a new one to carry on."],
+    success: ["Password updated", "You can now sign in with your new password."],
   };
+  const badges = { emailSent: "mail", expired: "link-off", success: "done" };
+  const [title, text] = headings[recoveryStep];
+
+  if (signedInHome) return <Navigate to={signedInHome} replace />;
+
+  const fieldProps = (name) => ({
+    size: "free",
+    "aria-required": true,
+    validationState: validationStates[name],
+    validationMessage: validationMessages[name],
+  });
+  const submitProps = {
+    type: "submit",
+    variant: "contained",
+    fullWidth: true,
+    state: isSubmitting ? "running" : undefined,
+    disabled: isSubmitting,
+  };
+  const emailField = (
+    <Input
+      id="login-email"
+      label={t("auth.email")}
+      name="email"
+      type="email"
+      autoComplete="email"
+      placeholder={t("auth.email_placeholder")}
+      value={formData.email}
+      onChange={handleChange}
+      onBlur={handleBlur}
+      {...fieldProps("email")}
+    />
+  );
+  const backButton = (
+    <Button
+      variant="neutral"
+      border={false}
+      fullWidth
+      icon="arrow-back"
+      disabled={isSubmitting}
+      onClick={returnToSignIn}
+    >
+      Back to sign in
+    </Button>
+  );
 
   return (
-    <Box className="auth-shell auth-login">
-      <Box className="auth-visual-panel">
-        <Box className="auth-wordmark">
-          <span>ODRA</span>
-          <span>OPS</span>
-        </Box>
-        <Box className="auth-visual-copy">
-          <Typography component="h1">
-            BUILDING
-            <br />
-            <span>SMARTER</span>
-            <br />
-            TOMORROW
-          </Typography>
-          <Typography>
-            <strong>ODRAOPS</strong> delivers reliable construction, <br></br>{" "}
-            infrastructure, and <em>resource management</em> solutions.
-          </Typography>
-        </Box>
-      </Box>
+    <div className="login-page">
+      <header className="login-header">
+        <img className="login-logo" src={logo} alt="Odra Ops" width="1046" height="174" />
+      </header>
 
-      <Box
-        className="auth-form-panel"
-        style={{ "--auth-bg": `url("${signInBg}")` }}
-      >
-        <Paper elevation={0} className="auth-card">
-          {recoveryStep !== "expired" && (
-            <Box className="auth-card-header">
-              <Typography variant="h5" fontWeight={700}>
-                {recoveryHeaders[recoveryStep][0]}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {recoveryHeaders[recoveryStep][1]}
-              </Typography>
-            </Box>
+      <div
+        className="login-sketch"
+        style={{ "--login-sketch-image": `url("${loginSketch}")` }}
+        aria-hidden="true"
+      />
+
+      <main className="login-main">
+        <div className="login-content">
+          {badges[recoveryStep] && (
+            <span className="login-badge">
+              <Icon variant={badges[recoveryStep]} size="xl" gradient="primary" />
+            </span>
           )}
+
+          <div className="login-heading" aria-live="polite">
+            <h1 className="login-title">{title}</h1>
+            <p className="login-text">{text}</p>
+          </div>
 
           {recoveryStep === "signin" && (
             <>
-              <form
-                noValidate
-                className={validated ? "was-validated" : ""}
-                onSubmit={handleSubmit}
-              >
-                <Box mb={2}>
-                  <Input
-                    id="login-email"
-                    label={t("auth.email")}
-                    name="email"
-                    type="email"
-                    className="auth-input"
-                    placeholder={t("auth.email_placeholder")}
-                    value={formData.email}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    required
-                    size="free"
-                    validationState={validationStates.email}
-                    validationMessage={validationMessages.email}
-                  />
-                  <div className="invalid-feedback">
-                    Please enter a valid email.
-                  </div>
-                </Box>
-
-                <Box mb={1}>
+              <form className="login-form" noValidate onSubmit={handleSubmit}>
+                {emailField}
+                <div className="login-password">
                   <Input
                     id="login-password"
                     label={t("auth.password")}
                     name="password"
                     type="password"
-                    className="auth-input"
+                    autoComplete="current-password"
                     placeholder={t("auth.password_placeholder")}
                     value={formData.password}
                     onChange={handleChange}
                     onBlur={handleBlur}
-                    required
-                    size="free"
-                    minLength={5}
-                    validationState={validationStates.password}
+                    {...fieldProps("password")}
                   />
-                  <div className="invalid-feedback">
-                    Password must be at least 5 characters.
+                  <div className="login-recovery">
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      border={false}
+                      disabled={isSubmitting}
+                      onClick={beginPasswordRecovery}
+                    >
+                      Forgot password?
+                    </Button>
                   </div>
-                </Box>
-                <Box className="auth-recovery-link">
-                  <button type="button" onClick={beginPasswordRecovery}>
-                    Forgot password?
-                  </button>
-                </Box>
-                <button
-                  type="submit"
-                  className="btn w-100 fw-semibold auth-submit"
-                  style={{ backgroundColor: "#F97316", color: "#fff" }}
-                >
-                  {t("auth.sign_in")}
-                </button>
+                </div>
+                <Button {...submitProps}>
+                  {isSubmitting ? "Signing in…" : t("auth.sign_in")}
+                </Button>
               </form>
-
-              <Box className="auth-divider">
-                <Divider sx={{ flex: 1, backgroundColor: "text.primary" }} />
-                <Typography
-                  sx={{ px: 2, fontWeight: "bold" }}
-                  variant="body2"
-                  color="text.primary"
-                >
-                  OR
-                </Typography>
-                <Divider sx={{ flex: 1, backgroundColor: "text.primary" }} />
-              </Box>
-              <Box className="auth-google">
-                <GoogleLoginButton />
-              </Box>
+              <div className="login-divider">or</div>
+              <GoogleLoginButton disabled={isSubmitting} />
+              <p className="login-note">New here? Your company admin creates your account.</p>
             </>
           )}
 
           {recoveryStep === "email" && (
-            <form onSubmit={sendResetLink}>
-              <Box mb={2}>
-                <Input
-                  id="recovery-email"
-                  label={t("auth.email")}
-                  name="email"
-                  type="email"
-                  className="auth-input"
-                  placeholder={t("auth.email_placeholder")}
-                  value={formData.email}
-                  onChange={handleChange}
-                  onBlur={handleBlur}
-                  required
-                  size="free"
-                  validationState={validationStates.email}
-                  validationMessage={validationMessages.email}
-                />
-              </Box>
-              <button type="submit" className="btn w-100 fw-semibold auth-submit">
-                Send Reset Link
-              </button>
-              <Box className="auth-recovery-link">
-                <button type="button" onClick={returnToSignIn}>
-                  Back to Sign In
-                </button>
-              </Box>
+            <form className="login-form" noValidate onSubmit={sendResetLink}>
+              {emailField}
+              <Button {...submitProps}>Send reset link</Button>
+              {backButton}
             </form>
           )}
 
-          {recoveryStep === "emailSent" && (
-            <Box className="auth-reset-success">
-              <Typography variant="body2" color="text.secondary" align="center">
-                Check your inbox and follow the link to choose a new password.
-              </Typography>
-              <button
-                type="button"
-                className="btn w-100 fw-semibold auth-submit"
-                onClick={returnToSignIn}
-              >
-                Back to Sign In
-              </button>
-            </Box>
-          )}
-
-          {recoveryStep === "verifying" && (
-            <Box className="auth-reset-status">
-              <Typography variant="body2" color="text.secondary" align="center">
-                Checking your reset link...
-              </Typography>
-            </Box>
-          )}
-
           {recoveryStep === "password" && (
-            <form onSubmit={resetPassword}>
-              <Box mb={2}>
-                <Input
-                  id="new-password"
-                  label="New password"
-                  type="password"
-                  className="auth-input"
-                  placeholder="Enter new password"
-                  required
-                  size="free"
-                  value={passwordData.password}
-                  onChange={(event) =>
-                    setPasswordData((current) => ({
-                      ...current,
-                      password: event.target.value,
-                    }))
-                  }
-                />
-              </Box>
-              <Box mb={3}>
-                <Input
-                  id="confirm-password"
-                  label="Confirm password"
-                  type="password"
-                  className="auth-input"
-                  placeholder="Confirm new password"
-                  required
-                  size="free"
-                  value={passwordData.confirmPassword}
-                  onChange={(event) =>
-                    setPasswordData((current) => ({
-                      ...current,
-                      confirmPassword: event.target.value,
-                    }))
-                  }
-                />
-              </Box>
-              <button type="submit" className="btn w-100 fw-semibold auth-submit">
-                Reset Password
-              </button>
+            <form className="login-form" noValidate onSubmit={resetPassword}>
+              <Input
+                id="new-password"
+                label="New password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                placeholder="Enter new password"
+                value={passwordData.password}
+                onChange={handlePasswordChange}
+                {...fieldProps("newPassword")}
+              />
+              <Input
+                id="confirm-password"
+                label="Confirm password"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                placeholder="Enter it again"
+                value={passwordData.confirmPassword}
+                onChange={handlePasswordChange}
+                {...fieldProps("confirmPassword")}
+              />
+              <Button {...submitProps}>Reset password</Button>
             </form>
           )}
 
           {recoveryStep === "expired" && (
-            <Box className="auth-reset-expired">
-              <Box className="auth-expired-icon" aria-label="Link expired">
-                <LinkOffOutlinedIcon sx={{ fontSize: 54, color: "#F97316" }} />
-              </Box>
-              <Typography variant="h5" className="auth-expired-title">
-                Link Expired
-              </Typography>
-              <Typography variant="body1" className="auth-expired-message">
-                This password reset link has expired. Please request a new link to
-                reset your password.
-              </Typography>
-              <button
-                type="button"
-                className="btn w-100 fw-semibold auth-submit"
-                onClick={beginPasswordRecovery}
-              >
-                Request New Reset Link
-              </button>
-            </Box>
+            <div className="login-form">
+              <Button variant="contained" fullWidth onClick={beginPasswordRecovery}>
+                Request new link
+              </Button>
+              {backButton}
+            </div>
           )}
 
-          {recoveryStep === "success" && (
-            <Box className="auth-reset-success">
-              <Icon
-                variant="check-mark"
-                size="xxl"
-                gradient="primary"
-                label="Password reset successful"
-              />
-              <button
-                type="button"
-                className="btn w-100 fw-semibold auth-submit"
-                onClick={returnToSignIn}
-              >
-                Go to Sign In
-              </button>
-            </Box>
+          {(recoveryStep === "emailSent" || recoveryStep === "success") && (
+            <Button variant="contained" fullWidth onClick={returnToSignIn}>
+              {recoveryStep === "success" ? "Go to sign in" : "Back to sign in"}
+            </Button>
           )}
-        </Paper>
-      </Box>
-    </Box>
+        </div>
+      </main>
+
+      <p className="login-footer">© 2026 PBM Intel. All rights reserved.</p>
+    </div>
   );
 }

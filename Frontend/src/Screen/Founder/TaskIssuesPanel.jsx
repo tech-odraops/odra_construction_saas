@@ -28,7 +28,7 @@ const dateLabel = (value) => value ? new Date(value).toLocaleDateString() : "No 
 const DESCRIPTION_REQUIRED = "Add a description";
 const emptyCreateForm = () => ({ title: "", description: "", assignedTo: "", dueDate: "", tags: [] });
 
-// Issue tags: pick from the organization's list only (no custom tags).
+// Issue tags: select from the organization's configured tag list.
 function IssueTagsField({ options, value, onChange, disabled }) {
   return (
     <Autocomplete
@@ -47,11 +47,7 @@ function IssueTagsField({ options, value, onChange, disabled }) {
         }).slice(0, 20));
       }}
       renderInput={(params) => (
-        <TextField
-          {...params}
-          label="Tags"
-          placeholder={value.length ? "" : "Choose tags"}
-        />
+        <TextField {...params} label="Tags" placeholder={value.length ? "" : "Choose tags"} />
       )}
     />
   );
@@ -85,6 +81,12 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
   }, []);
 
   useEffect(() => { refreshTagOptions(); }, [refreshTagOptions]);
+
+  const addTagOption = useCallback((name) => {
+    setTagOptions((current) => (current.some((tag) => tag.toLowerCase() === name.toLowerCase())
+      ? current
+      : [...current, name].sort((first, second) => first.localeCompare(second))));
+  }, []);
 
   const refreshIssues = useCallback(async () => {
     setLoading(true);
@@ -305,13 +307,13 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
         <Box sx={{ display: "grid", gap: 1 }}>
           {visibleIssues.map((issue) => (
             <Button key={issue._id} onClick={() => openIssue(issue._id)} sx={{ display: "block", textAlign: "left", p: 1.5, border: "1px solid #eaecf0", borderRadius: 2, color: "inherit", textTransform: "none" }}>
-              <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
-                <strong>{issue.title}</strong><span>{issue.status}</span>
+              <Box className="task-issues__row-head" sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
+                <strong className="task-issues__row-title">{issue.title}</strong><span className="task-issues__row-status">{issue.status}</span>
               </Box>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                 Assigned to {personName(issue.assignedTo)} · Due {dateLabel(issue.dueDate)}
               </Typography>
-              {issue.description && <Typography variant="body2" sx={{ mt: 0.5 }}>{issue.description}</Typography>}
+              {issue.description && <Typography variant="body2" className="task-issues__row-text" sx={{ mt: 0.5 }}>{issue.description}</Typography>}
               {issue.tags?.length > 0 && (
                 <span className="task-issues__tags" aria-label="Tags">
                   {issue.tags.map((tag) => <StatusChips key={tag} variant="compact" tone="gray" label={tag} />)}
@@ -334,7 +336,7 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
             {assignees.map((person) => <MenuItem key={personId(person)} value={personId(person)}>{personName(person)}</MenuItem>)}
           </TextField>
           <TextField label="Due date" type="date" InputLabelProps={{ shrink: true }} value={createForm.dueDate} onChange={(event) => setCreateForm((form) => ({ ...form, dueDate: event.target.value }))} />
-          <IssueTagsField options={tagOptions} value={createForm.tags} onChange={(tags) => setCreateForm((form) => ({ ...form, tags }))} disabled={createSaving} />
+          <IssueTagsField options={tagOptions} value={createForm.tags} onChange={(tags) => setCreateForm((form) => ({ ...form, tags }))} onTagAdded={addTagOption} disabled={createSaving} />
           <Button type="submit" variant="contained" disabled={!createForm.title.trim() || !createForm.assignedTo || createSaving}>{createSaving ? "Creating…" : "Create issue"}</Button>
         </Box>
       </Dialog>
@@ -350,7 +352,7 @@ export default function TaskIssuesPanel({ taskId, assignees = [], canEdit = fals
               <TextField label="Title" required inputProps={{ maxLength: 200 }} value={editForm.title} onChange={(event) => setEditForm((form) => ({ ...form, title: event.target.value }))} disabled={!canEdit} />
               <TextField label="Description" required multiline minRows={3} inputProps={{ maxLength: 3000 }} value={editForm.description} error={Boolean(editDescriptionError)} helperText={editDescriptionError || undefined} onChange={(event) => { setEditForm((form) => ({ ...form, description: event.target.value })); setEditDescriptionError(""); }} disabled={!canEdit} />
               <TextField label="Due date" type="date" InputLabelProps={{ shrink: true }} value={editForm.dueDate} onChange={(event) => setEditForm((form) => ({ ...form, dueDate: event.target.value }))} disabled={!canEdit} />
-              <IssueTagsField options={tagOptions} value={editForm.tags} onChange={(tags) => setEditForm((form) => ({ ...form, tags }))} disabled={!canEdit || saving} />
+              <IssueTagsField options={tagOptions} value={editForm.tags} onChange={(tags) => setEditForm((form) => ({ ...form, tags }))} onTagAdded={addTagOption} disabled={!canEdit || saving} />
               {canEdit && <Button type="submit" variant="contained" startIcon={<EditOutlinedIcon />} disabled={saving || !editForm.title.trim()}>{saving ? "Saving…" : "Save issue details"}</Button>}
             </Box>
             <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}>

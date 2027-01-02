@@ -333,7 +333,7 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
     if (saved) closeDialog();
   };
 
-  const submitIndentFulfillment = async (asDraft = false) => {
+  const submitIndentFulfillment = async () => {
     if (!activeIndent) return;
     if (dialog === "indentTransfer") {
       if (!fulfillmentForm.sourceLocationId) {
@@ -352,13 +352,12 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       return;
     }
 
-    const status = asDraft ? "draft" : "open";
     const invalidLine = fulfillmentForm.items.some((item) =>
       !Number.isFinite(Number(item.orderedQuantity)) ||
       Number(item.orderedQuantity) <= 0 ||
       Number(item.orderedQuantity) > item.remainingQuantity ||
-      (item.unitPrice !== "" && !(Number(item.unitPrice) >= 0)) ||
-      (!asDraft && item.unitPrice === "") ||
+      !(Number(item.unitPrice) >= 0) ||
+      item.unitPrice === "" ||
       !(Number(item.discountPercent || 0) >= 0 && Number(item.discountPercent || 0) <= 100)
     );
     if (!fulfillmentForm.vendorId || !fulfillmentForm.items.length || invalidLine ||
@@ -366,31 +365,31 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
       toast.error("Select a vendor and enter a valid quantity, unit price and discount for each line.");
       return;
     }
-    if (!asDraft && (!fulfillmentForm.deliveryDate || !fulfillmentForm.deliveryAddress.trim() ||
-      !fulfillmentForm.billingAddressId || !fulfillmentForm.termsAccepted)) {
+    if (!fulfillmentForm.deliveryDate || !fulfillmentForm.deliveryAddress.trim() ||
+      !fulfillmentForm.billingAddressId || !fulfillmentForm.termsAccepted) {
       toast.error("Enter the expected delivery, delivery and billing address, and accept the terms to create the purchase order.");
       return;
     }
     const saved = await runMutation(
       () => api.fulfillIndent(activeIndent._id, {
         method: "purchase",
-        status,
+        status: "open",
         vendorId: fulfillmentForm.vendorId,
-        deliveryDate: fulfillmentForm.deliveryDate || undefined,
+        deliveryDate: fulfillmentForm.deliveryDate,
         deliveryAddress: fulfillmentForm.deliveryAddress.trim(),
-        billingAddressId: fulfillmentForm.billingAddressId || undefined,
+        billingAddressId: fulfillmentForm.billingAddressId,
         termsAccepted: fulfillmentForm.termsAccepted,
         shippingCost: Number(fulfillmentForm.shippingCost || 0),
         notes: fulfillmentForm.notes,
         items: fulfillmentForm.items.map((item) => ({
           materialId: item.materialId,
           orderedQuantity: Number(item.orderedQuantity),
-          unitPrice: item.unitPrice === "" ? undefined : Number(item.unitPrice),
+          unitPrice: Number(item.unitPrice),
           discountPercent: Number(item.discountPercent || 0),
           gstRate: Number(item.gstRate || 0)
         }))
       }),
-      asDraft ? "Purchase order saved as draft" : "Purchase order created"
+      "Purchase order created"
     );
     if (saved) closeDialog();
   };
@@ -707,7 +706,6 @@ export default function InventoryWorkflowPanel({ projectId, api }) {
           <Button onClick={closeDialog}>Cancel</Button>
           {dialog === "newIndent" && <Button variant="contained" onClick={submitIndent} disabled={submitting || !materials.some((material) => material.isActive)}>Create indent</Button>}
           {dialog === "indentTransfer" && <Button variant="contained" onClick={() => submitIndentFulfillment()} disabled={submitting}>Request transfer</Button>}
-          {dialog === "indentPurchase" && <Button variant="outlined" onClick={() => submitIndentFulfillment(true)} disabled={submitting}>Save to draft</Button>}
           {dialog === "indentPurchase" && <Button variant="contained" onClick={() => submitIndentFulfillment()} disabled={submitting || !fulfillmentForm.termsAccepted}>Create purchase order</Button>}
           {dialog === "issuePurchaseOrder" && <Button variant="contained" onClick={submitIssuePurchaseOrder} disabled={submitting || !issueTermsAccepted}>Create purchase order</Button>}
           {dialog === "transferReceipt" && <Button variant="contained" onClick={submitTransferReceipt} disabled={submitting}>Record receipt</Button>}

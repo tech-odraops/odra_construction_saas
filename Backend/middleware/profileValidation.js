@@ -41,7 +41,16 @@ exports.validateOrganizationProfile = [
         .bail()
         .trim()
         .notEmpty()
-        .withMessage("Organization name cannot be empty")
+        .withMessage("Organization name cannot be empty"),
+
+    body("brandColor")
+        .optional({ values: "undefined" })
+        .isString()
+        .withMessage("Brand color must be a string")
+        .bail()
+        .trim()
+        .matches(/^#[0-9a-f]{6}$/i)
+        .withMessage("Brand color must be a hex color such as #1a2b3c")
 ];
 
 // Common validation error handler

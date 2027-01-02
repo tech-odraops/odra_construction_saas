@@ -54,9 +54,12 @@ const deleteProjectInventory = async ({ projectId, organizationId, userId, sessi
   const withAttachments = await Promise.all([
     InventoryIndent.find(byLocation).select("attachments").session(session),
     InventoryPurchaseOrder.find(byLocation).select("attachments").session(session),
-    InventoryGoodsReceipt.find(byLocation).select("attachments").session(session)
+    InventoryGoodsReceipt.find(byLocation).select("attachments advances.attachments").session(session)
   ]);
-  const keys = withAttachments.flat().flatMap((doc) => doc.attachments.map((item) => item.key));
+  const keys = withAttachments.flat().flatMap((doc) => [
+    ...doc.attachments,
+    ...(doc.advances || []).flatMap((advance) => advance.attachments)
+  ].map((item) => item.key));
 
   await InventoryGoodsReceipt.deleteMany(byLocation, { session });
   await InventoryPurchaseOrder.deleteMany(byLocation, { session });

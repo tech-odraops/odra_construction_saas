@@ -10,9 +10,9 @@ const InventoryStockMovement = require("../../models/InventoryStockMovement");
 const InventoryLocation = require("../../models/InventoryLocation");
 const Organization = require("../../models/Organization");
 const User = require("../../models/user");
-const { fail, runInTransaction } = require("../../utils/inventoryWorkflow");
+const { fail, requireLocation, runInTransaction } = require("../../utils/inventoryWorkflow");
 const { notifyUsers, projectUrlForRole } = require("../../services/notification.service");
-const { handleError } = require("./shared");
+const { handleError, requireFounderToDelete } = require("./shared");
 
 const MAX_NAMED = 5;
 
@@ -33,50 +33,80 @@ const loadMaterial = async (req) => {
   return material;
 };
 
-const requireFounder = async (req) => {
-  if (req.user.role !== "Founder") fail(403, "Only the Founder can delete materials. Send a delete request instead.");
-  const organization = await Organization.findOne({
-    _id: req.user.organizationId,
-    status: "active"
-  }).select("ownerId");
-  if (!organization || String(organization.ownerId) !== String(req.user.User_id)) {
-    fail(403, "Only the organization's Founder can delete materials.");
-  }
-  return organization;
+// The locations that make up the site a material is deleted from: a project's site with its team
+// members' inventories (their stock was issued from the site), or a single warehouse.
+// Checks that the user may access the location.
+const loadSite = async (locationId, user, session) => {
+  const { location } = await requireLocation(locationId, user, { session, includeInactive: true });
+  if (!location.projectId) return { location, locationIds: [location._id] };
+  const locations = await InventoryLocation.find({
+    organizationId: user.organizationId,
+    projectId: location.projectId
+  }).select("_id").session(session || null).lean();
+  return { location, locationIds: locations.map((entry) => entry._id) };
 };
 
-// A material can be deleted only if nothing has been raised against it.
-// Throws 409 with a message that names the indents and POs using it.
-const assertMaterialUnused = async (material, organizationId, session) => {
-  const filter = { organizationId, "items.materialId": material._id };
-  const [indents, orders, receipts, transfers, usage] = await Promise.all([
-    InventoryIndent.find({ ...filter, status: { $ne: "deleted" } }).select("indentNumber").session(session).lean(),
-    InventoryPurchaseOrder.find(filter).select("poNumber").session(session).lean(),
-    InventoryGoodsReceipt.exists(filter).session(session),
-    InventoryTransfer.exists(filter).session(session),
-    InventoryUsage.exists({ organizationId, materialId: material._id }).session(session)
-  ]);
+const includesLocation = (locationIds, locationId) =>
+  locationIds.some((entry) => String(entry) === String(locationId));
 
+// What has been raised against a material, at the given locations or (without them) in the whole organization.
+const findMaterialUse = async (material, organizationId, { session = null, locationIds } = {}) => {
+  const filter = { organizationId, "items.materialId": material._id };
+  const at = locationIds ? { locationId: { $in: locationIds } } : {};
+  const transferAt = locationIds
+    ? { $or: [{ sourceLocationId: { $in: locationIds } }, { destinationLocationId: { $in: locationIds } }] }
+    : {};
+  const [indents, orders, receipts, transfers, usage] = await Promise.all([
+    InventoryIndent.find({ ...filter, ...at, status: { $ne: "deleted" } }).select("indentNumber").session(session).lean(),
+    InventoryPurchaseOrder.find({ ...filter, ...at }).select("poNumber").session(session).lean(),
+    InventoryGoodsReceipt.exists({ ...filter, ...at }).session(session),
+    InventoryTransfer.exists({ ...filter, ...transferAt }).session(session),
+    InventoryUsage.exists({ organizationId, materialId: material._id, ...at }).session(session)
+  ]);
+  return { indents, orders, other: Boolean(receipts || transfers || usage) };
+};
+
+// A material can be deleted from a site only if nothing has been raised against it there.
+// Throws 409 with a message that names the indents and POs using it.
+const assertMaterialUnused = async (material, organizationId, options) => {
+  const { indents, orders, other } = await findMaterialUse(material, organizationId, options);
   const used = [];
   if (indents.length) used.push(namedList(indents.map((indent) => indent.indentNumber || "without a number"), "indent"));
   if (orders.length) used.push(namedList(orders.map((order) => order.poNumber || "without a number"), "PO"));
   if (used.length) {
     fail(409, `Can't delete ${material.name}: it is used by ${used.join(" and ")}.`);
   }
-  if (receipts || transfers || usage) {
+  if (other) {
     fail(409, `Can't delete ${material.name}: it has goods receipts, transfers or usage recorded against it.`);
   }
 };
 
-// Removes the material with its stock rows and stock history.
-const removeMaterial = async (material, organizationId) => runInTransaction(async (session) => {
+// Removes the material's stock rows and stock history from one site; other sites keep theirs.
+// The shared material itself goes only when no site holds it and nothing was raised against it.
+const removeMaterialFromSite = async (material, locationId, user) => runInTransaction(async (session) => {
+  const { organizationId } = user;
   const current = await InventoryMaterial.findOne({ _id: material._id, organizationId }).session(session);
   if (!current) fail(404, "Material not found");
-  await assertMaterialUnused(current, organizationId, session);
-  await InventoryItem.deleteMany({ organizationId, materialId: current._id }, { session });
-  await InventoryStockMovement.deleteMany({ organizationId, materialId: current._id }, { session });
-  await InventoryMaterial.deleteOne({ _id: current._id, organizationId }, { session });
-  return current;
+  const { location, locationIds } = await loadSite(locationId, user, session);
+  const siteFilter = { organizationId, materialId: current._id, locationId: { $in: locationIds } };
+  if (!await InventoryItem.exists(siteFilter).session(session)) fail(404, `${current.name} isn't in this inventory`);
+  await assertMaterialUnused(current, organizationId, { session, locationIds });
+
+  await InventoryItem.deleteMany(siteFilter, { session });
+  await InventoryStockMovement.deleteMany(siteFilter, { session });
+
+  const request = current.deletionRequest?.requestedAt ? current.deletionRequest : null;
+  // An older request may have no location; deleting from any site settles it.
+  const settledRequest = request && (!request.locationId || includesLocation(locationIds, request.locationId)) ? request : null;
+
+  const heldElsewhere = await InventoryItem.exists({ organizationId, materialId: current._id }).session(session);
+  const use = heldElsewhere ? null : await findMaterialUse(current, organizationId, { session });
+  if (use && !use.indents.length && !use.orders.length && !use.other) {
+    await InventoryMaterial.deleteOne({ _id: current._id, organizationId }, { session });
+  } else if (settledRequest) {
+    await InventoryMaterial.updateOne({ _id: current._id, organizationId }, { $unset: { deletionRequest: "" } }, { session });
+  }
+  return { location, settledRequest };
 });
 
 // Material notifications open the project's Material tab. With a material and
@@ -99,29 +129,27 @@ const materialUrl = ({ projectId, materialId, locationId, review = false }) => (
   });
 };
 
-// DELETE /inventory/materials/:materialId (Founder)
+// DELETE /inventory/materials/:materialId?locationId= (Founder). Deletes it from that site only.
 exports.deleteMaterial = async (req, res) => {
   try {
-    await requireFounder(req);
+    await requireFounderToDelete(req, "materials");
     const material = await loadMaterial(req);
-    const requesterId = material.deletionRequest?.requestedBy;
-    const projectId = await projectIdForLocation(material.deletionRequest?.locationId, req.user.organizationId);
-    await removeMaterial(material, req.user.organizationId);
+    const { location, settledRequest } = await removeMaterialFromSite(material, req.query?.locationId, req.user);
 
-    if (requesterId) {
+    if (settledRequest) {
       notifyUsers({
         io: req.app.get("io"),
         organizationId: req.user.organizationId,
-        userIds: [requesterId],
+        userIds: [settledRequest.requestedBy],
         excludeUserId: req.user.User_id,
         type: "material_delete_approved",
         title: "Material deleted",
-        body: `${material.name} was deleted.`,
-        url: materialUrl({ projectId })
+        body: `${material.name} was deleted from ${location.name}.`,
+        url: materialUrl({ projectId: location.projectId ? String(location.projectId) : null })
       });
     }
 
-    return res.status(200).json({ success: true, message: `${material.name} was deleted.`, materialId: material._id });
+    return res.status(200).json({ success: true, message: `${material.name} was deleted from ${location.name}.`, materialId: material._id });
   } catch (error) {
     return handleError(res, error);
   }
@@ -138,21 +166,16 @@ exports.requestMaterialDeletion = async (req, res) => {
     const material = await loadMaterial(req);
     if (material.deletionRequest?.requestedAt) fail(409, "A delete request is already waiting for the Founder.");
 
-    // Optional: the location the request came from, for the notification link.
-    // It must be a stock row of this material in the same organization.
-    let linkLocationId = null;
-    const requestedLocationId = req.body?.locationId;
-    if (requestedLocationId !== undefined && requestedLocationId !== null && requestedLocationId !== "") {
-      if (!mongoose.isValidObjectId(requestedLocationId)) fail(400, "Invalid location ID");
-      const stockRow = await InventoryItem.exists({
-        organizationId: req.user.organizationId,
-        locationId: requestedLocationId,
-        materialId: material._id
-      });
-      if (stockRow) linkLocationId = requestedLocationId;
-    }
+    // The site to delete it from. It must hold the material.
+    const { location, locationIds } = await loadSite(req.body?.locationId, req.user);
+    const inSite = await InventoryItem.exists({
+      organizationId: req.user.organizationId,
+      locationId: location._id,
+      materialId: material._id
+    });
+    if (!inSite) fail(404, `${material.name} isn't in this inventory`);
     // Tell the Site Engineer now if the Founder couldn't delete it anyway.
-    await assertMaterialUnused(material, req.user.organizationId, null);
+    await assertMaterialUnused(material, req.user.organizationId, { locationIds });
 
     const updated = await InventoryMaterial.findOneAndUpdate(
       {
@@ -160,15 +183,15 @@ exports.requestMaterialDeletion = async (req, res) => {
         organizationId: req.user.organizationId,
         "deletionRequest.requestedAt": { $exists: false }
       },
-      { $set: { deletionRequest: { requestedBy: req.user.User_id, reason, requestedAt: new Date(), ...(linkLocationId ? { locationId: linkLocationId } : {}) } } },
+      { $set: { deletionRequest: { requestedBy: req.user.User_id, reason, requestedAt: new Date(), locationId: location._id } } },
       { new: true }
     );
     if (!updated) fail(409, "A delete request is already waiting for the Founder.");
 
-    const [organization, requester, projectId] = await Promise.all([
+    const projectId = location.projectId ? String(location.projectId) : null;
+    const [organization, requester] = await Promise.all([
       Organization.findById(req.user.organizationId).select("ownerId").lean(),
-      User.findOne({ _id: req.user.User_id, organizationId: req.user.organizationId }).select("name").lean(),
-      projectIdForLocation(linkLocationId, req.user.organizationId)
+      User.findOne({ _id: req.user.User_id, organizationId: req.user.organizationId }).select("name").lean()
     ]);
     notifyUsers({
       io: req.app.get("io"),
@@ -177,8 +200,8 @@ exports.requestMaterialDeletion = async (req, res) => {
       excludeUserId: req.user.User_id,
       type: "material_delete_requested",
       title: "Material delete requested",
-      body: `${requester?.name || "A Site Engineer"} asked to delete ${material.name}: ${reason}`,
-      url: materialUrl({ projectId, materialId: material._id, locationId: linkLocationId, review: true }),
+      body: `${requester?.name || "A Site Engineer"} asked to delete ${material.name} from ${location.name}: ${reason}`,
+      url: materialUrl({ projectId, materialId: material._id, locationId: location._id, review: true }),
       data: { materialId: String(material._id) }
     });
 
@@ -191,14 +214,15 @@ exports.requestMaterialDeletion = async (req, res) => {
 // POST /inventory/materials/:materialId/deletion-request/approve|reject (Founder)
 const reviewMaterialDeletion = (approve) => async (req, res) => {
   try {
-    await requireFounder(req);
+    await requireFounderToDelete(req, "materials");
     const material = await loadMaterial(req);
     const request = material.deletionRequest;
     if (!request?.requestedAt) fail(409, "This material has no delete request to review.");
     const projectId = await projectIdForLocation(request.locationId, req.user.organizationId);
 
     if (approve) {
-      await removeMaterial(material, req.user.organizationId);
+      // Older requests may not name a location; then the Founder's current one is used.
+      await removeMaterialFromSite(material, request.locationId || req.body?.locationId, req.user);
     } else {
       await InventoryMaterial.updateOne(
         { _id: material._id, organizationId: req.user.organizationId },

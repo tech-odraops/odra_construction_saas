@@ -8,7 +8,6 @@ import Input from "../../Components/atoms/Input/Input";
 import Checkbox from "../../Components/atoms/Checkbox/Checkbox";
 import { IndentStatusChip } from "./CreatePurchaseOrderStep1";
 import "./CreatePurchaseOrder.css";
-import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 
 const NEW_OPTION = "__new__";
 const money = (value) => `\u20b9${value.toFixed(2)}`;
@@ -17,7 +16,7 @@ const ATTACHMENT_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,
 const emptyVendor = { name: "", contactName: "", email: "", phone: "", address: "" };
 const emptyBilling = { label: "", address: "", gstin: "" };
 
-export default function CreatePurchaseOrderStep2({ embedded = false, item, firstItem, quantity, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, financialYear, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
+export default function CreatePurchaseOrderStep2({ embedded = false, editing = false, item, lines, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
   const fileInputRef = React.useRef(null);
   const selectedVendor = vendors.find((entry) => entry._id === vendor);
   const [vendorDialogOpen, setVendorDialogOpen] = React.useState(false);
@@ -74,14 +73,13 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
   return (
     <div className={`po-step${embedded ? " po-step--embedded" : ""}`}>
       <div className="po-step__inner">
-        <FormStepHeader step="step 2 of 2" title="Add details of Order" backLabel="Back to purchase order details" backDisabled={saving} onBack={onBack} />
+        <FormStepHeader step="step 2 of 2" title={editing ? "Edit details of Order" : "Add details of Order"} backLabel="Back to purchase order details" backDisabled={saving} onBack={onBack} />
 
         <div className="po-step__indent-bar">
           <span className="po-step__muted">Linked Indent</span>
           <strong className="po-step__indent-id">{item.id}</strong>
           <IndentStatusChip status={item.status} />
           <span>{item.locationId?.name || ""}</span>
-          <span className="po-step__draft">{financialYear ? `Draft PO · FY ${financialYear}` : "Draft PO"}</span>
         </div>
 
         <div className="po-step__grid">
@@ -111,7 +109,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
                 <Button variant="outlined" fullWidth border={false} bgColor="var(--gray-100)" aria-describedby="po-step-attachments-label" disabled={saving || attachments.length >= MAX_ATTACHMENTS} onClick={() => fileInputRef.current?.click()}>+ Add quotation</Button>
                 {attachments.length > 0 && <ul className="po-step__files">
                   {attachments.map((file, index) => (
-                    <li key={`${file.name}-${index}`}>
+                    <li key={file._id || `${file.name}-${index}`}>
                       <span>{file.name}</span>
                       <Button variant="outlined" border={false} iconOnly icon="multiply" aria-label={`Remove ${file.name}`} disabled={saving} onClick={() => setAttachments((current) => current.filter((_, fileIndex) => fileIndex !== index))} />
                     </li>
@@ -129,7 +127,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
               </div>
               <div className="po-step__summary-block">
                 <span className="po-step__muted">Requested material</span>
-                <strong className="po-step__summary-value">{firstItem ? `${firstItem.materialName} · ${quantity} ${firstItem.unit}` : "—"}</strong>
+                {lines.map((line, index) => <strong className="po-step__summary-value" key={line._id || index}>{line.materialName ? `${line.materialName} · ${line.orderedQuantity} ${line.unit}` : "—"}</strong>)}
               </div>
               <div className="po-step__rows">
                 <SummaryRow label="Subtotal" value={money(subtotal)} />
@@ -140,15 +138,14 @@ export default function CreatePurchaseOrderStep2({ embedded = false, item, first
                 <strong>Order amount</strong>
                 <strong className="po-step__amount">{money(orderAmount)}</strong>
               </div>
-              <label className="po-step__agree"><Checkbox checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I agree to the terms &amp; conditions</label>
-              <span className="po-step__muted">Add or review vendor terms before creating the PO.</span>
+              <label className="po-step__agree"><Checkbox disabled={editing} checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />I agree to the terms &amp; conditions</label>
+              {!editing && <span className="po-step__muted">Add or review vendor terms before creating the PO.</span>}
             </div>
           </DetailSection>
         </div>
 
-        <BottomActionBar align="between" aria-label="Purchase order actions">
-          <Tooltip title="Under development"><span><Button variant="outlined" size="compact" aria-disabled="true" onClick={(event) => event.preventDefault()}>Save to draft</Button></span></Tooltip>
-          <Button variant="contained" size="compact" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>Create Purchase Order</Button>
+        <BottomActionBar aria-label="Purchase order actions">
+          <Button variant="contained" size="compact" onClick={onSubmit} disabled={!canSubmit} state={saving ? "running" : undefined}>{editing ? "Save Changes" : "Create Purchase Order"}</Button>
         </BottomActionBar>
       </div>
 

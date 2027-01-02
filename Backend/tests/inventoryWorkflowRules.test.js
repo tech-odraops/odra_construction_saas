@@ -1,4 +1,4 @@
-const assert = require("node:assert/strict");
+﻿const assert = require("node:assert/strict");
 const test = require("node:test");
 const {
   allocateTransferReceiptCosts,
@@ -101,7 +101,8 @@ test("PO numbers roll over to the next financial year at midnight IST on 1 April
   assert.equal(getFinancialYear(new Date("2027-03-31T18:29:59Z")), "2026-27");
   assert.equal(getFinancialYear(new Date("2027-03-31T18:30:00Z")), "2027-28");
   assert.equal(getFinancialYear(new Date("2026-01-15T00:00:00Z")), "2025-26");
-  assert.equal(formatPoNumber("2026-27", 7), "PO-2026-27-000007");
+  assert.equal(formatPoNumber("2026-27", 7), "PO-2026-27-007");
+  assert.equal(formatPoNumber("2026-27", 1234), "PO-2026-27-1234");
 });
 
 test("indent and GRN numbers", () => {
@@ -111,7 +112,7 @@ test("indent and GRN numbers", () => {
   assert.equal(getIndentPrefix("9"), "XX");
   assert.equal(formatIndentNumber("AB", 12), "AB012");
   assert.equal(formatIndentNumber("AB", 1234), "AB1234");
-  assert.equal(formatGrnNumber(4), "GRN000004");
+  assert.equal(formatGrnNumber(4), "GRN004");
 });
 
 test("indent revision can't drop a line below allocated + delivered or remove a committed line", () => {
@@ -161,7 +162,15 @@ test("material summary buckets from ledger totals", () => {
     "issued:out": 6,
     "issue_return:in": 1
   });
-  assert.deepEqual(summary, { added: 36, used: 7, transferred: 4, issued: 5 });
+  assert.deepEqual(summary, { added: 36, received: 3, used: 7, transferred: 4, issued: 5 });
+});
+
+test("material summary counts only stock from other locations as received", () => {
+  const site = summarizeMovementTotals({ "manual_add:in": 50, "transfer_in:in": 20 });
+  assert.equal(site.received, 20);
+  assert.equal(site.added - site.received, 50);
+  assert.equal(summarizeMovementTotals({ "issue_in:in": 4 }).received, 4);
+  assert.equal(summarizeMovementTotals({ "grn_in:in": 8, "issue_return:in": 2 }).received, 0);
 });
 
 test("stock alert uses minStockLevel and is off when it isn't set", () => {

@@ -4,14 +4,15 @@ import { selectUserId } from "../../redux/slices/authSlice";
 import {
   Alert, Avatar, Box,
   Paper, Tab, Tabs, ToggleButton,
-  ToggleButtonGroup, Typography, Radio,
+  ToggleButtonGroup, Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
-import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
+import RemoveIcon from "@mui/icons-material/Remove";
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Button from "../../Components/atoms/Button/Button";
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
+import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHeader";
 import DetailSection from "../../Components/atoms/DetailSection/DetailSection";
 import Dialog from "../../Components/atoms/Dialog/Dialog";
 import Input from "../../Components/atoms/Input/Input";
@@ -20,10 +21,13 @@ import { Icon } from "../../Components/atoms/Icon/Icon";
 import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import CreatePurchaseOrder from "./CreatePurchaseOrder";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
-import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import { INDENT_PROGRESS_TONES, INDENT_STATUS_TONES } from "./indentStatus";
 import IndentActionsModal from "./IndentActionsModal";
+import FulfillSourceOption from "./FulfillSourceOption";
+import "./IssueMaterialToSite.css";
 import InventoryDeliveries from "./InventoryDeliveries";
+import DeliveryFilterModal from "./DeliveryFilterModal";
+import { EMPTY_DELIVERY_FILTERS, hasDeliveryFilters } from "./deliveryFilters";
 import InventoryList from "./InventoryList";
 import SiteGrnPanel from "./SiteGrnPanel";
 import CreateIndentWorkflow from "./CreateIndentWorkflow";
@@ -48,6 +52,8 @@ const INDENT_EVENT_MESSAGES = {
   deleted: "An indent was deleted.",
   purchase_order_created: "A purchase order was created for an indent.",
   purchase_order_cancelled: "A purchase order for an indent was cancelled.",
+  purchase_order_updated: "A purchase order for an indent was changed.",
+  purchase_order_deleted: "A purchase order for an indent was deleted.",
   purchase_order_closed: "A purchase order for an indent was closed.",
   transfer_requested: "A transfer was requested for an indent.",
   transfer_ordered: "A transfer order was created for an indent.",
@@ -82,7 +88,7 @@ const toIndentRow = (indent) => {
 
 const emptyIndentForm = () => ({ materialId: "", quantity: "", expected: "", notes: "", assignedTo: "" });
 
-export default function Material({ embedded = false, projectId, projectName, socket, linkedMaterialId = "", linkedLocationId = "", linkedOpenActions = false, onLinkedMaterialHandled }) {
+export default function Material({ embedded = false, projectId, projectName, socket, linkedMaterialId = "", linkedLocationId = "", linkedOpenActions = false, onLinkedMaterialHandled, linkedPurchaseOrderId = "", onLinkedPurchaseOrderHandled }) {
   const { showPopup } = usePopup();
   const currentUserId = useSelector(selectUserId);
   // The Material page opens on Inventory.
@@ -107,6 +113,9 @@ export default function Material({ embedded = false, projectId, projectName, soc
   const [creatingPO, setCreatingPO] = React.useState(false);
   const [poStep, setPoStep] = React.useState(1);
   const [deliveryDetailsOpen, setDeliveryDetailsOpen] = React.useState(false);
+  const [deliveryFilterOpen, setDeliveryFilterOpen] = React.useState(false);
+  const [deliveryFilters, setDeliveryFilters] = React.useState(EMPTY_DELIVERY_FILTERS);
+  const deliveryFiltersActive = hasDeliveryFilters(deliveryFilters);
   // People an indent being edited can be assigned to: the project's Founder and Site Engineers.
   const [indentMembers, setIndentMembers] = React.useState([]);
   const [indentMembersLoading, setIndentMembersLoading] = React.useState(false);
@@ -119,6 +128,17 @@ export default function Material({ embedded = false, projectId, projectName, soc
     setArea("Inventory");
     if (linkedLocationId) setInventoryLocationId(linkedLocationId);
   }, [linkedMaterialId, linkedLocationId]);
+
+  // Deep link from a purchase order notification: Deliveries opens that PO.
+  useEffect(() => {
+    if (!linkedPurchaseOrderId) return;
+    setCreatingIndent(false);
+    setSelectedIndent(null);
+    setCreatingPO(false);
+    setPoStep(1);
+    setArea("Procurement");
+    setTab(1);
+  }, [linkedPurchaseOrderId]);
 
   const loadCatalogAndLocations = useCallback(async () => {
     setLoading(true);
@@ -415,9 +435,12 @@ export default function Material({ embedded = false, projectId, projectName, soc
         </Box>}
 
         {area === "Procurement" ? <>
-          {!deliveryDetailsOpen && <Tabs variant="scrollable" scrollButtons={false} value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ minHeight: 44, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
-            <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
-          </Tabs>}
+          {!deliveryDetailsOpen && <Box sx={{ display: "flex", alignItems: "center", gap: 1, borderBottom: "1px solid var(--color-dashboard-border)", mb: 1.5 }}>
+            <Tabs variant="scrollable" scrollButtons={false} value={tab} onChange={(_e, value) => setTab(value)} aria-label="Procurement sections" sx={{ flex: 1, minWidth: 0, minHeight: 44, "& .MuiTab-root": { minHeight: 44, minWidth: 72, px: 2, textTransform: "none", fontWeight: "var(--font-weight-semibold)", color: "var(--color-dashboard-muted-text)" }, "& .Mui-selected": { color: "var(--palette-primary-main) !important" }, "& .MuiTabs-indicator": { height: 3, borderRadius: "var(--dashboard-button-radius) var(--dashboard-button-radius) 0 0", bgcolor: "var(--palette-primary-main)" } }}>
+              <Tab label="Indent" /><Tab label="Deliveries" /><Tab label="Site GRN" />
+            </Tabs>
+            {tab === 1 && <RoundIconButton icon="filter" className={`deliveries-filter-button${deliveryFiltersActive ? " deliveries-filter-button--active" : ""}`} aria-label={deliveryFiltersActive ? "Filter deliveries (filters applied)" : "Filter deliveries"} aria-haspopup="dialog" onClick={() => setDeliveryFilterOpen(true)} />}
+          </Box>}
           {tab === 0 ? <><Box sx={{ display: "grid", gap: 1 }}>
             {indentsLoading && Array.from({ length: 4 }, (_, index) => <IndentRowSkeleton key={`indent-skeleton-${index}`} />)}
             {!indentsLoading && <ListItemCardList sections={indentSections} />}
@@ -425,8 +448,9 @@ export default function Material({ embedded = false, projectId, projectName, soc
           </Box>
           <BottomActionBar aria-label="Indent actions" floatingOnPhone>
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setCreatingIndent(true)} disabled={loading || !selectedLocationId}>Create Indent</Button>
-          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} onDetailOpenChange={setDeliveryDetailsOpen} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
+          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} filters={deliveryFilters} onDetailOpenChange={setDeliveryDetailsOpen} linkedPurchaseOrderId={linkedPurchaseOrderId} onLinkedPurchaseOrderHandled={onLinkedPurchaseOrderHandled} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
         </> : <InventoryList
+          embedded={embedded}
           locations={inventoryLocations}
           selectedLocationId={inventoryLocationId}
           onLocationChange={setInventoryLocationId}
@@ -438,6 +462,12 @@ export default function Material({ embedded = false, projectId, projectName, soc
           onLinkedMaterialHandled={onLinkedMaterialHandled}
         />}
       </Paper>
+      <DeliveryFilterModal
+        open={deliveryFilterOpen}
+        filters={deliveryFilters}
+        onClose={() => setDeliveryFilterOpen(false)}
+        onApply={(filters) => { setDeliveryFilters(filters); setDeliveryFilterOpen(false); }}
+      />
       <IndentActionsModal
         open={Boolean(actionsIndent)}
         indent={actionsIndent}
@@ -534,9 +564,6 @@ export default function Material({ embedded = false, projectId, projectName, soc
   );
 }
 
-// Transfers are not finished yet; flip on when they are.
-const TRANSFERS_ENABLED = false;
-
 function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCreatePO, onMarkClosed, onDelete, onEdit, onChanged }) {
   const { showPopup } = usePopup();
   const [actionsOpen, setActionsOpen] = React.useState(false);
@@ -545,12 +572,17 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
   const [detailError, setDetailError] = React.useState("");
   const [reloadKey, setReloadKey] = React.useState(0);
   const [fulfillOpen, setFulfillOpen] = React.useState(false);
-  const [fulfillSource, setFulfillSource] = React.useState("");
-  const [fulfillStep, setFulfillStep] = React.useState(1);
   const [availability, setAvailability] = React.useState([]);
   const [availabilityLoading, setAvailabilityLoading] = React.useState(false);
   const [sourceLocationId, setSourceLocationId] = React.useState("");
   const [requesting, setRequesting] = React.useState(false);
+  const [issueMaterialsOpen, setIssueMaterialsOpen] = React.useState(false);
+  const [issueStep, setIssueStep] = React.useState(1);
+  const [issueSearch, setIssueSearch] = React.useState("");
+  const [issueSelected, setIssueSelected] = React.useState([]);
+  const [issueQuantities, setIssueQuantities] = React.useState({});
+  const [issueCheckedBy, setIssueCheckedBy] = React.useState("");
+  const [issueRemarks, setIssueRemarks] = React.useState("");
 
   React.useEffect(() => {
     let active = true;
@@ -571,36 +603,37 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
   const remarks = indent.notes;
   const attachments = detail?.indent?.attachments || [];
 
-  const openFulfil = () => {
-    setFulfillSource("");
-    setFulfillStep(1);
+  // Material is fulfilled from another site's stock, so the popup opens on the list of sites.
+  const openFulfil = async () => {
     setSourceLocationId("");
     setFulfillOpen(true);
-  };
-
-  const loadAvailability = async () => {
-    setFulfillStep(2);
     setAvailabilityLoading(true);
     setAvailability([]);
     try {
       const materialIds = remainingLines.map((line) => getId(line.materialId)).join(",");
-      const { data } = await axios.get(`/inventory/availability?materialIds=${encodeURIComponent(materialIds)}&type=${fulfillSource === "warehouse" ? "warehouse" : "project_site"}&excludeLocationId=${encodeURIComponent(getId(indent.locationId))}`);
+      const { data } = await axios.get(`/inventory/availability?materialIds=${encodeURIComponent(materialIds)}&type=project_site&excludeLocationId=${encodeURIComponent(getId(indent.locationId))}`);
       setAvailability(data.availability || []);
     } catch (error) {
       showPopup({ variant: "error", title: "Stock could not be checked", message: error.response?.data?.message || error.message || "Please try again." });
-      setFulfillStep(1);
+      setFulfillOpen(false);
     } finally {
       setAvailabilityLoading(false);
     }
   };
 
-  const requestTransfer = async () => {
+  const requestTransfer = async (items, notes = "") => {
     if (!sourceLocationId || requesting) return;
     setRequesting(true);
     try {
-      await axios.patch(`/inventory/indents/${item._id}/fulfillment`, { method: "transfer", sourceLocationId });
+      await axios.patch(`/inventory/indents/${item._id}/fulfillment`, {
+        method: "transfer",
+        sourceLocationId,
+        notes,
+        items: items.map((line) => ({ materialId: line.materialId, quantity: Number(line.quantity) }))
+      });
       showPopup({ variant: "success", title: "Transfer requested", message: "The source location has been asked to send the remaining quantities." });
       setFulfillOpen(false);
+      setIssueMaterialsOpen(false);
       setReloadKey((key) => key + 1);
       onChanged?.();
     } catch (error) {
@@ -611,7 +644,41 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
   };
 
   const materialQuantity = (location, line) =>
-    location.materials.find((entry) => String(entry.materialId) === String(getId(line.materialId)))?.availableQuantity || 0;
+    location?.materials?.find((entry) => String(entry.materialId) === String(getId(line.materialId)))?.availableQuantity || 0;
+
+  const selectedSource = availability.find((entry) => String(entry.location._id) === String(sourceLocationId));
+  const sourceEligibleLines = remainingLines.filter((line) => Number(materialQuantity(selectedSource, line)) > 0);
+  if (issueMaterialsOpen) {
+    return <IssueMaterialToSite
+      embedded={embedded}
+      lines={remainingLines}
+      source={selectedSource}
+      destination={indent.locationId}
+      materialQuantity={materialQuantity}
+      search={issueSearch}
+      onSearchChange={setIssueSearch}
+      step={issueStep}
+      selected={issueSelected}
+      quantities={issueQuantities}
+      checkedBy={issueCheckedBy}
+      onCheckedByChange={setIssueCheckedBy}
+      remarks={issueRemarks}
+      onRemarksChange={setIssueRemarks}
+      checkedByOptions={[
+        detail?.indent?.assignedTo?._id && { id: String(detail.indent.assignedTo._id), name: detail.indent.assignedTo.name || "Assigned person" },
+        detail?.indent?.requestedBy?._id && { id: String(detail.indent.requestedBy._id), name: detail.indent.requestedBy.name || "Requester" }
+      ].filter(Boolean)}
+      busy={requesting}
+      onBack={() => {
+        if (issueStep === 2) setIssueStep(1);
+        else { setIssueMaterialsOpen(false); setFulfillOpen(true); }
+      }}
+      onToggle={(key) => setIssueSelected((current) => current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key])}
+      onQuantityChange={(key, value) => setIssueQuantities((current) => ({ ...current, [key]: value }))}
+      onContinue={() => setIssueStep(2)}
+      onRequest={(items, notes) => requestTransfer(items, notes)}
+    />;
+  }
 
   return (
     <Box sx={{ minHeight: embedded ? 0 : "calc(100vh - var(--dashboard-header-height))", p: embedded ? 0 : "var(--dashboard-surface-margin)", bgcolor: embedded ? "transparent" : "var(--color-dashboard-canvas)" }}>
@@ -666,9 +733,7 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
         </DetailSection>
 
         <BottomActionBar aria-label="Indent actions">
-          {TRANSFERS_ENABLED
-            ? <Button variant="outlined" size="compact" onClick={openFulfil} disabled={!canFulfil || detailLoading}>Fulfill From Stock</Button>
-            : <Tooltip title="Under development"><span><Button variant="outlined" size="compact" aria-disabled="true" onClick={(event) => event.preventDefault()}>Fulfill From Stock</Button></span></Tooltip>}
+          <Button variant="outlined" size="compact" onClick={openFulfil} disabled={!canFulfil || detailLoading}>Fulfill From Stock</Button>
           <Button variant="contained" size="compact" onClick={onCreatePO} disabled={!canFulfil || detailLoading}>Create PO</Button>
         </BottomActionBar>
       </Paper>
@@ -685,48 +750,180 @@ function IndentDetail({ embedded = false, item, projectName, busy, onBack, onCre
         open={fulfillOpen}
         onClose={() => !requesting && setFulfillOpen(false)}
         size="xs"
+        className="fulfill-source-dialog"
         title="Fulfill From Stock"
-        subtitle={fulfillStep === 1 ? "Choose where the requested material should be fulfilled from." : "Pick the location to request the remaining quantities from."}
+        subtitle="Pick the site to request the remaining quantities from."
         closeLabel="Close fulfill from stock"
         closeDisabled={requesting}
         actions={<>
-          <Button variant="outlined" onClick={() => (fulfillStep === 2 ? setFulfillStep(1) : setFulfillOpen(false))} disabled={requesting} style={{ width: "auto", minWidth: "6rem" }}>{fulfillStep === 2 ? "Back" : "Cancel"}</Button>
-          {fulfillStep === 1
-            ? <Button variant="contained" disabled={!fulfillSource} onClick={loadAvailability} style={{ width: "auto", minWidth: "6rem" }}>Continue</Button>
-            : <Button variant="contained" disabled={!sourceLocationId || requesting} state={requesting ? "running" : undefined} onClick={requestTransfer} style={{ width: "auto", minWidth: "6rem" }}>Request</Button>}
+          <Button variant="outlined" onClick={() => setFulfillOpen(false)} disabled={requesting}>Cancel</Button>
+          <Button variant="contained" disabled={!sourceLocationId || !sourceEligibleLines.length || requesting} onClick={() => {
+            const eligible = sourceEligibleLines;
+            setIssueSelected(eligible.map((line) => String(getId(line.materialId))));
+            setIssueQuantities(Object.fromEntries(eligible.map((line) => {
+              const remaining = Number(line.requestedQuantity || 0) - Number(line.allocatedQuantity || 0) - Number(line.deliveredQuantity || 0);
+              return [String(getId(line.materialId)), String(Math.min(remaining, Number(materialQuantity(selectedSource, line))))];
+            })));
+            setIssueSearch("");
+            setIssueStep(1);
+            setFulfillOpen(false);
+            setIssueMaterialsOpen(true);
+          }}>Continue</Button>
         </>}
       >
-          {fulfillStep === 1 ? <>
-            <FulfillSourceOption value="site" selected={fulfillSource === "site"} onSelect={setFulfillSource} icon={<Inventory2OutlinedIcon />} title="Request from another Site" description="Ask another site to deliver from their available stock" />
-            <FulfillSourceOption value="warehouse" selected={fulfillSource === "warehouse"} onSelect={setFulfillSource} icon={<StorefrontOutlinedIcon />} title="Request to Warehouse" description="Ask the warehouse to deliver from available stock" />
-          </> : availabilityLoading ? Array.from({ length: 2 }, (_, index) => <Skeleton key={index} variant="rounded" height="3.5rem" />) : availability.length === 0 ? (
-            <Alert severity="info">No {fulfillSource === "warehouse" ? "warehouses" : "other project sites"} are available.</Alert>
-          ) : availability.map((entry) => (
-            <FulfillSourceOption
-              key={entry.location._id}
-              value={entry.location._id}
-              selected={sourceLocationId === entry.location._id}
-              onSelect={setSourceLocationId}
-              icon={fulfillSource === "warehouse" ? <StorefrontOutlinedIcon /> : <Inventory2OutlinedIcon />}
-              title={entry.location.name}
-              description={remainingLines.map((line) => `${line.materialName}: ${materialQuantity(entry, line)} ${line.unit} in stock`).join(" · ")}
-            />
-          ))}
+        {availabilityLoading ? Array.from({ length: 2 }, (_, index) => <Skeleton key={index} variant="rounded" height="3.5rem" />) : availability.length === 0 ? (
+          <Alert severity="info">No other project sites are available.</Alert>
+        ) : (
+          <div className="fulfill-source-options" role="radiogroup" aria-label="Source site">
+            {availability.map((entry) => (
+              <FulfillSourceOption
+                key={entry.location._id}
+                name="fulfill-location"
+                value={entry.location._id}
+                selected={sourceLocationId === entry.location._id}
+                disabled={requesting}
+                onSelect={setSourceLocationId}
+                icon="package"
+                title={entry.location.name}
+                description={remainingLines.map((line) => `${line.materialName}: ${materialQuantity(entry, line)} ${line.unit} in stock`).join(" · ")}
+              />
+            ))}
+          </div>
+        )}
       </Dialog>
     </Box>
   );
 }
 
-function FulfillSourceOption({ value, selected, onSelect, icon, title, description }) {
-  return <Box component="button" type="button" onClick={() => onSelect(value)} aria-pressed={selected} sx={{ width: "100%", minHeight: 62, display: "flex", alignItems: "center", gap: 1.5, textAlign: "left", p: 1, border: "1px solid", borderColor: selected ? "var(--palette-primary-main)" : "var(--color-dashboard-border)", borderRadius: "var(--input-border-radius)", bgcolor: "var(--color-dashboard-surface)", cursor: "pointer", font: "inherit", "&:hover": { borderColor: "var(--palette-primary-main)" }, "&:focus-visible": { outline: "2px solid var(--palette-primary-main)", outlineOffset: 2 } }}>
-    <Box sx={{ width: 52, height: 46, flex: "0 0 52px", borderRadius: "var(--input-border-radius)", bgcolor: "var(--color-organization-profile-avatar-surface)", color: "var(--palette-primary-main)", display: "grid", placeItems: "center" }}>{icon}</Box>
-    <Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontSize: "var(--font-caption-font-size)", fontWeight: "var(--font-weight-bold)", color: "var(--color-organization-profile-text)" }}>{title}</Typography><Typography sx={{ mt: 0.25, fontSize: "var(--font-caption-font-size)", color: "var(--color-dashboard-muted-text)" }}>{description}</Typography></Box>
-    <Radio checked={selected} size="small" tabIndex={-1} inputProps={{ "aria-hidden": true }} sx={{ p: 0.5, "&.Mui-checked": { color: "var(--palette-primary-main)" } }} />
-  </Box>;
-}
-
 const DETAIL_LABEL_SIZE = { xs: "var(--font-detail-label-mobile-font-size)", md: "var(--font-caption-font-size)" };
 const DETAIL_VALUE_SIZE = { xs: "var(--font-detail-value-mobile-font-size)", md: "var(--font-body-font-size)" };
+
+function IssueMaterialToSite({ embedded, lines, source, destination, materialQuantity, search, onSearchChange, step, selected, quantities, checkedBy, onCheckedByChange, remarks, onRemarksChange, checkedByOptions, busy, onBack, onToggle, onQuantityChange, onContinue, onRequest }) {
+  const getKey = (line) => String(getId(line.materialId));
+  const getName = (line) => line.materialName || line.materialId?.name || "Material";
+  const getUnit = (line) => line.unit || line.materialId?.unit || "";
+  const getRemaining = (line) => Math.max(0, Number(line.requestedQuantity || 0) - Number(line.allocatedQuantity || 0) - Number(line.deliveredQuantity || 0));
+  const getStock = (line) => Number(materialQuantity(source, line) || 0);
+  const getMax = (line) => Math.min(getRemaining(line), getStock(line));
+  const formatQty = (value, line) => `${value.toLocaleString("en-IN")} ${getUnit(line)}`.trim();
+  const sourceName = source?.location?.name || "the sending site";
+  const destinationName = destination?.name || "the receiving site";
+  const getQuantityError = (line) => {
+    const quantity = Number(quantities[getKey(line)]);
+    if (!(quantity > 0)) return "Enter a quantity";
+    if (quantity <= getMax(line)) return "";
+    return getStock(line) < getRemaining(line)
+      ? `Only ${formatQty(getStock(line), line)} in stock at ${sourceName}`
+      : `Only ${formatQty(getRemaining(line), line)} still needed`;
+  };
+  // Steps by 1 and stays between 0 and the most that can be requested.
+  const stepQuantity = (line, change) => {
+    const next = Number(((Number(quantities[getKey(line)]) || 0) + change).toFixed(3));
+    onQuantityChange(getKey(line), String(Math.min(getMax(line), Math.max(0, next))));
+  };
+  const term = search.trim().toLowerCase();
+  const visibleLines = lines.filter((line) => !term || `${getName(line)} ${line.materialId?.brand || ""} ${line.materialId?.itemCode || ""}`.toLowerCase().includes(term));
+  const selectedLines = lines.filter((line) => selected.includes(getKey(line)));
+  const canContinue = selectedLines.length > 0 && selectedLines.every((line) => !getQuantityError(line));
+
+  return <Box className={`issue-material-flow${embedded ? " issue-material-flow--embedded" : ""}`}>
+    <div className={`issue-material-flow__panel${step === 2 ? " issue-material-flow__panel--quantity" : ""}`}>
+      <FormStepHeader
+        card={step === 1}
+        className="issue-material-flow__header"
+        step={`step ${step} of 2`}
+        title={step === 1 ? "Issue material to other site" : "Add Quantity"}
+        backLabel={step === 1 ? "Back to source site selection" : "Back to material selection"}
+        backDisabled={busy}
+        onBack={onBack}
+      />
+
+      {step === 1 ? <>
+        <div className="issue-material-flow__toolbar">
+          <Input size="free" type="search" icon="search" aria-label="Search materials" placeholder="Search materials..." value={search} onChange={(event) => onSearchChange(event.target.value)} />
+        </div>
+        <ul className="issue-material-flow__list" aria-label="Materials available to issue">
+          {visibleLines.map((line) => {
+            const key = getKey(line);
+            const checked = selected.includes(key);
+            const unit = getUnit(line);
+            const material = line.materialId && typeof line.materialId === "object" ? line.materialId : {};
+            return <li key={key}>
+              <label className={`issue-material-flow__row${checked ? " is-selected" : ""}`}>
+                <input className="issue-material-flow__check" type="checkbox" checked={checked} disabled={busy || getStock(line) <= 0} onChange={() => onToggle(key)} />
+                <span className="issue-material-flow__material">
+                  <span className="issue-material-flow__avatar"><Icon variant="universal-material" size="md" gradient="primary" /></span>
+                  <span><strong>{getName(line)}</strong><small>{material.brand || material.category || "Material"}</small></span>
+                </span>
+                <span className="issue-material-flow__cell"><small>Item code: {material.itemCode || "—"}</small><small>UOM: {unit || "—"}</small></span>
+                <span className="issue-material-flow__cell"><small>Still needed</small><strong>{getRemaining(line).toLocaleString("en-IN")} {unit}</strong></span>
+                <span className="issue-material-flow__cell"><small>In Stock</small><strong>{getStock(line).toLocaleString("en-IN")} {unit}</strong></span>
+              </label>
+            </li>;
+          })}
+          {!visibleLines.length && <li className="issue-material-flow__empty">No materials match your search.</li>}
+        </ul>
+      </> : <>
+        <section className="issue-material-flow__quantities" aria-label="Materials to request">
+          {selectedLines.map((line) => {
+            const key = getKey(line);
+            const inputId = `issue-quantity-${key}`;
+            const material = line.materialId && typeof line.materialId === "object" ? line.materialId : {};
+            const quantity = Number(quantities[key]) || 0;
+            const error = getQuantityError(line);
+            const left = Number((getRemaining(line) - quantity).toFixed(3));
+            return <div className="issue-material-flow__quantity" key={key}>
+              <div className="issue-material-flow__quantity-material">
+                <span className="issue-material-flow__avatar"><Icon variant="universal-material" size="md" gradient="primary" /></span>
+                <div className="issue-material-flow__quantity-copy">
+                  <strong>{getName(line)}</strong>
+                  {(material.brand || material.category) && <small>{material.brand || material.category}</small>}
+                </div>
+              </div>
+              <div className="issue-material-flow__quantity-stock"><small>Still needed</small><strong>{formatQty(getRemaining(line), line)}</strong></div>
+              <div className="issue-material-flow__quantity-stock"><small>In stock at {sourceName}</small><strong>{formatQty(getStock(line), line)}</strong></div>
+              <div className="issue-material-flow__quantity-field">
+                <label htmlFor={inputId}>Quantity to request</label>
+                <div className="issue-material-flow__stepper">
+                  <Button variant="neutral" iconOnly aria-label={`Reduce quantity of ${getName(line)}`} disabled={busy || quantity <= 0} onClick={() => stepQuantity(line, -1)}><RemoveIcon fontSize="small" /></Button>
+                  <Input size="free" id={inputId} required type="number" min="0.01" step="any" max={getMax(line)} aria-label={`Quantity of ${getName(line)} to request in ${getUnit(line)}`} suffix={getUnit(line)} value={quantities[key] || ""} disabled={busy} validationState={error ? "error" : undefined} validationMessage={error || undefined} onChange={(event) => onQuantityChange(key, event.target.value)} />
+                  <Button variant="neutral" iconOnly aria-label={`Increase quantity of ${getName(line)}`} disabled={busy || quantity >= getMax(line)} onClick={() => stepQuantity(line, 1)}><AddIcon fontSize="small" /></Button>
+                </div>
+                <div className="issue-material-flow__quantity-hint">
+                  <small>{!error && (left > 0 ? `${formatQty(left, line)} will still be needed` : "Covers the full need")}</small>
+                  <Button variant="outlined" border={false} size="small" className="issue-material-flow__max" aria-label={`Use the maximum quantity of ${getName(line)}`} disabled={busy || quantity === getMax(line)} onClick={() => onQuantityChange(key, String(getMax(line)))}>Use max</Button>
+                </div>
+              </div>
+              <Button className="issue-material-flow__remove" variant="outlined" border={false} iconOnly aria-label={`Remove ${getName(line)}`} disabled={busy} onClick={() => onToggle(key)}><DeleteOutlineRoundedIcon /></Button>
+            </div>;
+          })}
+          {!selectedLines.length && <p className="issue-material-flow__empty">No material selected. Go back to choose one.</p>}
+        </section>
+        <section className="issue-material-flow__details" aria-label="Request details">
+          <Input size="free" label="From" className="issue-material-flow__read-only" value={sourceName} readOnly />
+          <Input size="free" label="To" className="issue-material-flow__read-only" value={destinationName} readOnly />
+          <Input select size="free" label="Checked by (optional)" value={checkedBy} onChange={(event) => onCheckedByChange(event.target.value)} disabled={busy}>
+            <option value="">Select person</option>
+            {checkedByOptions.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </Input>
+          <Input size="free" type="textarea" label="Remarks (optional)" placeholder={`Anything ${sourceName} should know`} value={remarks} disabled={busy} onChange={(event) => onRemarksChange(event.target.value)} />
+        </section>
+      </>}
+
+      <BottomActionBar className="issue-material-flow__actions" aria-label="Issue material actions">
+        {step === 1
+          ? <strong>{selected.length} selected</strong>
+          : <strong>{selectedLines.length} {selectedLines.length === 1 ? "material" : "materials"}<span className="issue-material-flow__route"> from {sourceName} to {destinationName}</span></strong>}
+        {step === 1
+          ? <Button variant="contained" disabled={!selected.length || busy} onClick={onContinue}>Continue</Button>
+          : <Button className="issue-material-flow__next" variant="contained" disabled={!canContinue || busy} state={busy ? "running" : undefined} onClick={() => onRequest(
+            selectedLines.map((line) => ({ materialId: getId(line.materialId), quantity: quantities[getKey(line)] })),
+            [checkedBy && `Checked by: ${checkedByOptions.find((person) => person.id === checkedBy)?.name || checkedBy}`, remarks.trim()].filter(Boolean).join("\n")
+          )}>Send Request</Button>}
+      </BottomActionBar>
+    </div>
+  </Box>;
+}
 
 function DetailValue({ label, value, sub }) {
   return <Box sx={{ minWidth: 0 }}><Typography sx={{ fontSize: DETAIL_LABEL_SIZE, color: "var(--color-dashboard-muted-text)", mb: 0.4 }}>{label}</Typography><Typography sx={{ fontSize: DETAIL_VALUE_SIZE, fontWeight: "var(--font-weight-semibold)", overflowWrap: "anywhere" }}>{value}</Typography>{sub && <Typography sx={{ fontSize: DETAIL_LABEL_SIZE, color: "var(--color-dashboard-muted-text)" }}>{sub}</Typography>}</Box>;

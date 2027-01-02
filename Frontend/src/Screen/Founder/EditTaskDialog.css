@@ -1,0 +1,24 @@
+.edit-task .dialog-modal__header {
+  border-bottom: 1px solid var(--color-dashboard-border);
+}
+
+.edit-task .dialog-modal__body {
+  padding-top: var(--dialog-modal-gap);
+}
+
+.edit-task__form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--dialog-modal-gap);
+}
+
+.edit-task__form .input-atom__required {
+  color: var(--color-input-error);
+}
+
+@media (max-width: 600px) {
+  .edit-task__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

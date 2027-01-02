@@ -157,7 +157,7 @@
 
 .site-grn-detail-heading h1 {
   margin: 0;
-  font-size: var(--font-h5-font-size);
+  font-size: var(--font-body-font-size);
   font-weight: var(--font-weight-bold);
 }
 
@@ -169,6 +169,7 @@
   grid-auto-flow: column;
   column-gap: var(--dashboard-gap);
   row-gap: var(--site-grn-row-gap);
+  padding: var(--detail-section-padding);
 }
 
 .site-grn-value {
@@ -194,6 +195,20 @@
   border-bottom: 1px solid var(--color-dashboard-border);
 }
 
+.site-grn-item-row--button {
+  width: 100%;
+  border-width: 0 0 var(--dashboard-border-width);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.site-grn-item-row--button:hover {
+  background: var(--gray-100);
+}
+
 .site-grn-return {
   display: block;
   width: 100%;
@@ -214,6 +229,27 @@
 }
 
 .site-grn-return span { font-size: 1.2em; }
+
+.site-grn-payment {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--input-padding-block);
+  overflow-wrap: anywhere;
+}
+
+.site-grn-payment-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  color: var(--color-site-grn-received-text);
+  font-size: var(--icon-sm);
+  background: var(--color-site-grn-received-background);
+  border: var(--dashboard-border-width) solid var(--color-site-grn-received-border);
+  border-radius: var(--dashboard-button-radius);
+}
 
 .site-grn-item-name {
   font-weight: var(--font-weight-semibold) !important;
@@ -287,6 +323,22 @@
   display: grid;
   gap: var(--dashboard-gap);
   padding-top: var(--dashboard-gap);
+}
+
+/* Phones and tablets: match the indent detail page's mobile sizes. */
+@media (max-width: 899.98px) {
+  .site-grn-detail .site-grn-value > span,
+  .site-grn-detail .site-grn-item-meta,
+  .site-grn-detail .site-grn-linked-row small {
+    font-size: var(--font-detail-label-mobile-font-size);
+  }
+
+  .site-grn-detail .site-grn-value > strong,
+  .site-grn-detail .site-grn-item-name,
+  .site-grn-detail .site-grn-item-row > strong,
+  .site-grn-detail .site-grn-linked-row strong {
+    font-size: var(--font-detail-value-mobile-font-size);
+  }
 }
 
 @media (max-width: 850px) {

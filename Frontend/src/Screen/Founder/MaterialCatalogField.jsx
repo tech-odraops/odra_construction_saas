@@ -3,10 +3,26 @@ import Input from "../../Components/atoms/Input/Input";
 import axios from "../../utils/axiosInstance";
 
 const SEARCH_DELAY_MS = 250;
+const MAX_COMPANY_ITEMS = 8;
 
-// Material name input that suggests standard materials from GET /inventory/materials/catalog.
-// Typing a name that is not in the list still works; picking one calls onPick with the catalogue item.
-export default function MaterialCatalogField({ value, onChange, onPick, disabled }) {
+const toCompanyOption = (material) => ({
+  key: material._id,
+  name: material.name,
+  meta: ["Used in your company", material.brand, material.category, material.unit].filter(Boolean).join(" • "),
+  material,
+});
+const toCatalogOption = (item) => ({
+  key: `${item.category}-${item.name}`,
+  name: item.name,
+  meta: `${item.category} • HSN ${item.hsnCodes.join(" / ")} • ${item.units.join(" / ")}`,
+  item,
+});
+
+// Material name input. Suggests the company's own materials first (GET /inventory/materials), so sites
+// reuse the same name, then standard materials (GET /inventory/materials/catalog).
+// Typing a name that is not in the list still works. Picking a standard material calls onPick with the
+// catalogue item; picking a company material calls onPickCompany with the material.
+export default function MaterialCatalogField({ value, onChange, onPick, onPickCompany, disabled }) {
   const listId = useId();
   const [search, setSearch] = useState("");
   const [items, setItems] = useState([]);
@@ -23,24 +39,34 @@ export default function MaterialCatalogField({ value, onChange, onPick, disabled
     }
     const request = ++requestRef.current;
     const timer = setTimeout(() => {
-      axios.get("/inventory/materials/catalog", { params: { search: term } })
-        .then(({ data }) => {
-          if (request !== requestRef.current) return;
-          setItems(data.items || []);
-          setActiveIndex(-1);
-        })
-        // Suggestions only help fill the form; the name can still be typed.
-        .catch(() => { if (request === requestRef.current) setItems([]); });
+      const params = { search: term };
+      // Suggestions only help fill the form; if one list fails, the other still shows.
+      Promise.allSettled([
+        axios.get("/inventory/materials", { params }),
+        axios.get("/inventory/materials/catalog", { params }),
+      ]).then(([company, catalog]) => {
+        if (request !== requestRef.current) return;
+        const materials = (company.value?.data.materials || []).slice(0, MAX_COMPANY_ITEMS);
+        const used = new Set(materials.map((material) => material.name.toLowerCase()));
+        setItems([
+          ...materials.map(toCompanyOption),
+          ...(catalog.value?.data.items || [])
+            .filter((item) => !used.has(item.name.toLowerCase()))
+            .map(toCatalogOption),
+        ]);
+        setActiveIndex(-1);
+      });
     }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [search]);
 
-  const pick = (item) => {
+  const pick = (option) => {
     requestRef.current += 1;
     setSearch("");
     setItems([]);
     setOpen(false);
-    onPick(item);
+    if (option.material) onPickCompany(option.material);
+    else onPick(option.item);
   };
 
   const expanded = open && items.length > 0;
@@ -85,10 +111,10 @@ export default function MaterialCatalogField({ value, onChange, onPick, disabled
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
       />
-      <ul id={listId} role="listbox" aria-label="Standard materials" className="material-catalog__list" hidden={!expanded}>
+      <ul id={listId} role="listbox" aria-label="Material suggestions" className="material-catalog__list" hidden={!expanded}>
         {items.map((item, index) => (
           <li
-            key={`${item.category}-${item.name}`}
+            key={item.key}
             id={`${listId}-${index}`}
             role="option"
             aria-selected={index === activeIndex}
@@ -98,9 +124,7 @@ export default function MaterialCatalogField({ value, onChange, onPick, disabled
             onClick={() => pick(item)}
           >
             <span className="material-catalog__name">{item.name}</span>
-            <span className="material-catalog__meta">
-              {item.category} • HSN {item.hsnCodes.join(" / ")} • {item.units.join(" / ")}
-            </span>
+            <span className="material-catalog__meta">{item.meta}</span>
           </li>
         ))}
       </ul>

@@ -7,8 +7,11 @@ const Task = require("../models/Task");
 const TaskIssue = require("../models/TaskIssue");
 const TaskProgress = require("../models/TaskProgress");
 const Asset = require("../models/Asset");
-const Attendance = require("../models/Attendance");
+const Labour = require("../models/Labour");
+const LabourAttendance = require("../models/LabourAttendance");
+const LabourPayment = require("../models/LabourPayment");
 const Report = require("../models/report");
+const ProjectReport = require("../models/ProjectReport");
 const InventoryLocation = require("../models/InventoryLocation");
 const InventoryIndent = require("../models/InventoryIndent");
 const InventoryPurchaseOrder = require("../models/InventoryPurchaseOrder");
@@ -36,7 +39,7 @@ const findProjectWork = async ({ organizationId, projectId, userId }) => {
 
     const [
         tasks, issues, progress, indents, purchaseOrders, receipts, transfers,
-        stockEntries, reports, attendance, files, ownedIndents, ownedIssues
+        stockEntries, reports, projectReports, labour, attendance, payments, files, ownedIndents, ownedIssues
     ] = await Promise.all([
         Task.countDocuments({ organizationId, projectId, createdBy: userId }),
         TaskIssue.countDocuments({ organizationId, projectId, raisedBy: userId }),
@@ -55,7 +58,10 @@ const findProjectWork = async ({ organizationId, projectId, userId }) => {
             $or: [{ projectId }, { locationId: inLocations }]
         }),
         Report.countDocuments({ organizationId, projectId, siteEngineerId: userId }),
-        Attendance.countDocuments({ organizationId, projectId, markedBy: userId }),
+        ProjectReport.countDocuments({ organizationId, projectId, createdBy: userId }),
+        Labour.countDocuments({ organizationId, projectId, createdBy: userId }),
+        LabourAttendance.countDocuments({ organizationId, projectId, markedBy: userId }),
+        LabourPayment.countDocuments({ organizationId, projectId, createdBy: userId }),
         Asset.countDocuments({ organizationId, projectId, uploaderId: userId }),
         // Indents and issues must always have someone assigned.
         InventoryIndent.countDocuments({ organizationId, locationId: inLocations, assignedTo: userId, status: "open" }),
@@ -71,8 +77,10 @@ const findProjectWork = async ({ organizationId, projectId, userId }) => {
         [receipts, "GRN"],
         [transfers, "transfer"],
         [stockEntries, "material stock entry"],
-        [reports, "report"],
+        [reports + projectReports, "report"],
+        [labour, "labour record"],
         [attendance, "attendance record"],
+        [payments, "labour payment"],
         [files, "file"]
     ].filter(([count]) => count > 0).map(([count, word]) => plural(count, word));
 

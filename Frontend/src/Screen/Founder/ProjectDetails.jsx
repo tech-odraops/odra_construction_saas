@@ -34,17 +34,13 @@ import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import { createAuthenticatedSocket, joinProjectRoom } from "../../utils/socket";
 import { ListItemCardList } from "../../Components/atoms/ListItemCard/ListItemCard";
 import { formatShortDate } from "../../utils/formatShortDate";
-// Report tab shows "coming soon" for now.
-// import Reports from "./Reports";
+import ProjectReports from "./ProjectReports";
 import CreateTaskForm from "./CreateTaskForm";
 import TaskProgressDetails from "./TaskProgressDetails";
 import MaterialPage from "./Material";
+import ProjectAttendance from "./ProjectAttendance";
 import ComingSoon from "../../Components/molecules/ComingSoon/ComingSoon";
 import PageLoader from "../../Components/PageLoader";
-import {
-  getLastVisitedProjectTab,
-  saveLastVisitedProjectTab
-} from "../../utils/projectDetailsTabStorage";
 import TaskCategoriesManager from "./TaskCategoriesManager";
 import TaskFilterPanel from "./TaskFilterPanel";
 import { countTaskFilters } from "./taskFilters";
@@ -112,8 +108,10 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const linkedReviewParam = searchParams.get("review") === "1";
   // A material notification (e.g. a delete request) opens that material in the Material tab.
   const [linkedMaterial, setLinkedMaterial] = useState(null);
+  // A purchase order notification opens that PO in Material > Deliveries.
+  const linkedPurchaseOrderParam = searchParams.get("purchaseOrderId");
+  const [linkedPurchaseOrderId, setLinkedPurchaseOrderId] = useState("");
   const currentUserId = useSelector(selectUserId);
-  const tabRole = isSiteEngineer ? "site-engineer" : "founder";
   const [openMiscModal, setOpenMiscModal] = useState(false);
   const [showCreateTask, setShowCreateTask] = useState(false);
   const [tasks, setTasks] = useState([]);
@@ -139,7 +137,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   });
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(() => getLastVisitedProjectTab(id, tabRole));
+  const [activeTab, setActiveTab] = useState("Overview");
   const [openWageModal, setOpenWageModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
@@ -189,12 +187,12 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
-    saveLastVisitedProjectTab(id, tabRole, tab);
   };
 
+  // Opening a project always starts on Overview; only a deep link (?tab=) picks another tab.
   useEffect(() => {
-    setActiveTab(getLastVisitedProjectTab(id, tabRole));
-  }, [id, tabRole]);
+    setActiveTab("Overview");
+  }, [id]);
 
   // Keep the active tab visible when the tab bar scrolls on small screens.
   useEffect(() => {
@@ -208,14 +206,13 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     if (!linkedTab) return;
     if (actionTabs.some((tab) => tab.label === linkedTab)) {
       setActiveTab(linkedTab);
-      saveLastVisitedProjectTab(id, tabRole, linkedTab);
     }
     setSearchParams((params) => {
       const next = new URLSearchParams(params);
       next.delete("tab");
       return next;
     }, { replace: true });
-  }, [linkedTab, id, tabRole, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linkedTab, id, setSearchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!linkedMaterialParam) return;
@@ -231,6 +228,19 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
     }, { replace: true });
   }, [linkedMaterialParam, linkedLocationParam, linkedReviewParam, setSearchParams]);
   const clearLinkedMaterial = useCallback(() => setLinkedMaterial(null), []);
+
+  useEffect(() => {
+    if (!linkedPurchaseOrderParam) return;
+    setLinkedPurchaseOrderId(linkedPurchaseOrderParam);
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      // Also drop "tab", for the same reason as above.
+      next.delete("tab");
+      next.delete("purchaseOrderId");
+      return next;
+    }, { replace: true });
+  }, [linkedPurchaseOrderParam, setSearchParams]);
+  const clearLinkedPurchaseOrder = useCallback(() => setLinkedPurchaseOrderId(""), []);
 
   // Chat push: the chat opens from the link, then the flag is dropped from the URL.
   const clearLinkedChat = useCallback(() => {
@@ -1344,15 +1354,8 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               }}
             />
           ) : renderTasksSection()
-        // Report tab falls through to the coming-soon section for now.
-        // ) : activeTab === "Report" ? (
-        //   <Box className="project-reports-panel">
-        //     <Reports
-        //       projectId={id}
-        //       projectTitle={project.title}
-        //       onClose={() => handleTabChange("Overview")}
-        //     />
-        //   </Box>
+        ) : activeTab === "Report" ? (
+          <ProjectReports projectId={id} projectTitle={project.title} />
         ) : activeTab === "Material" ? (
           <MaterialPage
             embedded
@@ -1363,7 +1366,11 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             linkedLocationId={linkedMaterial?.locationId || ""}
             linkedOpenActions={Boolean(linkedMaterial?.openActions)}
             onLinkedMaterialHandled={clearLinkedMaterial}
+            linkedPurchaseOrderId={linkedPurchaseOrderId}
+            onLinkedPurchaseOrderHandled={clearLinkedPurchaseOrder}
           />
+        ) : activeTab === "Attendance" ? (
+          <ProjectAttendance projectId={id} project={project} socket={socket} />
         ) : activeTab !== "Overview" ? (
           <ComingSoon />
         ) : null}

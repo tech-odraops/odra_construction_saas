@@ -6,6 +6,7 @@ import { popupToast as toast } from "../../utils/popupToast.js";
 import { Typography } from "@mui/material";
 import Input from "../../Components/atoms/Input/Input";
 import axiosInstance from "../../utils/axiosInstance";
+import { notifyProjectsChanged } from "../../services/projectListService";
 import projectArtwork from "../../assets/Add New Project (2).png";
 import Button from "../../Components/atoms/Button/Button";
 
@@ -37,6 +38,7 @@ export default function AddProject() {
       }
 
       toast.success("Project created successfully");
+      notifyProjectsChanged();
 
       navigate(`/founder/project/${projectId}`);
     } catch (err) {

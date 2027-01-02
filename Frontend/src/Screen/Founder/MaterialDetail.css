@@ -149,7 +149,7 @@
 .material-detail__summary-value--added { border-left-color: var(--palette-success-main); }
 .material-detail__summary-value--used { border-left-color: var(--palette-primary-main); }
 .material-detail__summary-value--transferred { border-left-color: var(--palette-warning-main); }
-.material-detail__summary-value--issued { border-left-color: var(--palette-error-main); }
+.material-detail__summary-value--received { border-left-color: var(--palette-error-main); }
 
 .material-detail__table {
   display: grid;
