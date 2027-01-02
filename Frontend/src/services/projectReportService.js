@@ -18,6 +18,12 @@ export const fetchProjectReports = async (projectId, { page = 1 } = {}) => {
   return data;
 };
 
+// The organization's logo as a PNG data URL, or null when none was uploaded.
+export const fetchReportLogo = async () => {
+  const { data } = await axiosInstance.get("/project-reports/organization-logo");
+  return data.logo;
+};
+
 // The saved report with its content. Photo links expire after 15 minutes.
 export const fetchProjectReport = async (reportId) => {
   const { data } = await axiosInstance.get(`/project-reports/${encodeURIComponent(reportId)}`);

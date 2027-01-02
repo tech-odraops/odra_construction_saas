@@ -88,6 +88,29 @@ router.get("/projects/:projectId", controller.listReports);
 
 /**
  * @openapi
+ * /project-reports/organization-logo:
+ *   get:
+ *     tags: [Project Reports]
+ *     summary: Get your organization's logo for the report PDF
+ *     description: The logo from the Organization Profile as a PNG data URL of at most 600 by 600 px.
+ *     responses:
+ *       "200":
+ *         description: The logo, or null when none was uploaded.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean }
+ *                 logo: { type: string, nullable: true, example: "data:image/png;base64,..." }
+ *       "401": { $ref: "#/components/responses/Unauthorized" }
+ *       "500": { $ref: "#/components/responses/InternalServerError" }
+ */
+// Before /:reportId, which would match this path too.
+router.get("/organization-logo", controller.getOrganizationLogo);
+
+/**
+ * @openapi
  * /project-reports/{reportId}:
  *   parameters:
  *     - { in: path, name: reportId, required: true, schema: { type: string } }
