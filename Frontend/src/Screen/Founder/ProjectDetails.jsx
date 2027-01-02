@@ -138,6 +138,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("Overview");
+  const [reportToOpen, setReportToOpen] = useState(null); // picked in the Overview's Recent Reports
   const [openWageModal, setOpenWageModal] = useState(false);
   const [openEditModal, setOpenEditModal] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
@@ -186,6 +187,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
   ];
 
   const handleTabChange = (tab) => {
+    setReportToOpen(null);
     setActiveTab(tab);
   };
 
@@ -1166,7 +1168,10 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
               projectId={id}
               homePath={isSiteEngineer ? "/site-engineer/home" : "/founder/home"}
               onOpenTab={handleTabChange}
-              onOpenReport={isSiteEngineer ? undefined : (reportId) => navigate(`/founder/view-report/${reportId}`)}
+              onOpenReport={(report) => {
+                handleTabChange("Report");
+                setReportToOpen(report);
+              }}
               onEdit={isSiteEngineer ? undefined : () => setOpenEditModal(true)}
               membersCard={isPhone && !isSiteEngineer && project.status !== "Completed" && (
                 <ManageSiteMembersMobile
@@ -1355,7 +1360,7 @@ export default function ProjectDetails({ isSiteEngineer = false }) {
             />
           ) : renderTasksSection()
         ) : activeTab === "Report" ? (
-          <ProjectReports projectId={id} projectTitle={project.title} />
+          <ProjectReports projectId={id} projectTitle={project.title} initialReport={reportToOpen} />
         ) : activeTab === "Material" ? (
           <MaterialPage
             embedded

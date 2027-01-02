@@ -254,3 +254,8 @@
     padding-inline: var(--detail-section-gap);
   }
 }
+
+.material-detail__levels {
+  display: grid;
+  gap: var(--dashboard-gap);
+}

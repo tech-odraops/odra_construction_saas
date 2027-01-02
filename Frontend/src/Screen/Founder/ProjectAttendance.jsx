@@ -306,7 +306,7 @@ export default function ProjectAttendance({ projectId, project, socket }) {
 
   const renderPayableRow = (row) => (
     <li key={row.id} className="project-attendance__row">
-      <div className="project-attendance__identity">
+      <button type="button" className="project-attendance__identity project-attendance__identity--clickable" aria-label={`View ${row.name} labour details`} onClick={() => setDetailId(row.id)}>
         <span className="project-attendance__avatar"><Icon variant="worker" size="md" gradient="primary" /></span>
         <div className="project-attendance__identity-text">
           <span className="project-attendance__name">{row.name}</span>
@@ -320,7 +320,7 @@ export default function ProjectAttendance({ projectId, project, socket }) {
             ].filter(Boolean).join(" · ")}
           </span>
         </div>
-      </div>
+      </button>
       <Button size="compact" variant="neutral" onClick={() => openPay(row)}>Add Paid Amount</Button>
     </li>
   );

@@ -26,6 +26,7 @@ const {
   idOf,
   loadMaterialLines,
   loadMaterialsById,
+  notifyProjectMembers,
   optionalString,
   sendError,
   updateIndentProgress
@@ -199,6 +200,32 @@ const emitTransferIndent = async (req, transfer, indent, action) => {
   if (destination) emitIndentUpdate(req, destination, indent, action);
 };
 
+const describeTransfer = (transfer) => {
+  const [first, ...rest] = transfer.items;
+  const more = rest.length ? ` and ${rest.length} more` : "";
+  return `${first.requestedQuantity} ${first.unit} of ${first.materialName}${more}`;
+};
+
+// Tells the members of one side's project. `location` needs projectId; warehouses have no members.
+const notifyTransferSide = (req, transfer, location, title, body) =>
+  notifyProjectMembers(req, location, {
+    type: "inventory",
+    title,
+    body,
+    data: { transferId: String(transfer._id) }
+  });
+
+// `result` is what createTransferInternal returns.
+const notifyTransferCreated = (req, { transfer, sourceLocation, destinationLocation }) => {
+  if (transfer.kind === "order") {
+    return notifyTransferSide(req, transfer, destinationLocation, "Stock transfer created",
+      `${sourceLocation.name} will send ${describeTransfer(transfer)} to ${destinationLocation.name}`);
+  }
+  return notifyTransferSide(req, transfer, sourceLocation, "Stock requested from your site",
+    `${destinationLocation.name} asked ${sourceLocation.name} for ${describeTransfer(transfer)}`);
+};
+
+exports.notifyTransferCreated = notifyTransferCreated;
 exports.createTransferInternal = createTransferInternal;
 exports.OPEN_TRANSFER_STATUSES = OPEN_TRANSFER_STATUSES;
 
@@ -217,6 +244,7 @@ exports.createTransfer = async (req, res) => {
     if (result.indent) {
       emitIndentUpdate(req, result.destinationLocation, result.indent, result.transfer.kind === "order" ? "transfer_ordered" : "transfer_requested");
     }
+    notifyTransferCreated(req, result);
     return res.status(201).json({ success: true, transfer: result.transfer });
   } catch (error) {
     return handleError(res, error);
@@ -320,6 +348,8 @@ exports.approveTransfer = async (req, res) => {
     });
     await emitTransferIndent(req, transfer, indent, "transfer_approved");
     await populateTransfer(transfer);
+    notifyTransferSide(req, transfer, transfer.destinationLocationId, "Transfer request approved",
+      `${transfer.sourceLocationId.name} approved ${describeTransfer(transfer)} for ${transfer.destinationLocationId.name}`);
     return res.status(200).json({ success: true, transfer });
   } catch (error) {
     return handleError(res, error);
@@ -345,6 +375,8 @@ exports.rejectTransfer = async (req, res) => {
     });
     await emitTransferIndent(req, transfer, indent, "transfer_rejected");
     await populateTransfer(transfer);
+    notifyTransferSide(req, transfer, transfer.destinationLocationId, "Transfer request rejected",
+      `${transfer.sourceLocationId.name} rejected ${describeTransfer(transfer)} for ${transfer.destinationLocationId.name}`);
     return res.status(200).json({ success: true, transfer });
   } catch (error) {
     return handleError(res, error);
@@ -354,7 +386,7 @@ exports.rejectTransfer = async (req, res) => {
 // Either side may cancel, but only before anything was dispatched.
 exports.cancelTransfer = async (req, res) => {
   try {
-    const { transfer, indent } = await runInTransaction(async (session) => {
+    const { transfer, indent, canOpenSource, canOpenDestination } = await runInTransaction(async (session) => {
       const current = await loadTransfer(req.params.transferId, req.user, session);
       const [sourceAccess, destinationAccess] = await Promise.all([
         getAccessibleLocation(current.sourceLocationId, req.user, { session, includeInactive: true }),
@@ -379,10 +411,19 @@ exports.cancelTransfer = async (req, res) => {
         );
         await linkedIndent.save({ session });
       }
-      return { transfer: current, indent: linkedIndent };
+      return {
+        transfer: current,
+        indent: linkedIndent,
+        canOpenSource: !sourceAccess.error,
+        canOpenDestination: !destinationAccess.error
+      };
     });
     await emitTransferIndent(req, transfer, indent, "transfer_cancelled");
     await populateTransfer(transfer);
+    // Only the side that did not cancel needs to know; someone with both sites tells both.
+    const cancelledBody = `${describeTransfer(transfer)} from ${transfer.sourceLocationId.name} to ${transfer.destinationLocationId.name}`;
+    if (canOpenDestination) notifyTransferSide(req, transfer, transfer.sourceLocationId, "Stock transfer cancelled", cancelledBody);
+    if (canOpenSource) notifyTransferSide(req, transfer, transfer.destinationLocationId, "Stock transfer cancelled", cancelledBody);
     return res.status(200).json({ success: true, transfer });
   } catch (error) {
     return handleError(res, error);
@@ -477,6 +518,8 @@ exports.dispatchTransfer = async (req, res) => {
     });
     emitStockUpdate(req, result.location, result.rows);
     await populateTransfer(result.transfer);
+    notifyTransferSide(req, result.transfer, result.transfer.destinationLocationId, "Stock dispatched to your site",
+      `${result.transfer.sourceLocationId.name} sent stock to ${result.transfer.destinationLocationId.name}: ${describeTransfer(result.transfer)} requested`);
     return res.status(200).json({ success: true, transfer: result.transfer });
   } catch (error) {
     return handleError(res, error);
@@ -543,6 +586,8 @@ exports.receiveTransfer = async (req, res) => {
     if (result.indent) emitIndentUpdate(req, result.location, result.indent, "transfer_received");
     emitStockUpdate(req, result.location, result.rows, { added: true });
     await populateTransfer(result.transfer);
+    notifyTransferSide(req, result.transfer, result.transfer.sourceLocationId, "Transferred stock received",
+      `${result.transfer.destinationLocationId.name} received stock from ${result.transfer.sourceLocationId.name}: ${describeTransfer(result.transfer)} requested`);
     return res.status(200).json({ success: true, transfer: result.transfer });
   } catch (error) {
     return handleError(res, error);

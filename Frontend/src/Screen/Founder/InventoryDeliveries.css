@@ -202,11 +202,50 @@
   color: var(--palette-primary-main);
 }
 
+.deliveries-amounts,
+.deliveries-amounts__items,
+.deliveries-amounts__totals {
+  display: grid;
+  gap: var(--detail-section-padding);
+  margin: 0;
+  padding: 0;
+  font-size: var(--font-body-font-size);
+  list-style: none;
+}
+
+.deliveries-amounts__totals {
+  padding-top: var(--detail-section-padding);
+  border-top: var(--dashboard-border-width) solid var(--color-dashboard-border);
+}
+
+.deliveries-amounts__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--dashboard-gap);
+}
+
+.deliveries-amounts__row strong,
+.deliveries-amounts__total {
+  font-weight: var(--font-weight-semibold);
+}
+
+.deliveries-amounts__row dd {
+  margin: 0;
+}
+
+.deliveries-amounts__item {
+  display: grid;
+  gap: var(--deliveries-value-gap);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .deliveries-terms {
   min-height: var(--input-height);
   display: flex;
   align-items: center;
-  padding: 0 var(--dashboard-gap);
+  padding: var(--detail-section-padding-block) var(--dashboard-gap);
   border: 1px solid var(--color-dashboard-border);
   border-radius: var(--dashboard-container-radius);
   white-space: pre-line;

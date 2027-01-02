@@ -5,7 +5,7 @@ import FormStepHeader from "../../Components/molecules/FormStepHeader/FormStepHe
 import BottomActionBar from "../../Components/molecules/BottomActionBar/BottomActionBar";
 import { createLabour, updateLabour } from "../../services/labourService";
 import usePopup from "../../contexts/usePopup";
-import { errorMessage } from "../../utils/labourFormat";
+import { errorMessage, indiaToday } from "../../utils/labourFormat";
 import LabourTypeField from "./LabourTypeField";
 import "./CreatePurchaseOrder.css";
 import "./CreateLabourForm.css";
@@ -17,6 +17,7 @@ const EMPTY_FORM = {
   workingHours: "8",
   wage: "",
   overtimeWage: "",
+  joiningDate: "",
 };
 
 const toForm = (labour) => ({
@@ -28,8 +29,10 @@ const toForm = (labour) => ({
   overtimeWage: labour.overtimeWage ? String(labour.overtimeWage) : "",
 });
 
-function validate(form) {
+function validate(form, isEdit) {
   const errors = {};
+  if (!isEdit && !form.joiningDate) errors.joiningDate = "Joining date is required.";
+  else if (!isEdit && form.joiningDate > indiaToday()) errors.joiningDate = "Joining date can't be in the future.";
   if (!form.name.trim()) errors.name = "Name is required.";
   const hours = Number(form.workingHours);
   if (form.workingHours === "" || !(hours > 0 && hours <= 24)) errors.workingHours = "Enter hours up to 24.";
@@ -41,13 +44,13 @@ function validate(form) {
 }
 
 // Full-page "Create New Labour" form opened from the Attendance tab's Add Worker button.
-// The labourer belongs to this project and joins today.
+// The labourer belongs to this project and joins on the picked date (today by default).
 // With `labour` it becomes "Update Labour and wages"; a new wage applies from today.
 // `onSaved` gets the API response when updating.
 export default function CreateLabourForm({ projectId, labour = null, onCancel, onSaved }) {
   const isEdit = Boolean(labour);
   const { showPopup } = usePopup();
-  const [form, setForm] = useState(() => (labour ? toForm(labour) : EMPTY_FORM));
+  const [form, setForm] = useState(() => (labour ? toForm(labour) : { ...EMPTY_FORM, joiningDate: indiaToday() }));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -70,7 +73,7 @@ export default function CreateLabourForm({ projectId, labour = null, onCancel, o
   const submit = async (event) => {
     event?.preventDefault();
     if (saving) return;
-    const nextErrors = validate(form);
+    const nextErrors = validate(form, isEdit);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
@@ -82,6 +85,7 @@ export default function CreateLabourForm({ projectId, labour = null, onCancel, o
       wage: Number(form.wage),
       workingHours: Number(form.workingHours),
       overtimeWage: Number(form.overtimeWage) || 0,
+      ...(isEdit ? {} : { joiningDate: form.joiningDate }),
     };
     setSaving(true);
     try {
@@ -119,6 +123,7 @@ export default function CreateLabourForm({ projectId, labour = null, onCancel, o
               disabled={saving}
               onChange={(labourType) => setForm((current) => ({ ...current, labourType }))}
             />
+            {!isEdit && <Input size="free" required type="date" label="Joining date" max={indiaToday()} {...field("joiningDate")} />}
             </div>
           </section>
 

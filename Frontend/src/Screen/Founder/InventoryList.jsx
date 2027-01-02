@@ -206,6 +206,7 @@ export default function InventoryList({
         }}
         onUpdateStock={() => setUpdatingItem(detailItem)}
         onCreateIndent={(materialId) => onCreateIndent?.(selectedLocation, materialId)}
+        onStockLevelsSaved={() => loadInventory(selectedLocation._id).catch(() => {})}
         onDeleted={() => {
           setDetailKey("");
           setActionsOpenKey("");

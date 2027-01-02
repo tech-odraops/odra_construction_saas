@@ -15,9 +15,10 @@ import "./ProjectReports.css";
 const EMPTY_LIST = { items: [], page: 0, pages: 0 };
 
 // Report tab of a project: saved reports, the Create Report form and one open report.
-export default function ProjectReports({ projectId, projectTitle }) {
+// `initialReport` (a row of the list) opens on that report instead of the list.
+export default function ProjectReports({ projectId, projectTitle, initialReport = null }) {
   const { showPopup } = usePopup();
-  const [view, setView] = useState({ name: "list" }); // list, create or detail
+  const [view, setView] = useState(initialReport ? { name: "detail", report: initialReport } : { name: "list" }); // list, create or detail
   const [list, setList] = useState(EMPTY_LIST);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);

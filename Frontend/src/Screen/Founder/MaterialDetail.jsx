@@ -10,6 +10,7 @@ import axios from "../../utils/axiosInstance";
 import "./MaterialDetail.css";
 import Tooltip from "../../Components/atoms/Tooltip/Tooltip";
 import MaterialDeleteActions from "./MaterialDeleteActions";
+import StockLevelsDialog from "./StockLevelsDialog";
 
 const PAGE_SIZE = 20;
 const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
@@ -38,7 +39,7 @@ const entryTitle = (movement) => {
   }
 };
 
-export default function MaterialDetail({ item, location, reloadKey = 0, openActions = false, onBack, onUpdateStock, onCreateIndent, onDeleted }) {
+export default function MaterialDetail({ item, location, reloadKey = 0, openActions = false, onBack, onUpdateStock, onCreateIndent, onStockLevelsSaved, onDeleted }) {
   const material = item.materialId && typeof item.materialId === "object" ? item.materialId : {};
   const materialId = material._id || item.materialKey;
   const unit = item.unit || material.unit || "";
@@ -47,6 +48,7 @@ export default function MaterialDetail({ item, location, reloadKey = 0, openActi
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [levelsOpen, setLevelsOpen] = useState(false);
 
   const loadPage = useCallback(async (nextPage) => {
     setLoading(true);
@@ -77,6 +79,7 @@ export default function MaterialDetail({ item, location, reloadKey = 0, openActi
         <RoundIconButton icon="arrow-back" aria-label="Back to material list" onClick={onBack} />
         <h1>{item.name}</h1>
         <span className="material-detail__heading-actions">
+          {material._id && <RoundIconButton icon="pencil" aria-label="Edit minimum stock and estimated quantity" aria-haspopup="dialog" onClick={() => setLevelsOpen(true)} />}
           {material._id
             ? <MaterialDeleteActions materialId={material._id} materialName={item.name} locationId={location._id} openOnMount={openActions} onDeleted={onDeleted} />
             : <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label={`More actions for ${item.name}`} aria-disabled="true" /></Tooltip>}
@@ -143,6 +146,15 @@ export default function MaterialDetail({ item, location, reloadKey = 0, openActi
           : <Tooltip title="Indents are raised for project sites"><span><Button variant="outlined" aria-disabled="true" onClick={(event) => event.preventDefault()}>Create Indent</Button></span></Tooltip>}
         <Button variant="contained" onClick={onUpdateStock}>Update Stock</Button>
       </BottomActionBar>
+
+      {levelsOpen && <StockLevelsDialog
+        item={item}
+        unit={unit}
+        materialId={materialId}
+        locationId={location._id}
+        onClose={() => setLevelsOpen(false)}
+        onSaved={onStockLevelsSaved}
+      />}
     </div>
   );
 }

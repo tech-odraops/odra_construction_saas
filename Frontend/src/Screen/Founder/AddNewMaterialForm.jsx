@@ -19,7 +19,7 @@ const SPEC_FIELDS = ["variant", "length", "breadth", "diameter", "height", "weig
 
 // Fields each optional details dialog edits.
 const DETAIL_GROUPS = {
-  stock: { title: "Stock Details", fields: ["openingQuantity", "minStockLevel"] },
+  stock: { title: "Stock Details", fields: ["openingQuantity", "minStockLevel", "estimatedQuantity"] },
   financial: { title: "Financial Details", fields: ["unitPrice", "hsnCode", "defaultGstRate"] },
   additional: { title: "Additional Details", fields: ["brand", ...SPEC_FIELDS, "color"] },
 };
@@ -32,6 +32,7 @@ const emptyForm = () => ({
   itemCode: "",
   openingQuantity: "",
   minStockLevel: "",
+  estimatedQuantity: "",
   unitPrice: "",
   defaultGstRate: "",
   hsnCode: "",
@@ -129,7 +130,7 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
       setError("Enter the material name and UOM.");
       return;
     }
-    const amounts = ["openingQuantity", "unitPrice", "minStockLevel"];
+    const amounts = ["openingQuantity", "unitPrice", "minStockLevel", "estimatedQuantity"];
     if (!amounts.every((name) => isValidAmount(form[name]))) {
       setError("Quantities and prices must be zero or more.");
       return;
@@ -163,6 +164,7 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
           openingQuantity: toNumber(form.openingQuantity) ?? 0,
           unitPrice: toNumber(form.unitPrice),
           minStockLevel: toNumber(form.minStockLevel),
+          estimatedQuantity: toNumber(form.estimatedQuantity),
         },
       });
       if (data.existingMaterial) {
@@ -267,6 +269,7 @@ export default function AddNewMaterialForm({ locationId, onBack, onSaved }) {
       <Dialog open={dialog === "stock"} onClose={closeDialog} title="Add Stock Details" closeLabel="Close stock details" size="sm" actions={cancelConfirm}>
         <Input size="free" type="number" min="0" step="any" label="In Stock Quantity" aria-label={`In stock quantity${unit ? ` in ${unit}` : ""}`} placeholder="Enter" suffix={unit} {...draftField("openingQuantity")} />
         <Input size="free" type="number" min="0" step="any" label="Min. stock to maintain" aria-label={`Minimum stock to maintain${unit ? ` in ${unit}` : ""}`} placeholder="Enter" suffix={unit} {...draftField("minStockLevel")} />
+        <Input size="free" type="number" min="0" step="any" label="Estimated quantity" aria-label={`Estimated quantity for this site${unit ? ` in ${unit}` : ""}`} placeholder="Enter" suffix={unit} {...draftField("estimatedQuantity")} />
       </Dialog>
 
       <Dialog

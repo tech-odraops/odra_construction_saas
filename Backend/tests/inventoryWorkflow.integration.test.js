@@ -430,6 +430,78 @@ test("inventory workflow against a real replica set", { skip, timeout: 120000 },
     assert.equal((await run("cancelTransfer", await request())).status, "cancelled");
   });
 
+  await t.test("each transfer step tells the other site's members, and nobody else", async () => {
+    const Notification = require("../models/Notification");
+    const addSite = async (title) => {
+      const engineer = await User.create({
+        name: `${title} engineer`, email: `${title.toLowerCase()}@example.test`, password: "test-only-password",
+        role: "Site Engineer", organizationId: organization._id
+      });
+      const siteProject = await Project.create({
+        title, description: "Test", status: "Ongoing", startDate: new Date(),
+        contractor: founder._id, siteEngineers: [engineer._id], organizationId: organization._id
+      });
+      return {
+        id: String(engineer._id),
+        user: { User_id: String(engineer._id), organizationId: String(organization._id), role: "Site Engineer" },
+        location: await ensureProjectLocation(siteProject, { userId: founder._id })
+      };
+    };
+    const sender = await addSite("North");
+    const receiver = await addSite("South");
+    const added = await call("createMaterial", {
+      user: sender.user,
+      body: { name: "Tiles", unit: "box", stock: { locationId: String(sender.location._id), openingQuantity: 50, unitPrice: 8 } }
+    });
+    const items = [{ materialId: String(added.body.material._id), quantity: 5 }];
+    await Notification.deleteMany({});
+
+    // Notifications are saved after the response, so wait for the expected ones.
+    const told = async (title, userIds) => {
+      let saved = [];
+      for (let attempt = 0; attempt < 40 && saved.length < userIds.length; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        saved = await Notification.find({ title }).lean();
+      }
+      assert.deepEqual(saved.map((entry) => String(entry.userId)).sort(), [...userIds].sort(), title);
+      assert.ok(saved.every((entry) => entry.body.includes("5 box of Tiles") && entry.url.includes("tab=Material")), title);
+      await Notification.deleteMany({});
+    };
+    const run = async (action, by, input) => {
+      const res = await call(action, { user: by.user, ...input });
+      assert.ok(res.statusCode < 300, `${action}: ${JSON.stringify(res.body)}`);
+      return res;
+    };
+    const request = async () => {
+      const res = await run("createTransfer", receiver, {
+        body: { kind: "request", sourceLocationId: String(sender.location._id), destinationLocationId: String(receiver.location._id), items }
+      });
+      await told("Stock requested from your site", [sender.id, String(founder._id)]);
+      return { params: { transferId: String(res.body.transfer._id) } };
+    };
+
+    const transfer = await request();
+    await run("approveTransfer", sender, transfer);
+    await told("Transfer request approved", [receiver.id, String(founder._id)]);
+    await run("dispatchTransfer", sender, transfer);
+    await told("Stock dispatched to your site", [receiver.id, String(founder._id)]);
+    await run("receiveTransfer", receiver, transfer);
+    await told("Transferred stock received", [sender.id, String(founder._id)]);
+
+    await run("rejectTransfer", sender, await request());
+    await told("Transfer request rejected", [receiver.id, String(founder._id)]);
+    await run("cancelTransfer", receiver, await request());
+    await told("Stock transfer cancelled", [sender.id, String(founder._id)]);
+
+    // "Fulfill From Stock" on an indent is how the app creates a request.
+    const indent = await run("createIndent", receiver, { body: { locationId: String(receiver.location._id), items } });
+    await run("fulfillIndent", receiver, {
+      params: { indentId: String(indent.body.indent._id) },
+      body: { method: "transfer", sourceLocationId: String(sender.location._id), items }
+    });
+    await told("Stock requested from your site", [sender.id, String(founder._id)]);
+  });
+
   await t.test("two parallel stock uses can't take more than is available", async () => {
     const use = () => call("useStock", {
       params: { locationId: String(site._id) },

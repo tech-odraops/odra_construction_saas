@@ -17,7 +17,7 @@ const {
 const InventoryLocation = require("../models/InventoryLocation");
 const Task = require("../models/Task");
 const { summarizeProjectProgress } = require("../utils/projectProgress");
-const { ensureProjectLocation } = require("../utils/inventoryWorkflow");
+const { ensureProjectLocation, getAuthorizedProject } = require("../utils/inventoryWorkflow");
 const { deleteProjectInventory } = require("./inventory/projectCleanup");
 const { deleteImage } = require("../services/s3Service");
 const Labour = require("../models/Labour");
@@ -964,14 +964,11 @@ exports.addMiscellaneousItem = async (req, res) => {
             pricePerUnit
         } = req.body;
 
-        const project = await Project.findById(projectId)
-            .populate("contractor", "_id name")
-            .populate("siteEngineers", "_id name");
-
-        if (!project) {
-            return res.status(404).json({
+        const { project, error: accessError } = await getAuthorizedProject(projectId, req.user);
+        if (accessError) {
+            return res.status(accessError.status).json({
                 success: false,
-                message: "Project not found"
+                message: accessError.message
             });
         }
 
@@ -985,7 +982,7 @@ exports.addMiscellaneousItem = async (req, res) => {
             pricePerUnit,
             totalCost,
             status: "Pending",
-            createdBy: req.user.id
+            createdBy: req.user.User_id
         };
 
         project.miscellaneousItems.push(newItem);
@@ -1031,14 +1028,18 @@ exports.updateMiscellaneousStatus = async (req, res) => {
 
         const { status, rejectionReason } = req.body;
 
-        const project = await Project.findById(projectId)
-            .populate("contractor", "_id name")
-            .populate("siteEngineers", "_id name");
-
-        if (!project) {
-            return res.status(404).json({
+        if (!["Approved", "Rejected"].includes(status)) {
+            return res.status(400).json({
                 success: false,
-                message: "Project not found"
+                message: "Status must be Approved or Rejected"
+            });
+        }
+
+        const { project, error: accessError } = await getAuthorizedProject(projectId, req.user);
+        if (accessError) {
+            return res.status(accessError.status).json({
+                success: false,
+                message: accessError.message
             });
         }
 
