@@ -14,7 +14,7 @@ const errorMessage = (error) => error.response?.data?.message || "Please try aga
 const fileCountLabel = (count) => `${count} ${count === 1 ? "File" : "Files"}`;
 
 // The Folders tab of the Assets page. `onOpen(folder)` shows the files of one folder.
-// With a `projectId`, only folders holding files of that project are listed.
+// With a `projectId`, only the ready-made folders and those holding files of that project are listed.
 export default function AssetFolders({ isFounder, currentUserId, refreshKey, projectId, projectSelect, onClearProject, onOpen }) {
   const { showPopup } = usePopup();
   const [folders, setFolders] = useState([]);
@@ -33,7 +33,7 @@ export default function AssetFolders({ isFounder, currentUserId, refreshKey, pro
     setLoadError("");
     try {
       const list = await getFolders(projectId);
-      if (isActive()) setFolders(projectId ? list.filter((folder) => folder.fileCount > 0) : list);
+      if (isActive()) setFolders(projectId ? list.filter((folder) => folder.isDefault || folder.fileCount > 0) : list);
     } catch (error) {
       if (isActive()) setLoadError(errorMessage(error));
     } finally {

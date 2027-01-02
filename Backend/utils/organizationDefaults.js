@@ -2,9 +2,13 @@ const Organization = require("../models/Organization");
 const TaskCategory = require("../models/TaskCategory");
 const TaskUnit = require("../models/TaskUnit");
 const TaskIssueTag = require("../models/TaskIssueTag");
+const AssetFolder = require("../models/AssetFolder");
 
-// Bump when a list below changes, so every organization gets the new entries.
-const DEFAULT_LISTS_VERSION = 1;
+// Bump when a list is added, and seed it only for organizations below that
+// version, so entries a team deleted from older lists don't come back.
+const TASK_LISTS_VERSION = 1;
+const ASSET_FOLDERS_VERSION = 2;
+const DEFAULT_LISTS_VERSION = ASSET_FOLDERS_VERSION;
 
 // Agreed with the client on 18 Dec 2026.
 const DEFAULT_TASK_CATEGORIES = [
@@ -29,6 +33,11 @@ const DEFAULT_ISSUE_TAGS = [
     "Client change", "Vendor delay", "Payment", "Site access", "Approval pending",
     "Measurement mismatch", "Other"
 ].map(name => ({ name }));
+
+// Approved by Nitin on 2 Jan 2027. PO PDFs are saved in "Purchase Order".
+const DEFAULT_ASSET_FOLDERS = [
+    "Drawings", "BOQ & Estimates", "Quotations", "Purchase Order", "Invoices & Bills"
+].map(name => ({ name, nameKey: name.toLowerCase(), isDefault: true }));
 
 const lower = value => String(value || "").trim().toLowerCase();
 
@@ -61,11 +70,28 @@ const insertMissing = async (Model, organizationId, createdBy, entries, keys) =>
     }
 };
 
+const seedAssetFolders = async (organizationId, createdBy) => {
+    // "Purchase Orders" also receives the PO PDFs, so it counts as the ready-made folder.
+    const poFolder = await AssetFolder.findOne({ organizationId, nameKey: "purchase orders" }).select("_id").lean();
+    const folders = poFolder
+        ? DEFAULT_ASSET_FOLDERS.filter(folder => folder.nameKey !== "purchase order")
+        : DEFAULT_ASSET_FOLDERS;
+    await insertMissing(AssetFolder, organizationId, createdBy, folders, ["nameKey"]);
+    // A folder the team had already made under the same name becomes the ready-made one.
+    await AssetFolder.updateMany(
+        {
+            organizationId,
+            nameKey: { $in: [...DEFAULT_ASSET_FOLDERS.map(folder => folder.nameKey), "purchase orders"] }
+        },
+        { $set: { isDefault: true } }
+    );
+};
+
 // Organizations already checked by this server process.
 const seededOrganizations = new Set();
 
-// Seeds the ready-made task categories, units and issue tags once per
-// organization, for new and existing organizations alike. Entries a team
+// Seeds the ready-made task categories, units, issue tags and asset folders
+// once per organization, for new and existing organizations alike. Entries a team
 // deletes later are not brought back.
 const ensureOrganizationDefaults = async (organizationId) => {
     const key = String(organizationId || "");
@@ -74,13 +100,17 @@ const ensureOrganizationDefaults = async (organizationId) => {
     const organization = await Organization.findOne({
         _id: organizationId,
         defaultListsVersion: { $not: { $gte: DEFAULT_LISTS_VERSION } }
-    }).select("ownerId").lean();
+    }).select("ownerId defaultListsVersion").lean();
 
     if (organization) {
+        const { _id, ownerId, defaultListsVersion: version = 0 } = organization;
         await Promise.all([
-            insertMissing(TaskCategory, organization._id, organization.ownerId, DEFAULT_TASK_CATEGORIES, ["name"]),
-            insertMissing(TaskUnit, organization._id, organization.ownerId, DEFAULT_TASK_UNITS, ["name", "abbreviation"]),
-            insertMissing(TaskIssueTag, organization._id, organization.ownerId, DEFAULT_ISSUE_TAGS, ["name"])
+            ...(version < TASK_LISTS_VERSION ? [
+                insertMissing(TaskCategory, _id, ownerId, DEFAULT_TASK_CATEGORIES, ["name"]),
+                insertMissing(TaskUnit, _id, ownerId, DEFAULT_TASK_UNITS, ["name", "abbreviation"]),
+                insertMissing(TaskIssueTag, _id, ownerId, DEFAULT_ISSUE_TAGS, ["name"])
+            ] : []),
+            ...(version < ASSET_FOLDERS_VERSION ? [seedAssetFolders(_id, ownerId)] : [])
         ]);
         await Organization.updateOne(
             { _id: organization._id },
@@ -96,7 +126,7 @@ const ensureOrganizationDefaultsSafely = async (organizationId) => {
     try {
         await ensureOrganizationDefaults(organizationId);
     } catch (error) {
-        console.error("Seeding default task lists failed:", error.message);
+        console.error("Seeding default lists failed:", error.message);
     }
 };
 
@@ -133,6 +163,7 @@ module.exports = {
     DEFAULT_TASK_CATEGORIES,
     DEFAULT_TASK_UNITS,
     DEFAULT_ISSUE_TAGS,
+    DEFAULT_ASSET_FOLDERS,
     ensureOrganizationDefaults,
     ensureOrganizationDefaultsSafely,
     resolveIssueTags

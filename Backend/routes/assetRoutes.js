@@ -227,14 +227,14 @@ router.delete(
  *   get:
  *     tags: [Assets]
  *     summary: List the organization's file folders
- *     description: fileCount covers only files of projects the user can access.
+ *     description: The ready-made folders are added on first use. fileCount covers only files of projects the user can access.
  *     security:
  *       - cookieAuth: []
  *     parameters:
  *       - { in: query, name: projectId, schema: { type: string }, description: Count only the files of this project. }
  *     responses:
  *       "200":
- *         description: "folders: [{ folderId, name, createdBy, fileCount, totalSizeMB }]"
+ *         description: "folders: [{ folderId, name, createdBy, isDefault, fileCount, totalSizeMB }]"
  *   post:
  *     tags: [Assets]
  *     summary: Create a file folder

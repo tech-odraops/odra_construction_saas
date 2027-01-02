@@ -89,8 +89,8 @@ const organizationSchema = new mongoose.Schema(
             min: 0
         },
 
-        // Version of the ready-made task categories, units and issue tags
-        // already added for this organization (utils/organizationDefaults.js).
+        // Version of the ready-made task categories, units, issue tags
+        // and asset folders already added for this organization (utils/organizationDefaults.js).
         defaultListsVersion: {
             type: Number,
             default: 0,
