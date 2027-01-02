@@ -33,10 +33,19 @@ const googleAuthHandler = async (req, res) => {
 
         // extract the user's email and name from the ticket
         const payload = ticket.getPayload();
-        const { email, name, picture } = payload;
+        const { email, email_verified: emailVerified, name } = payload;
+
+        // An unverified address could belong to someone else.
+        if (!email || emailVerified !== true) {
+            return res.status(403).json({
+                success: false,
+                error: "Verify your email address with Google, then sign in again."
+            });
+        }
 
         // check if the user already exists
         const existingUser = await User.findOne({ email });
+        if (!existingUser) { return res.status(200).json({ success: false, error: "User not found", redirect: "/Signup" }); };
 
         const allowedRoles = [
             "Founder",
@@ -76,9 +85,6 @@ const googleAuthHandler = async (req, res) => {
                 error: "This organization is not active."
             });
         }
-
-        // if the user doesnot exist then send a success false msg to frontend and frontend will redirect to singup page
-        if (!existingUser) { return res.status(200).json({ success: false, error: "User not found", redirect: "/Signup" }); };
 
         // if the user exists then send a success true msg to frontend and create a new token for the user
         const token = jwt.sign({

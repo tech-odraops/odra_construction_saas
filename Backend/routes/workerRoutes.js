@@ -145,7 +145,7 @@ router.get('/', authen, validateRoles("Founder"), workersController.getAllWorker
  *             schema:
  *               $ref: "#/components/schemas/SuccessMessage"
  *       "400":
- *         description: Project completed or worker is not free.
+ *         description: Invalid project ID, project completed, or worker is not free.
  *         content:
  *           application/json:
  *             schema:

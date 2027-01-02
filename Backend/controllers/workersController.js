@@ -1,5 +1,6 @@
 const Worker = require("../models/Worker");
 const Project = require("../models/project");
+const { getAuthorizedProject } = require("../utils/inventoryWorkflow");
 
 exports.createWorker = async (req, res) => {
   try {
@@ -63,12 +64,11 @@ exports.assignWorkerToProject = async (req, res) => {
     const {projectId} = req.body;
 
     // validate project exists
-    const project = await Project.findById(projectId);
-    console.log(project);
-    if(!project){
-      return res.status(404).json({
+    const { project, error: accessError } = await getAuthorizedProject(projectId, req.user);
+    if(accessError){
+      return res.status(accessError.status).json({
         success: false,
-        message: "Project not found"
+        message: accessError.message
       });
     }
 

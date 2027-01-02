@@ -449,6 +449,10 @@ router.delete(
  *                   type: array
  *                   items:
  *                     $ref: "#/components/schemas/MiscellaneousItem"
+ *       "400":
+ *         description: Invalid project ID.
+ *       "403":
+ *         description: The user is not a member of this project.
  *       "404":
  *         description: Project not found.
  *         content:
@@ -505,6 +509,8 @@ router.post(
  *                   type: string
  *                 data:
  *                   $ref: "#/components/schemas/MiscellaneousItem"
+ *       "400":
+ *         description: Invalid project ID, or the status is not Approved or Rejected.
  *       "404":
  *         description: Project or item not found.
  *         content:
