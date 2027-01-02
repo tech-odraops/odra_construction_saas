@@ -6,6 +6,7 @@ const express = require("express");
 const cookieParser = require("cookie-parser");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
+const sharp = require("sharp");
 
 let MongoMemoryReplSet;
 try {
@@ -22,6 +23,7 @@ test("project reports over HTTP", { skip, timeout: 120000 }, async (t) => {
   const s3 = require("../services/s3Service");
   const stored = new Set();
   let failUploadNamed = null;
+  let readLogo = null;
   s3.uploadImage = async ({ file, folder }) => {
     if (file.originalname === failUploadNamed) throw new Error("S3 is down");
     const key = `${folder}/${file.originalname}`;
@@ -29,6 +31,7 @@ test("project reports over HTTP", { skip, timeout: 120000 }, async (t) => {
     return { key };
   };
   s3.deleteImage = async (key) => stored.delete(key);
+  s3.getImageBuffer = async (key) => readLogo(key);
   s3.getImageUrl = async (key) => `https://signed.test/${key}`;
 
   const replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
@@ -267,6 +270,25 @@ test("project reports over HTTP", { skip, timeout: 120000 }, async (t) => {
     assert.equal((await call(engineer, "DELETE", one)).status, 200);
     assert.equal(stored.size, 0);
     assert.equal((await call(engineer, "GET", one)).status, 404);
+  });
+
+  await t.test("sends each company only its own logo", async () => {
+    assert.deepEqual((await call(engineer, "GET", "/project-reports/organization-logo")).body, { success: true, logo: null });
+
+    await models.Organization.updateOne({ _id: org._id }, { logoKey: "abc-logo" });
+    const requested = [];
+    readLogo = async (key) => {
+      requested.push(key);
+      return { buffer: await sharp({ create: { width: 1200, height: 300, channels: 3, background: "red" } }).jpeg().toBuffer() };
+    };
+    for (const user of [founder, engineer]) {
+      const { status, body } = await call(user, "GET", "/project-reports/organization-logo");
+      assert.equal(status, 200);
+      const image = await sharp(Buffer.from(body.logo.replace("data:image/png;base64,", ""), "base64")).metadata();
+      assert.deepEqual([image.format, image.width, image.height], ["png", 600, 150]);
+    }
+    assert.equal((await call(other.founder, "GET", "/project-reports/organization-logo")).body.logo, null);
+    assert.deepEqual(requested, ["abc-logo", "abc-logo"]);
   });
 
   await t.test("saves nothing when a photo is refused or fails to upload", async () => {

@@ -7,7 +7,7 @@ import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
 import StatusChips from "../../Components/atoms/StatusChips/StatusChips";
 import usePopup from "../../contexts/usePopup";
 import { selectOrganizationName } from "../../redux/slices/authSlice";
-import { fetchProjectReport } from "../../services/projectReportService";
+import { fetchProjectReport, fetchReportLogo } from "../../services/projectReportService";
 import { formatShortDate } from "../../utils/formatShortDate";
 import { errorMessage } from "../../utils/labourFormat";
 import { hasRecords, REPORT_TYPE_LABELS, reportPeriodLabel, reportSections } from "../../utils/projectReportContent";
@@ -101,12 +101,19 @@ export default function ReportDetails({ report: header, onBack }) {
     setDownloading(true);
     try {
       // Fresh photo links: the ones on screen may have expired. The PDF code loads only when needed.
-      const [{ downloadProjectReportPdf }, latest] = await Promise.all([
+      const [{ downloadProjectReportPdf }, latest, logo] = await Promise.all([
         import("../../utils/projectReportPdf"),
         fetchProjectReport(header._id),
+        // The report is still useful without the logo, so a failure here doesn't stop the download.
+        fetchReportLogo().catch((error) => {
+          console.error("Could not load the organization logo:", error);
+          return undefined;
+        }),
       ]);
-      await downloadProjectReportPdf(latest, organizationName);
-      showPopup({ title: "Report downloaded", message: "The report was saved as a PDF.", variant: "success" });
+      await downloadProjectReportPdf(latest, { organizationName, logo });
+      showPopup(logo === undefined
+        ? { title: "Report downloaded without logo", message: "Your organization's logo could not be loaded. Download again to try with the logo.", variant: "success" }
+        : { title: "Report downloaded", message: "The report was saved as a PDF.", variant: "success" });
     } catch (error) {
       console.error("Could not download the report:", error);
       showPopup({ title: "Report not downloaded", message: errorMessage(error, "Please try again."), variant: "error" });

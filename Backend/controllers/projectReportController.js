@@ -1,15 +1,19 @@
 const mongoose = require("mongoose");
+const sharp = require("sharp");
+const Organization = require("../models/Organization");
 const ProjectReport = require("../models/ProjectReport");
 const { getAuthorizedProject } = require("../utils/inventoryWorkflow");
 const { indiaDate, isDateKey } = require("../utils/labourLedger");
 const { buildProjectReport } = require("../services/projectReportBuilder");
-const { uploadImage, deleteImage, getImageUrl } = require("../services/s3Service");
+const { uploadImage, deleteImage, getImageUrl, getImageBuffer } = require("../services/s3Service");
 const { MAX_PHOTO_SIZE } = require("../middleware/reportPhotoUpload");
 
 const { REPORT_TYPES, REPORT_PARTS } = ProjectReport;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 92;
 const MAX_NOTE_LENGTH = 5000;
+// Sharp enough in print, small enough to keep the PDF light.
+const MAX_LOGO_EDGE = 600;
 
 class ReportError extends Error {
   constructor(status, message) {
@@ -44,7 +48,7 @@ const loadProject = async (projectId, user) => {
 const loadReport = async (reportId, user) => {
   if (!mongoose.isValidObjectId(reportId)) fail(400, "Invalid report ID");
   const report = await ProjectReport.findOne({ _id: reportId, organizationId: user.organizationId })
-    .populate("createdBy", "name")
+    .populate("createdBy", "name role")
     .lean();
   if (!report) fail(404, "Report not found");
   await loadProject(report.projectId, user);
@@ -113,7 +117,7 @@ const reportHeader = (report) => ({
   from: report.from,
   to: report.to,
   parts: report.parts,
-  createdBy: report.createdBy ? { _id: report.createdBy._id, name: report.createdBy.name } : null,
+  createdBy: report.createdBy ? { _id: report.createdBy._id, name: report.createdBy.name, role: report.createdBy.role } : null,
   createdAt: report.createdAt
 });
 
@@ -178,7 +182,7 @@ exports.listReports = handle("Failed to load reports", async (req, res) => {
   const [reports, total] = await Promise.all([
     ProjectReport.find(filter)
       .select("-data -uploadedPhotoKeys")
-      .populate("createdBy", "name")
+      .populate("createdBy", "name role")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -190,6 +194,20 @@ exports.listReports = handle("Failed to load reports", async (req, res) => {
     reports: reports.map(reportHeader),
     pagination: { page, limit, total, pages: Math.ceil(total / limit) }
   });
+});
+
+// GET /project-reports/organization-logo — the logo from the Organization Profile, for the report PDF.
+// Sent as image data so that the PDF doesn't depend on the storage bucket allowing cross-origin reads.
+exports.getOrganizationLogo = handle("Failed to load the organization logo", async (req, res) => {
+  const organization = await Organization.findById(req.user.organizationId).select("logoKey").lean();
+  if (!organization?.logoKey) return res.status(200).json({ success: true, logo: null });
+  const { buffer } = await getImageBuffer(organization.logoKey);
+  const png = await sharp(buffer)
+    .rotate()
+    .resize(MAX_LOGO_EDGE, MAX_LOGO_EDGE, { fit: "inside", withoutEnlargement: true })
+    .png()
+    .toBuffer();
+  return res.status(200).json({ success: true, logo: `data:image/png;base64,${png.toString("base64")}` });
 });
 
 // GET /project-reports/:reportId
