@@ -461,7 +461,7 @@
   border-radius: var(--dashboard-container-radius);
 }
 
-/* Recent site engineer report */
+/* Latest project report */
 .project-mobile__report {
   display: flex;
   align-items: flex-start;
@@ -473,13 +473,10 @@
   text-align: start;
   background: none;
   border: 0;
-}
-
-button.project-mobile__report {
   cursor: pointer;
 }
 
-button.project-mobile__report:focus-visible {
+.project-mobile__report:focus-visible {
   outline: var(--control-focus-outline-width) solid var(--palette-primary-main);
   outline-offset: var(--control-focus-outline-offset);
 }
@@ -499,19 +496,9 @@ button.project-mobile__report:focus-visible {
   font-size: var(--font-body-font-size);
 }
 
-.project-mobile__report-top small,
-.project-mobile__report-role {
+.project-mobile__report-meta {
   color: var(--color-dashboard-muted-text);
   font-size: var(--font-caption-font-size);
-}
-
-.project-mobile__report-line {
-  font-size: var(--font-body-font-size);
-  overflow-wrap: anywhere;
-}
-
-.project-mobile__report-line strong {
-  font-weight: var(--font-weight-semibold);
 }
 
 .button-atom.project-mobile__issue-action {

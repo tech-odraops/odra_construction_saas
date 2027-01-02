@@ -6,6 +6,11 @@ import ErrorOutlineRoundedIcon from "@mui/icons-material/ErrorOutlineRounded";
 import Groups2OutlinedIcon from "@mui/icons-material/Groups2Outlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import { getActiveIssues, getOverallCompletion, getStockAlerts, getTaskProgress } from "../../services/projectDashboardService";
+import { fetchDailyAttendance } from "../../services/labourService";
+import { fetchProjectReports } from "../../services/projectReportService";
+import { formatShortDate } from "../../utils/formatShortDate";
+import { indiaToday } from "../../utils/labourFormat";
+import { REPORT_TYPE_LABELS, reportPeriodLabel } from "../../utils/projectReportContent";
 import Button from "../../Components/atoms/Button/Button";
 import RoundIconButton from "../../Components/atoms/RoundIconButton/RoundIconButton";
 import Skeleton from "../../Components/atoms/Skeleton/Skeleton";
@@ -34,53 +39,46 @@ const daysLeftText = (completion, projectStatus) => {
   return `${days} ${days === 1 ? "Day" : "Days"} Left`;
 };
 
-const formatTime = (value) => (value ? new Date(value).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "");
+const fetchLatestReport = (projectId) => fetchProjectReports(projectId, { limit: 1 });
+const fetchTodayAttendance = (projectId) => fetchDailyAttendance(projectId, indiaToday());
 
-// contractorStatus is stored lowercase ("approved" | "declined" | "pending").
-const REPORT_CHIPS = {
-  approved: { tone: "green", label: "Approved" },
-  declined: { tone: "red", label: "Declined" },
-  pending: { tone: "orange", label: "Pending" },
+// Short, because the card has one narrow line for it.
+const attendanceText = ({ counts, labour }) => {
+  if (!labour.length) return "No workers added";
+  const marked = counts.present + counts.halfDay + counts.absent;
+  return marked ? `${marked} of ${labour.length} marked` : "Not marked yet";
 };
 
-const latestReport = (reports) => (Array.isArray(reports) ? reports : [])
-  .filter((report) => report && typeof report === "object")
-  .reduce((latest, report) => (!latest || new Date(report.createdAt) > new Date(latest.createdAt) ? report : latest), null);
-
-function RecentReport({ report, onViewAll, onOpenReport }) {
-  const statusKey = String(report?.contractorStatus || "pending").toLowerCase();
-  const chip = REPORT_CHIPS[statusKey] || REPORT_CHIPS.pending;
-  const reviewed = statusKey !== "pending";
-  const time = formatTime(reviewed ? report?.updatedAt : report?.createdAt);
-  const Body = onOpenReport ? "button" : "div";
+function RecentReport({ section, onViewAll, onOpenReport }) {
+  const report = section.data?.reports[0];
 
   return (
-    <section className="project-mobile__card project-mobile__section project-mobile__recent-report" aria-labelledby="project-mobile-report">
+    <section className="project-mobile__card project-mobile__section project-mobile__recent-report" aria-labelledby="project-mobile-report" aria-busy={section.loading}>
       <div className="project-mobile__section-heading">
         <h2 id="project-mobile-report">Recent Reports</h2>
         <button type="button" className="project-mobile__link" onClick={onViewAll}>
           View All Reports <span aria-hidden="true">→</span>
         </button>
       </div>
-      {!report ? (
-        <p className="project-mobile__empty">No reports submitted yet.</p>
+      {section.loading ? (
+        <div className="project-mobile__rows">{[0, 1].map((item) => <Skeleton key={item} width="100%" />)}</div>
+      ) : section.error ? (
+        <SectionError message={section.error} onRetry={section.retry} />
+      ) : !report ? (
+        <p className="project-mobile__empty">No reports created yet.</p>
       ) : (
-        <Body
-          {...(onOpenReport ? { type: "button", onClick: () => onOpenReport(report._id) } : {})}
-          className="project-mobile__report"
-        >
+        <button type="button" className="project-mobile__report" onClick={() => onOpenReport(report)}>
           <span className="project-mobile__project-icon" aria-hidden="true"><DescriptionOutlinedIcon /></span>
           <span className="project-mobile__report-body">
             <span className="project-mobile__report-top">
-              <strong>Report by {personName(report.siteEngineerId, "Site Engineer")}</strong>
-              <StatusChips variant="compact" {...chip} />
-              {time && <small>{reviewed ? "Verified" : "Submitted"} {time}</small>}
+              <strong>{reportPeriodLabel(report)}</strong>
+              <StatusChips variant="compact" tone={report.type === "detailed" ? "blue" : "gray"} label={REPORT_TYPE_LABELS[report.type]} />
             </span>
-            <small className="project-mobile__report-role">Site Engineer</small>
-            <span className="project-mobile__report-line"><strong>Work Done:</strong> {report.workDone || "—"}</span>
-            <span className="project-mobile__report-line"><strong>Issues:</strong> {report.issuesFound || "—"}</span>
+            <small className="project-mobile__report-meta">
+              Created by {personName(report.createdBy, "a former member")} on {formatShortDate(report.createdAt)}
+            </small>
           </span>
-        </Body>
+        </button>
       )}
     </section>
   );
@@ -155,10 +153,13 @@ export default function ProjectOverviewMobile({ project, projectId, homePath, on
   const taskSection = useDashboardSection(getTaskProgress, projectId, "Could not load task progress.");
   const stockSection = useDashboardSection(getStockAlerts, projectId, "Could not load stock alerts.");
   const issueSection = useDashboardSection(getActiveIssues, projectId, "Could not load active issues.");
+  const attendanceSection = useDashboardSection(fetchTodayAttendance, projectId, "Could not load attendance.");
+  const reportSection = useDashboardSection(fetchLatestReport, projectId, "Could not load reports.");
   const completion = completionSection.data;
   const taskProgress = taskSection.data;
   const stock = stockSection.data;
   const issues = issueSection.data;
+  const attendance = attendanceSection.data;
   const engineers = (Array.isArray(project?.siteEngineers) ? project.siteEngineers : [])
     .map((engineer) => personName(engineer, ""))
     .filter(Boolean);
@@ -210,7 +211,7 @@ export default function ProjectOverviewMobile({ project, projectId, homePath, on
           </section>
           )}
 
-          <section className="project-mobile__stats" aria-label="Site summary" aria-busy={stockSection.loading || issueSection.loading}>
+          <section className="project-mobile__stats" aria-label="Site summary" aria-busy={stockSection.loading || issueSection.loading || attendanceSection.loading}>
             <div className="project-mobile__card project-mobile__stat project-mobile__stat--danger">
               <span className="project-mobile__stat-label"><WarningAmberRoundedIcon aria-hidden="true" />Stock Alerts</span>
               {stockSection.loading ? <Skeleton width="70%" /> : stockSection.error ? <span className="project-mobile__stat-sub">Unavailable</span> : (
@@ -235,7 +236,12 @@ export default function ProjectOverviewMobile({ project, projectId, homePath, on
             </div>
             <div className="project-mobile__card project-mobile__stat project-mobile__stat--muted">
               <span className="project-mobile__stat-label"><Groups2OutlinedIcon aria-hidden="true" />Attendance</span>
-              <strong>Coming soon</strong>
+              {attendanceSection.loading ? <Skeleton width="70%" /> : attendanceSection.error ? <span className="project-mobile__stat-sub">Unavailable</span> : (
+                <>
+                  <strong>{attendance.labourOnSite} On Site</strong>
+                  <span className="project-mobile__stat-sub">{attendanceText(attendance)}</span>
+                </>
+              )}
             </div>
           </section>
       </div>
@@ -383,7 +389,7 @@ export default function ProjectOverviewMobile({ project, projectId, homePath, on
             )}
           </section>
 
-      <RecentReport report={latestReport(project?.reports)} onViewAll={() => onOpenTab("Report")} onOpenReport={onOpenReport} />
+      <RecentReport section={reportSection} onViewAll={() => onOpenTab("Report")} onOpenReport={onOpenReport} />
 
           {membersCard}
     </div>

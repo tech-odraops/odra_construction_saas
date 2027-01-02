@@ -13,8 +13,8 @@ export const createProjectReport = async (projectId, { parts, photos = [], ...fi
 };
 
 // { reports: [{ _id, type, from, to, parts, createdBy, createdAt }], pagination }, newest first.
-export const fetchProjectReports = async (projectId, { page = 1 } = {}) => {
-  const { data } = await axiosInstance.get(projectPath(projectId), { params: { page } });
+export const fetchProjectReports = async (projectId, { page = 1, limit } = {}) => {
+  const { data } = await axiosInstance.get(projectPath(projectId), { params: { page, limit } });
   return data;
 };
 
