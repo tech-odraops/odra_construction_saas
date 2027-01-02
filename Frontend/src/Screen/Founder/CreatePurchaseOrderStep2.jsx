@@ -13,10 +13,10 @@ const NEW_OPTION = "__new__";
 const money = (value) => `\u20b9${value.toFixed(2)}`;
 const MAX_ATTACHMENTS = 10;
 const ATTACHMENT_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/webm,video/quicktime,application/pdf";
-const emptyVendor = { name: "", contactName: "", email: "", phone: "", address: "" };
+const emptyVendor = { name: "", contactName: "", email: "", phone: "", address: "", taxId: "" };
 const emptyBilling = { label: "", address: "", gstin: "" };
 
-export default function CreatePurchaseOrderStep2({ embedded = false, editing = false, item, lines, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
+export default function CreatePurchaseOrderStep2({ embedded = false, editing = false, item, lines, orderAmount, subtotal, tax, discountAmount, poNumber, setPoNumber, vendor, setVendor, vendors, billingAddresses, optionsLoading, onCreateVendor, onCreateBillingAddress, saving, deliveryDate, setDeliveryDate, expectedPaymentDate, setExpectedPaymentDate, deliveryAddress, setDeliveryAddress, billingAddressId, setBillingAddressId, remarks, setRemarks, terms, setTerms, paymentTerms, setPaymentTerms, agreed, setAgreed, attachments, setAttachments, onSubmit, onBack }) {
   const fileInputRef = React.useRef(null);
   const selectedVendor = vendors.find((entry) => entry._id === vendor);
   const [vendorDialogOpen, setVendorDialogOpen] = React.useState(false);
@@ -102,6 +102,8 @@ export default function CreatePurchaseOrderStep2({ embedded = false, editing = f
                 <option value={NEW_OPTION}>+ Add new billing address</option>
               </Input>
               <Input size="free" type="textarea" label="Remarks" placeholder="Enter notes for vendor" value={remarks} maxLength={5000} onChange={(event) => setRemarks(event.target.value)} />
+              <Input size="free" type="textarea" label="Terms & conditions" placeholder="Enter terms for the vendor" value={terms} maxLength={10000} onChange={(event) => setTerms(event.target.value)} />
+              <Input size="free" type="textarea" label="Payment terms" placeholder="e.g. 50% advance, balance in 30 days" value={paymentTerms} maxLength={5000} onChange={(event) => setPaymentTerms(event.target.value)} />
 
               <div className="po-step__attachments">
                 <span className="po-step__label" id="po-step-attachments-label">Attachment</span>
@@ -162,6 +164,7 @@ export default function CreatePurchaseOrderStep2({ embedded = false, editing = f
         <Input size="free" label="Contact name" value={vendorForm.contactName} onChange={(event) => setVendorForm((current) => ({ ...current, contactName: event.target.value }))} />
         <Input size="free" type="email" label="Email" value={vendorForm.email} onChange={(event) => setVendorForm((current) => ({ ...current, email: event.target.value }))} />
         <Input size="free" type="tel" label="Phone" value={vendorForm.phone} onChange={(event) => setVendorForm((current) => ({ ...current, phone: event.target.value }))} />
+        <Input size="free" label="GSTIN" maxLength={15} value={vendorForm.taxId} onChange={(event) => setVendorForm((current) => ({ ...current, taxId: event.target.value.toUpperCase() }))} />
         <Input size="free" type="textarea" label="Address" value={vendorForm.address} onChange={(event) => setVendorForm((current) => ({ ...current, address: event.target.value }))} />
       </Dialog>
 

@@ -83,6 +83,8 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
   const [deliveryAddress, setDeliveryAddress] = React.useState(editing ? order.deliveryAddress || "" : item.locationId?.address || "");
   const [billingAddressId, setBillingAddressId] = React.useState(order?.billingAddress?.billingAddressId || "");
   const [remarks, setRemarks] = React.useState(order?.notes || "");
+  const [terms, setTerms] = React.useState(order?.termsAndConditions || "");
+  const [paymentTerms, setPaymentTerms] = React.useState(order?.paymentTerms || "");
   const [agreed, setAgreed] = React.useState(editing);
   const [attachments, setAttachments] = React.useState(order?.attachments || []);
   const [vendors, setVendors] = React.useState(editing ? [{ _id: idOf(order.vendorId), name: order.vendorSnapshot?.name || order.vendorId?.name || "" }] : []);
@@ -192,6 +194,8 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
     body.append("deliveryDate", deliveryDate);
     body.append("expectedPaymentDate", expectedPaymentDate);
     body.append("notes", remarks.trim());
+    if (terms.trim() !== (order.termsAndConditions || "")) body.append("termsAndConditions", terms.trim());
+    if (paymentTerms.trim() !== (order.paymentTerms || "")) body.append("paymentTerms", paymentTerms.trim());
     if (removedIds.length) body.append("removeAttachmentIds", JSON.stringify(removedIds));
     attachments.filter((file) => !file._id).forEach((file) => body.append("attachments", file));
 
@@ -232,6 +236,8 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
       // Only send an ID the user changed; otherwise the server assigns the next one.
       ...(poNumber.trim() && poNumber.trim() !== poNumberPreview ? { poNumber: poNumber.trim() } : {}),
       notes: remarks.trim(),
+      termsAndConditions: terms.trim(),
+      paymentTerms: paymentTerms.trim(),
       additionalDiscount: Number(additionalDiscount) || 0,
       roundOff,
       items: [{
@@ -295,6 +301,10 @@ export default function CreatePurchaseOrder({ embedded = false, item: indent, or
       setBillingAddressId={setBillingAddressId}
       remarks={remarks}
       setRemarks={setRemarks}
+      terms={terms}
+      setTerms={setTerms}
+      paymentTerms={paymentTerms}
+      setPaymentTerms={setPaymentTerms}
       agreed={agreed}
       setAgreed={setAgreed}
       attachments={attachments}

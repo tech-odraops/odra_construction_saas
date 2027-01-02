@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { useMediaQuery } from "@mui/material";
 import RemoveCircleOutlineRoundedIcon from "@mui/icons-material/RemoveCircleOutlineRounded";
@@ -28,6 +28,10 @@ const getBrand = (item) => String(item?.materialId?.brand || getSpecs(item).bran
 const getColor = (item) => String(item?.materialId?.color || getSpecs(item).color || item?.color || "");
 const getUnit = (item) => item?.materialId?.unit || item?.unit || "";
 const formatQuantity = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(Number(value || 0));
+// Typed in by the team, so a material can have none.
+const getEstimate = (item) => (item?.estimatedQuantity == null ? "—" : `${formatQuantity(item.estimatedQuantity)} ${getUnit(item)}`);
+const MAX_ATTACHMENTS = 10;
+const ATTACHMENT_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/webm,video/quicktime,application/pdf";
 
 export default function CreateIndentWorkflow({ embedded = false, locationId, initialIndent, onBack, onCreated }) {
   const currentUserId = useSelector(selectUserId);
@@ -52,6 +56,8 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
   const [membersError, setMembersError] = useState("");
   const [assignedTo, setAssignedTo] = useState(String(initialIndent?.assignedTo?._id || initialIndent?.assignedTo || ""));
   const [notes, setNotes] = useState("");
+  const [attachments, setAttachments] = useState([]);
+  const fileInputRef = useRef(null);
   const [addingMaterial, setAddingMaterial] = useState(false);
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down("md"));
 
@@ -194,7 +200,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
     setSaving(true);
     setError("");
     try {
-      await axios.post("/inventory/indents", {
+      const payload = {
         locationId,
         indentNumber: indentId.trim(),
         assignedTo: assignedTo || undefined,
@@ -204,13 +210,28 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
           materialId: String(getMaterialId(item)),
           quantity: Number(quantities[getRowKey(item)])
         }))
-      });
+      };
+      let body = payload;
+      if (attachments.length) {
+        body = new FormData();
+        Object.entries(payload).forEach(([key, value]) => {
+          if (value !== undefined) body.append(key, key === "items" ? JSON.stringify(value) : value);
+        });
+        attachments.forEach((file) => body.append("attachments", file));
+      }
+      await axios.post("/inventory/indents", body);
       await onCreated();
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Indent could not be created. Please try again.");
     } finally {
       setSaving(false);
     }
+  };
+
+  const addFiles = (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    setAttachments((current) => [...current, ...files].slice(0, MAX_ATTACHMENTS));
   };
 
   const stepTitle = step === 1 ? "Select Material" : step === 2 ? "Add Quantity" : isPhone ? "Add details of Indent" : "Indent Details";
@@ -281,7 +302,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
                 </div>
                 <div className="create-indent__phone-stock po-step__muted">
                   <span>In stock : {formatQuantity(item.availableQuantity)} {getUnit(item)}</span>
-                  <span>Bal. Estimated Qty : {formatQuantity(item.totalQuantity)} {getUnit(item)}</span>
+                  <span>Bal. Estimated Qty : {getEstimate(item)}</span>
                 </div>
                 <Input size="free" required type="number" min="0.01" step="any" aria-label={`Quantity of ${getName(item)} in ${getUnit(item)}`} placeholder="Enter quantity" suffix={getUnit(item)} value={quantities[id] || ""} onChange={(event) => setQuantities((current) => ({ ...current, [id]: event.target.value }))} />
               </article>;
@@ -299,7 +320,7 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
                     <div className="po-step__material-text">
                       <strong>{getName(item)}</strong>
                       <span className="po-step__muted">{getBrand(item) || getSpecs(item).category || item.materialId?.category || "Material"} | UOM: {getUnit(item)}</span>
-                      <span className="po-step__muted">In stock <b>{formatQuantity(item.availableQuantity)} {getUnit(item)}</b> | Bal. estimated qty <b>{formatQuantity(item.totalQuantity)} {getUnit(item)}</b></span>
+                      <span className="po-step__muted">In stock <b>{formatQuantity(item.availableQuantity)} {getUnit(item)}</b> | Bal. estimated qty <b>{getEstimate(item)}</b></span>
                     </div>
                     <Button className="create-indent__remove" variant="outlined" border={false} iconOnly icon="multiply" aria-label={`Remove ${getName(item)}`} onClick={() => setSelected((current) => ({ ...current, [id]: false }))} />
                   </div>
@@ -334,6 +355,19 @@ export default function CreateIndentWorkflow({ embedded = false, locationId, ini
               </Input>
               <Input size="free" type="date" label="Delivery date" value={requiredDate} onChange={(event) => setRequiredDate(event.target.value)} />
               <Input size="free" type="textarea" label="Remarks" placeholder="Enter remarks" value={notes} onChange={(event) => setNotes(event.target.value)} />
+              <div className="po-step__attachments">
+                <span className="po-step__label" id="create-indent-attachments-label">Attachment</span>
+                <input ref={fileInputRef} hidden type="file" multiple accept={ATTACHMENT_TYPES} onChange={addFiles} />
+                <Button variant="outlined" fullWidth border={false} bgColor="var(--gray-100)" aria-describedby="create-indent-attachments-label" disabled={saving || attachments.length >= MAX_ATTACHMENTS} onClick={() => fileInputRef.current?.click()}>+ Add photo or file</Button>
+                {attachments.length > 0 && <ul className="po-step__files">
+                  {attachments.map((file, index) => (
+                    <li key={`${file.name}-${index}`}>
+                      <span>{file.name}</span>
+                      <Button variant="outlined" border={false} iconOnly icon="multiply" aria-label={`Remove ${file.name}`} disabled={saving} onClick={() => setAttachments((current) => current.filter((_, fileIndex) => fileIndex !== index))} />
+                    </li>
+                  ))}
+                </ul>}
+              </div>
             </div>
           </DetailSection>}
         </div>

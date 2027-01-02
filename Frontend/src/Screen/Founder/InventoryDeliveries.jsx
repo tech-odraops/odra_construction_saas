@@ -27,6 +27,7 @@ import DeletionRequestNotice from "../../Components/molecules/DeletionRequest/De
 import RequestDeleteDialog from "../../Components/molecules/DeletionRequest/RequestDeleteDialog";
 
 const roundQuantity = (value) => Math.round(Number(value || 0) * 1e6) / 1e6;
+const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const formatDate = (value) => value
   ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value))
   : "—";
@@ -513,6 +514,10 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
                   </span>}
               </DetailSection>
 
+              <DetailSection title="Materials & Amount" aria-busy={awaitingDetail || undefined}>
+                {awaitingDetail ? <><Skeleton width="70%" /><Skeleton width="40%" /></> : <OrderAmounts order={order} />}
+              </DetailSection>
+
               <DetailSection collapsible title="Delivery & Billing Details" icon={<LocalShippingOutlinedIcon fontSize="inherit" />}>
                 <div className="deliveries-values">
                   <Value label="Delivery Address" value={order.deliveryAddress || "—"} />
@@ -628,6 +633,44 @@ export default function InventoryDeliveries({ locationId, locationsLoading = fal
 
 function Chip({ entry }) {
   return entry ? <StatusChips label={entry.label} tone={entry.tone} variant="compact" /> : null;
+}
+
+// The ordered materials with their price, then how the total is made up. The server works out every amount.
+function OrderAmounts({ order }) {
+  const discount = Number(order.totalDiscount || 0) + Number(order.additionalDiscount || 0);
+  const rows = [
+    ["Subtotal", money(order.subtotal)],
+    discount > 0 && ["Discount", `- ${money(discount)}`],
+    ["CGST", money(order.totalCgst)],
+    ["SGST", money(order.totalSgst)],
+    order.shippingCost > 0 && ["Shipping", money(order.shippingCost)],
+    Boolean(order.roundOffAmount) && ["Round off", money(order.roundOffAmount)]
+  ].filter(Boolean);
+  return (
+    <div className="deliveries-amounts">
+      <ul className="deliveries-amounts__items">
+        {(order.items || []).map((item) => (
+          <li key={item._id} className="deliveries-amounts__row">
+            <span className="deliveries-amounts__item">
+              <strong>{item.materialName}</strong>
+              <span className="deliveries-muted">
+                {[
+                  `${roundQuantity(item.orderedQuantity)} ${item.unit} × ${money(item.unitPrice)}`,
+                  item.discountPercent > 0 && `${item.discountPercent}% discount`,
+                  `GST ${item.gstRate || 0}%`
+                ].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+            <strong>{money(item.lineTotal)}</strong>
+          </li>
+        ))}
+      </ul>
+      <dl className="deliveries-amounts__totals">
+        {rows.map(([label, value]) => <div key={label} className="deliveries-amounts__row"><dt>{label}</dt><dd>{value}</dd></div>)}
+        <div className="deliveries-amounts__row deliveries-amounts__total"><dt>Total</dt><dd>{money(order.totalAmount)}</dd></div>
+      </dl>
+    </div>
+  );
 }
 
 function Value({ label, value, sub, loading = false, wide = false }) {
