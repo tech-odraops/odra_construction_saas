@@ -48,7 +48,7 @@ const loadProject = async (projectId, user) => {
 const loadReport = async (reportId, user) => {
   if (!mongoose.isValidObjectId(reportId)) fail(400, "Invalid report ID");
   const report = await ProjectReport.findOne({ _id: reportId, organizationId: user.organizationId })
-    .populate("createdBy", "name role")
+    .populate("createdBy", "name")
     .lean();
   if (!report) fail(404, "Report not found");
   await loadProject(report.projectId, user);
@@ -117,7 +117,7 @@ const reportHeader = (report) => ({
   from: report.from,
   to: report.to,
   parts: report.parts,
-  createdBy: report.createdBy ? { _id: report.createdBy._id, name: report.createdBy.name, role: report.createdBy.role } : null,
+  createdBy: report.createdBy ? { _id: report.createdBy._id, name: report.createdBy.name } : null,
   createdAt: report.createdAt
 });
 
@@ -182,7 +182,7 @@ exports.listReports = handle("Failed to load reports", async (req, res) => {
   const [reports, total] = await Promise.all([
     ProjectReport.find(filter)
       .select("-data -uploadedPhotoKeys")
-      .populate("createdBy", "name role")
+      .populate("createdBy", "name")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)

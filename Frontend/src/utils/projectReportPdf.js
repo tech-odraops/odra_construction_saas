@@ -26,7 +26,6 @@ const INFO_HEIGHT = 14;
 const CARD_HEIGHT = 13;
 const NOTICE_HEIGHT = 9;
 const PHOTO_NOTICE_WIDTH = 56;
-const SIGNATURE_WIDTH = 36;
 const PHOTO_COLUMNS = 3;
 const PHOTO_HEIGHT = 44;
 // Keeps the file small enough to send from a phone.
@@ -265,22 +264,6 @@ export async function buildProjectReportPdf(report, { organizationName, logo } =
     if (section.photos?.length) await drawPhotos(section);
   };
 
-  const drawSignatures = () => {
-    y += 4;
-    ensureSpace(8);
-    const baseline = y + 4;
-    const lineStart = right - SIGNATURE_WIDTH;
-    font(9).text("Approved By:", lineStart - 2, baseline, { align: "right" });
-    const role = report.createdBy?.role;
-    const preparedBy = `Prepared By: ${creator}${role ? ` (${role})` : ""}`;
-    const preparedWidth = lineStart - 30 - MARGIN - SIGNATURE_WIDTH;
-    fitLine(preparedBy, MARGIN, baseline, preparedWidth, 9);
-    const preparedEnd = MARGIN + doc.getTextWidth(plain(preparedBy)) + 2;
-    doc.setDrawColor(TEXT).setLineWidth(0.25);
-    doc.line(lineStart, baseline + 1.5, right, baseline + 1.5);
-    doc.line(preparedEnd, baseline + 1.5, preparedEnd + SIGNATURE_WIDTH, baseline + 1.5);
-  };
-
   // The orange bar and the footer, on every page.
   const drawPageFrames = () => {
     const pages = doc.getNumberOfPages();
@@ -298,7 +281,6 @@ export async function buildProjectReportPdf(report, { organizationName, logo } =
   drawInfo();
   y += GAP;
   for (const section of reportSections(report)) await drawSection(section);
-  drawSignatures();
   drawPageFrames();
   return doc.output("blob");
 }
