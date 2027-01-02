@@ -670,6 +670,13 @@ components:
         roundOff: { type: boolean }
         roundOffAmount: { type: number }
         totalAmount: { type: number }
+        deletionRequest:
+          type: object
+          description: Present while a Site Engineer's delete request waits for the Founder.
+          properties:
+            requestedBy: { oneOf: [{ type: string }, { type: object }] }
+            reason: { type: string }
+            requestedAt: { type: string, format: date-time }
         attachments:
           type: array
           items: { $ref: '#/components/schemas/InventoryAttachment' }

@@ -202,6 +202,8 @@ exports.createGoodsReceipt = async (req, res) => {
         purchaseOrder.closedAt = new Date();
         purchaseOrder.closedBy = req.user.User_id;
       }
+      // A PO with a GRN can't be deleted, so a waiting delete request no longer applies.
+      purchaseOrder.deletionRequest = undefined;
       await purchaseOrder.save({ session });
 
       const receipt = new InventoryGoodsReceipt({

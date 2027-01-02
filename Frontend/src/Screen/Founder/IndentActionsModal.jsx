@@ -15,6 +15,7 @@ export default function IndentActionsModal({
   canEdit,
   canDelete,
   editLabel = "Edit and Create Revision",
+  deleteLabel = "Delete",
   onClose,
   onMarkClosed,
   onDownload,
@@ -34,7 +35,7 @@ export default function IndentActionsModal({
           {onDownload && <ActionRow icon={<FileDownloadOutlinedIcon />} label="Download" onClick={onDownload} disabled={busy} />}
           {onShare && <ActionRow icon={<ReplyIcon />} label="Share" onClick={onShare} disabled={busy} />}
           {showEdit && <ActionRow icon={<EditIcon />} label={editLabel} onClick={onEdit} disabled={busy} />}
-          {showDelete && <ActionRow icon={<DeleteIcon />} label="Delete" tone="danger" onClick={onDelete} disabled={busy} />}
+          {showDelete && <ActionRow icon={<DeleteIcon />} label={deleteLabel} tone="danger" onClick={onDelete} disabled={busy} />}
         </Box>
       )}
     </DialogModal>

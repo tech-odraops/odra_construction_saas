@@ -102,7 +102,20 @@ const inventoryPurchaseOrderSchema = new mongoose.Schema(
     expectedPaymentDate: { type: Date },
     // Set when that reminder is sent; cleared when the date changes.
     paymentReminderSentAt: { type: Date, default: null },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    // Set while a Site Engineer's request to delete this PO waits for the Founder.
+    // Approving deletes the PO; rejecting, or receiving goods against it, removes this.
+    deletionRequest: {
+      type: new mongoose.Schema(
+        {
+          requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+          reason: { type: String, trim: true, required: true, maxlength: 500 },
+          requestedAt: { type: Date, required: true }
+        },
+        { _id: false }
+      ),
+      default: undefined
+    }
   },
   { timestamps: true, optimisticConcurrency: true }
 );

@@ -53,6 +53,7 @@ const INDENT_EVENT_MESSAGES = {
   purchase_order_created: "A purchase order was created for an indent.",
   purchase_order_cancelled: "A purchase order for an indent was cancelled.",
   purchase_order_updated: "A purchase order for an indent was changed.",
+  purchase_order_deleted: "A purchase order for an indent was deleted.",
   purchase_order_closed: "A purchase order for an indent was closed.",
   transfer_requested: "A transfer was requested for an indent.",
   transfer_ordered: "A transfer order was created for an indent.",
@@ -87,7 +88,7 @@ const toIndentRow = (indent) => {
 
 const emptyIndentForm = () => ({ materialId: "", quantity: "", expected: "", notes: "", assignedTo: "" });
 
-export default function Material({ embedded = false, projectId, projectName, socket, linkedMaterialId = "", linkedLocationId = "", linkedOpenActions = false, onLinkedMaterialHandled }) {
+export default function Material({ embedded = false, projectId, projectName, socket, linkedMaterialId = "", linkedLocationId = "", linkedOpenActions = false, onLinkedMaterialHandled, linkedPurchaseOrderId = "", onLinkedPurchaseOrderHandled }) {
   const { showPopup } = usePopup();
   const currentUserId = useSelector(selectUserId);
   // The Material page opens on Inventory.
@@ -127,6 +128,17 @@ export default function Material({ embedded = false, projectId, projectName, soc
     setArea("Inventory");
     if (linkedLocationId) setInventoryLocationId(linkedLocationId);
   }, [linkedMaterialId, linkedLocationId]);
+
+  // Deep link from a purchase order notification: Deliveries opens that PO.
+  useEffect(() => {
+    if (!linkedPurchaseOrderId) return;
+    setCreatingIndent(false);
+    setSelectedIndent(null);
+    setCreatingPO(false);
+    setPoStep(1);
+    setArea("Procurement");
+    setTab(1);
+  }, [linkedPurchaseOrderId]);
 
   const loadCatalogAndLocations = useCallback(async () => {
     setLoading(true);
@@ -436,7 +448,7 @@ export default function Material({ embedded = false, projectId, projectName, soc
           </Box>
           <BottomActionBar aria-label="Indent actions" floatingOnPhone>
             <Button variant="contained" size="compact" startIcon={<AddIcon />} onClick={() => setCreatingIndent(true)} disabled={loading || !selectedLocationId}>Create Indent</Button>
-          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} filters={deliveryFilters} onDetailOpenChange={setDeliveryDetailsOpen} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
+          </BottomActionBar></> : tab === 1 ? <InventoryDeliveries locationId={selectedLocationId} locationsLoading={loading} filters={deliveryFilters} onDetailOpenChange={setDeliveryDetailsOpen} linkedPurchaseOrderId={linkedPurchaseOrderId} onLinkedPurchaseOrderHandled={onLinkedPurchaseOrderHandled} /> : <SiteGrnPanel locationId={selectedLocationId} onDetailOpenChange={setDeliveryDetailsOpen} />}
         </> : <InventoryList
           embedded={embedded}
           locations={inventoryLocations}

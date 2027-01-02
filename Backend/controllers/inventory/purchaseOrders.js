@@ -427,6 +427,8 @@ const notifyPurchaseOrderCreated = (req, location, purchaseOrder) => {
 exports.notifyPurchaseOrderCreated = notifyPurchaseOrderCreated;
 
 exports.createPurchaseOrderInternal = createPurchaseOrderInternal;
+exports.loadPurchaseOrder = loadPurchaseOrder;
+exports.loadLinkedIndent = loadLinkedIndent;
 
 exports.nextPurchaseOrderNumber = async (req, res) => {
   try {
@@ -516,7 +518,7 @@ exports.getPurchaseOrder = async (req, res) => {
       { path: "locationId", select: "name type projectId address" },
       { path: "vendorId", select: "name contactName email phone taxId address" },
       { path: "indentId", select: "indentNumber status deliveryStatus items.materialId items.requestedQuantity items.allocatedQuantity items.deliveredQuantity" },
-      { path: "createdBy issuedBy sentBy closedBy cancelledBy termsAcceptedBy", select: "name" },
+      { path: "createdBy issuedBy sentBy closedBy cancelledBy termsAcceptedBy deletionRequest.requestedBy", select: "name" },
       { path: "sitePOC officePOC", select: "name email phone role" },
       { path: "items.materialId", select: "name brand itemCode unit" }
     ]);
@@ -687,7 +689,7 @@ exports.closePurchaseOrder = async (req, res) => {
         organizationId: req.user.organizationId,
         purchaseOrderId: purchaseOrder._id
       }).session(session);
-      if (!hasReceipt) fail(409, "A purchase order with no GRN should be cancelled instead");
+      if (!hasReceipt) fail(409, "A purchase order with no GRN should be deleted instead");
       const undelivered = purchaseOrder.items
         .map((line) => ({ materialId: line.materialId, quantity: Math.max(0, line.orderedQuantity - line.receivedQuantity) }))
         .filter((line) => line.quantity > EPSILON);
@@ -705,26 +707,6 @@ exports.closePurchaseOrder = async (req, res) => {
     });
     emitPurchaseOrderIndent(req, result.location, result.indent, "purchase_order_closed");
     return res.status(200).json({ success: true, purchaseOrder: result.purchaseOrder });
-  } catch (error) {
-    return handleError(res, error);
-  }
-};
-
-exports.deletePurchaseOrder = async (req, res) => {
-  try {
-    const keys = await runInTransaction(async (session) => {
-      const { purchaseOrder } = await loadPurchaseOrder(req.params.purchaseOrderId, req.user, session);
-      if (purchaseOrder.status !== "draft") fail(400, "Only drafts can be deleted");
-      const indent = await loadLinkedIndent(purchaseOrder, req.user, session);
-      if (indent) {
-        indent.purchaseOrderIds = indent.purchaseOrderIds.filter((id) => idOf(id) !== idOf(purchaseOrder._id));
-        await indent.save({ session });
-      }
-      await InventoryPurchaseOrder.deleteOne({ _id: purchaseOrder._id, organizationId: req.user.organizationId }, { session });
-      return purchaseOrder.attachments.map((item) => item.key);
-    });
-    await removeAttachmentFiles(keys);
-    return res.status(200).json({ success: true });
   } catch (error) {
     return handleError(res, error);
   }

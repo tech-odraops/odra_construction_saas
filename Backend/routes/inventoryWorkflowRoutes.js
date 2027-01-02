@@ -12,6 +12,7 @@ const controller = Object.assign(
   require("../controllers/inventory/vendors"),
   require("../controllers/inventory/billingAddresses"),
   require("../controllers/inventory/purchaseOrders"),
+  require("../controllers/inventory/purchaseOrderDeletion"),
   require("../controllers/inventory/goodsReceipts")
 );
 
@@ -699,10 +700,51 @@ const requireInventoryRole = [authen, validateRoles(["Founder", "Site Engineer"]
  *       "200": { description: Purchase order updated. }
  *   delete:
  *     tags: [Inventory]
- *     summary: Delete a draft
+ *     summary: Delete a purchase order that has no GRN (Founder)
+ *     description: Permanently deletes the PO and its attachments. An open PO's quantity goes back to its indent. A pending delete request is approved by this too.
  *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
  *     responses:
  *       "200": { description: Deleted. }
+ *       "403": { description: Only the Founder can delete purchase orders. }
+ *       "409": { description: The purchase order has a GRN. }
+ * /inventory/purchase-orders/{purchaseOrderId}/deletion-request:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Ask the Founder to delete a purchase order (Site Engineer)
+ *     description: Records the request with a reason and notifies the Founder. Creating a GRN for the PO removes the request.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [reason]
+ *             properties:
+ *               reason: { type: string, maxLength: 500 }
+ *     responses:
+ *       "200": { description: Request sent. }
+ *       "400": { description: Reason missing or too long. }
+ *       "403": { description: Only Site Engineers send delete requests. }
+ *       "409": { description: The purchase order has a GRN, or a request is already waiting. }
+ * /inventory/purchase-orders/{purchaseOrderId}/deletion-request/approve:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Approve a purchase order delete request (Founder)
+ *     description: Deletes the purchase order (same rules as DELETE) and notifies the Site Engineer.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     responses:
+ *       "200": { description: Purchase order deleted. }
+ *       "409": { description: No request to review, or the purchase order has a GRN. }
+ * /inventory/purchase-orders/{purchaseOrderId}/deletion-request/reject:
+ *   post:
+ *     tags: [Inventory]
+ *     summary: Reject a purchase order delete request (Founder)
+ *     description: Clears the request and notifies the Site Engineer.
+ *     parameters: [{ $ref: "#/components/parameters/inventoryPurchaseOrderId" }]
+ *     responses:
+ *       "200": { description: Request cleared. }
+ *       "409": { description: No request to review. }
  * /inventory/purchase-orders/{purchaseOrderId}/issue:
  *   patch:
  *     tags: [Inventory]
@@ -930,6 +972,9 @@ router.get("/purchase-orders/next-number", controller.nextPurchaseOrderNumber);
 router.get("/purchase-orders/:purchaseOrderId", controller.getPurchaseOrder);
 router.patch("/purchase-orders/:purchaseOrderId", attachments, controller.updatePurchaseOrder);
 router.delete("/purchase-orders/:purchaseOrderId", controller.deletePurchaseOrder);
+router.post("/purchase-orders/:purchaseOrderId/deletion-request", controller.requestPurchaseOrderDeletion);
+router.post("/purchase-orders/:purchaseOrderId/deletion-request/approve", controller.approvePurchaseOrderDeletion);
+router.post("/purchase-orders/:purchaseOrderId/deletion-request/reject", controller.rejectPurchaseOrderDeletion);
 router.patch("/purchase-orders/:purchaseOrderId/issue", controller.issuePurchaseOrder);
 router.patch("/purchase-orders/:purchaseOrderId/sent", controller.markPurchaseOrderSent);
 router.patch("/purchase-orders/:purchaseOrderId/cancel", controller.cancelPurchaseOrder);
