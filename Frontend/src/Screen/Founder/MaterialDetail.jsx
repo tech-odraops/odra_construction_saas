@@ -77,7 +77,6 @@ export default function MaterialDetail({ item, location, reloadKey = 0, openActi
         <RoundIconButton icon="arrow-back" aria-label="Back to material list" onClick={onBack} />
         <h1>{item.name}</h1>
         <span className="material-detail__heading-actions">
-          <Tooltip title="Under development"><RoundIconButton icon="document" aria-label="Material document" aria-disabled="true" /></Tooltip>
           {material._id
             ? <MaterialDeleteActions materialId={material._id} materialName={item.name} locationId={location._id} openOnMount={openActions} onDeleted={onDeleted} />
             : <Tooltip title="Under development"><RoundIconButton icon="more-vert" aria-label={`More actions for ${item.name}`} aria-disabled="true" /></Tooltip>}
