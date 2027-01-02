@@ -15,8 +15,23 @@ import "./LabourDetails.css";
 
 const HISTORY_TABS = [
   { id: "attendance", label: "Attendance" },
+  { id: "payments", label: "Payments" },
   { id: "advance", label: "Advance history" },
 ];
+
+const EMPTY_MESSAGES = {
+  attendance: "There are no attendance records for the selected duration.",
+  payments: "There are no payment records.",
+  advance: "There are no advance records.",
+};
+
+const PAYMENT_LABELS = { monthly: "Monthly wage", daily: "Daily wage", overtime: "Overtime", advance: "Advance" };
+
+// What a payment was for, such as "Overtime · 3 hrs × ₹80.00".
+const paymentLabel = (payment) => [
+  PAYMENT_LABELS[payment.type] || payment.type,
+  payment.type === "overtime" && `${payment.overtimeHours} hrs × ${formatMoney2(payment.overtimeRate)}`,
+].filter(Boolean).join(" · ");
 
 const DURATIONS = [
   { id: "week", label: "This week" },
@@ -50,7 +65,7 @@ export default function LabourDetails({ labourId, readOnly = false, socket, onBa
   const [history, setHistory] = useState(EMPTY_HISTORY);
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirmInactive, setConfirmInactive] = useState(false);
+  const [confirmStatus, setConfirmStatus] = useState(false);
   const [savingStatus, setSavingStatus] = useState(false);
   const labourRequest = useRef(0);
   const historyRequest = useRef(0);
@@ -80,7 +95,7 @@ export default function LabourDetails({ labourId, readOnly = false, socket, onBa
     try {
       const items = tab === "attendance"
         ? await fetchLabourAttendance(labourId, durationRange(duration))
-        : await fetchLabourPayments(labourId, "advance");
+        : await fetchLabourPayments(labourId, tab === "advance" ? "advance" : undefined);
       if (historyRequest.current === request) setHistory({ items, loading: false, error: "" });
     } catch (error) {
       if (historyRequest.current !== request) return;
@@ -119,22 +134,23 @@ export default function LabourDetails({ labourId, readOnly = false, socket, onBa
   const closeMenu = () => {
     if (savingStatus) return;
     setMenuOpen(false);
-    setConfirmInactive(false);
+    setConfirmStatus(false);
   };
   const openEditor = () => {
     closeMenu();
     setEditing(true);
   };
 
-  const markInactive = async () => {
+  const toggleStatus = async () => {
+    const nextStatus = labour.status === "inactive" ? "active" : "inactive";
     if (savingStatus) return;
     setSavingStatus(true);
     try {
-      const saved = await updateLabourStatus(labourId, "inactive");
+      const saved = await updateLabourStatus(labourId, nextStatus);
       setLabour((current) => ({ ...current, ...saved }));
       setMenuOpen(false);
-      setConfirmInactive(false);
-      showPopup({ title: "Labour marked inactive", message: `${saved.name} is now inactive.`, variant: "success" });
+      setConfirmStatus(false);
+      showPopup({ title: `Labour marked ${nextStatus}`, message: `${saved.name} is now ${nextStatus}.`, variant: "success" });
       onChanged();
     } catch (error) {
       showPopup({ title: "Labour not updated", message: errorMessage(error, "Please try again."), variant: "error" });
@@ -182,7 +198,7 @@ export default function LabourDetails({ labourId, readOnly = false, socket, onBa
       return (
         <div className="labour-detail__state">
           <strong>No records found</strong>
-          <p>{tab === "attendance" ? "There are no attendance records for the selected duration." : "There are no advance records."}</p>
+          <p>{EMPTY_MESSAGES[tab]}</p>
         </div>
       );
     }
@@ -192,6 +208,7 @@ export default function LabourDetails({ labourId, readOnly = false, socket, onBa
           <li key={item._id} className="labour-detail__entry">
             <span className="labour-detail__entry-text">
               <span>{formatDateLabel(item.date)}</span>
+              {tab === "payments" && <small>{paymentLabel(item)}</small>}
               {item.remark && <small>{item.remark}</small>}
             </span>
             {tab === "attendance" && <StatusChips variant="compact" status={item.status} {...ATTENDANCE_CHIPS[item.status]} />}
@@ -278,25 +295,29 @@ export default function LabourDetails({ labourId, readOnly = false, socket, onBa
       <Dialog
         open={menuOpen}
         onClose={closeMenu}
-        title={confirmInactive ? `Mark ${labour?.name} as inactive?` : labour?.name}
+        title={confirmStatus ? `Mark ${labour?.name} as ${isInactive ? "active" : "inactive"}?` : labour?.name}
         closeLabel="Close"
         closeIcon="close"
         closeDisabled={savingStatus}
         size="xs"
-        actions={confirmInactive && <>
+        actions={confirmStatus && <>
           <Button variant="outlined" disabled={savingStatus} onClick={closeMenu}>Cancel</Button>
-          <Button variant="contained" disabled={savingStatus} state={savingStatus ? "running" : undefined} onClick={markInactive}>Confirm</Button>
+          <Button variant="contained" disabled={savingStatus} state={savingStatus ? "running" : undefined} onClick={toggleStatus}>Confirm</Button>
         </>}
       >
-        {confirmInactive ? (
-          <p className="labour-detail__confirm">Today still counts. From tomorrow, attendance can&apos;t be marked and no wages are added. Any amount due stays in Payables.</p>
+        {confirmStatus ? (
+          <p className="labour-detail__confirm">
+            {isInactive
+              ? "Attendance can be marked and wages are added again from today."
+              : "Today still counts. From tomorrow, attendance can't be marked and no wages are added. Any amount due stays in Payables."}
+          </p>
         ) : (
           <>
             <Button fullWidth variant="neutral" startIcon={<Icon variant="pencil" size="sm" gradient="primary" />} onClick={openEditor}>
               Update labour and wages
             </Button>
-            <Button fullWidth variant="neutral" startIcon={<Icon variant="user" size="sm" gradient="primary" />} disabled={isInactive} onClick={() => setConfirmInactive(true)}>
-              {isInactive ? "Labour is inactive" : "Mark as inactive"}
+            <Button fullWidth variant="neutral" startIcon={<Icon variant="user" size="sm" gradient="primary" />} onClick={() => setConfirmStatus(true)}>
+              {isInactive ? "Mark as active" : "Mark as inactive"}
             </Button>
           </>
         )}
